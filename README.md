@@ -1,4 +1,4 @@
-<!-- last_updated: 2026-11-22 -->
+<!-- last_updated: 2026-12-01 -->
 <!-- Authoring guidance: dev-docs/specs/README_SPEC.instructions.md -->
 <!-- rumdl-disable MD033 MD041 -->
 <p align="center">
@@ -8,8 +8,8 @@
 <h1 align="center">Plain Open PDF</h1>
 
 <p align="center">
-  An open source, lightweight PDF viewer with light editing, for people who
-  want to read, search, and touch up PDFs without a heavyweight suite.
+  An open source PDF viewer with light editing, for people who want to read,
+  search, and touch up PDFs.
 </p>
 
 <p align="center">
@@ -29,15 +29,13 @@
 
 ## About
 
-Plain Open PDF is a lightweight reader for PDF files on Windows.
+Plain Open PDF is a reader for PDF files.
 Open a document from your file manager or the command line and start reading
 right away: pages render as you reach them instead of waiting for the whole
-file. Light editing is intuitive: redact a region, replace a line of text,
+file. For light editing, redact a region, replace a line of text,
 reorder pages, and save the result back over the original. The portable build
 can be run from a flash drive and keeps its settings in a `plain-open-pdf-data`
 folder next to the program.
-
-Linux and macOS versions are planned but not released yet.
 
 ## Features
 
@@ -72,7 +70,6 @@ From version 1.1.2, the executables are signed by Plain Text Office LLC. To
 check a download another way, compare the output of
 `Get-FileHash -Algorithm SHA256 PATH_TO_DOWNLOAD` with
 [SHA256SUMS.txt](https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest/download/SHA256SUMS.txt).
-No Linux or macOS download has been released.
 
 ## User Manual
 
@@ -95,9 +92,8 @@ showed its crash dialog, include the log file it names.
 Plain Open PDF's original code is licensed under the [MIT License](LICENSE).
 
 The Windows app reads, renders, and edits PDFs with our own MIT-licensed PDF
-engine and does not use PyMuPDF or MuPDF. Linux and macOS versions are planned;
-if one is released before it moves to the engine, it will use PyMuPDF, and the
-dependency license terms below will apply to it.
+engine and does not use PyMuPDF or MuPDF. The dependency license terms below
+apply to any build that uses PyMuPDF.
 
 Third-party dependencies retain their own licenses. In particular,
 [PyMuPDF and MuPDF](https://pymupdf.readthedocs.io/en/latest/about.html#license-and-copyright)
