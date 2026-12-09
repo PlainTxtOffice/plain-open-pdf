@@ -105,14 +105,21 @@ struct BookmarkList: View {
     let session: DocumentSession
 
     var body: some View {
-        if session.outline.isEmpty {
+        let bookmarks = session.listedBookmarks
+        if bookmarks.isEmpty {
             ContentUnavailableView {
                 Label("No Bookmarks", systemImage: "bookmark")
+            } description: {
+                if session.hiddenBookmarkCount > 0 {
+                    Text("This PDF has only marks left by Microsoft Word, such as _GoBack. They are not listed.")
+                }
             } actions: {
                 Button("Add Bookmark…") { session.beginAddingBookmark() }
             }
         } else {
-            List(Array(session.outline.enumerated()), id: \.offset) { index, entry in
+            List(bookmarks, id: \.index) { bookmark in
+                let entry = bookmark.entry
+                let index = bookmark.index
                 Button {
                     if let page = entry.page { session.go(toPage: page, view: entry.view) }
                 } label: {

@@ -184,3 +184,37 @@ struct EditingTests {
         #expect(notice?.contains("recover") == true)
     }
 }
+
+@MainActor
+struct BookmarkListTests {
+    @Test func leavesOutTheMarksWordKeepsForItself() {
+        func entry(_ title: String) -> OutlineEntry {
+            OutlineEntry(level: 1, title: title, page: 0, view: nil)
+        }
+        for hidden in ["_GoBack", " _GoBack ", "_Toc123456", "_Ref98", "_Hlk5", "_Hlt77"] {
+            #expect(entry(hidden).isWordHiddenBookmark, "\(hidden)")
+        }
+        for shown in ["Chapter 1", "_Toc", "_Tocsin", "_Notes", "GoBack", "_goback", "1 _GoBack"] {
+            #expect(!entry(shown).isWordHiddenBookmark, "\(shown)")
+        }
+    }
+
+    @Test func listsBookmarksWithTheirPlaceInTheOutline() async throws {
+        let url = try SamplePDF.file(pages: 2)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let document = try EngineDocument.open(data: Data(contentsOf: url))
+        try document.setOutline([
+            OutlineEntry(level: 1, title: "_GoBack", page: 1, view: nil),
+            OutlineEntry(level: 1, title: "Start", page: 0, view: nil),
+            OutlineEntry(level: 1, title: "_GoBack", page: 0, view: nil),
+        ])
+        try document.save().write(to: url)
+
+        let session = DocumentSession(url: url)
+        await session.open()
+        #expect(session.outline.count == 3)
+        #expect(session.hiddenBookmarkCount == 2)
+        #expect(session.listedBookmarks.map(\.index) == [1])
+        #expect(session.listedBookmarks.map(\.entry.title) == ["Start"])
+    }
+}

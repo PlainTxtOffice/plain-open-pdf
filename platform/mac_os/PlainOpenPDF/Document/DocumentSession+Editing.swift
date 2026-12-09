@@ -265,6 +265,17 @@ extension DocumentSession {
 
     // MARK: Bookmarks
 
+    /// The bookmarks the sidebar lists, each with its place in the outline:
+    /// every entry but the ones Word keeps for itself.
+    var listedBookmarks: [(index: Int, entry: OutlineEntry)] {
+        outline.enumerated().filter { !$0.element.isWordHiddenBookmark }.map { ($0.offset, $0.element) }
+    }
+
+    /// How many outline entries are Word's own and are not listed.
+    var hiddenBookmarkCount: Int {
+        outline.count { $0.isWordHiddenBookmark }
+    }
+
     func beginAddingBookmark() {
         bookmarkEdit = BookmarkEdit(index: nil, title: String(localized: "Page \(currentPage + 1)"))
     }

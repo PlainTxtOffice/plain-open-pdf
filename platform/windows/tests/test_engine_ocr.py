@@ -7,7 +7,10 @@ import pytest
 from plain_open_pdf.adapters.document.engine.content.text import (
     extract_page_words,
 )
-from plain_open_pdf.adapters.document.engine.document import EngineDocument
+from plain_open_pdf.adapters.document.engine.document import (
+    _FALLBACK_FONT_PATH,
+    EngineDocument,
+)
 from plain_open_pdf.adapters.ocr.engine import (
     EngineOcrBackend,
     create_engine_ocr_backend,
@@ -19,6 +22,13 @@ _LINES = (
     (40, 60, 14, "alpha beta gamma 2026"),
     (40, 100, 12, "The quick brown fox jumps over"),
     (40, 140, 12, "the lazy dog. Invoice #4417"),
+)
+#: The sample page's text uses a font that is not embedded, so it is drawn
+#: with the fallback font. Git ignores that font, so a fresh checkout has a
+#: blank sample page and nothing to recognize.
+_needs_fallback_font = pytest.mark.skipif(
+    not _FALLBACK_FONT_PATH.is_file(),
+    reason="the fallback font that draws the sample page is not installed",
 )
 #: A page 400 points wide and 300 high as it is displayed.
 _VIEW = (400, 300)
@@ -61,6 +71,7 @@ def _page_pdf(rotation: int) -> bytes:
     )
 
 
+@_needs_fallback_font
 @pytest.mark.parametrize("rotation", [0, 90, 180, 270])
 def test_words_are_read_and_placed_whichever_way_the_page_is_turned(
     rotation: int,
@@ -139,6 +150,7 @@ def _scanned_pdf() -> bytes:
     )
 
 
+@_needs_fallback_font
 def test_a_scanned_page_becomes_searchable(tmp_path) -> None:
     from plain_open_pdf.application.document.session import PdfDocument
 

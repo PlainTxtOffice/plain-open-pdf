@@ -596,9 +596,15 @@ class MainWindow(
         self._search_input.returnPressed.connect(self._run_search)
 
         self._mouse_mode_indicator.setAutoRaise(True)
-        self._mouse_mode_indicator.setToolTip("Click to toggle mouse mode")
         self._mouse_mode_indicator.clicked.connect(self._toggle_mouse_mode)
         self._update_mouse_mode_indicator()
+
+    def createPopupMenu(self) -> None:  # type: ignore[override]  # noqa: N802
+        """Offer no menu that hides the tool bar or the document tabs.
+
+        - Qt's default menu lists every tool bar with a check mark, and a
+          bar hidden there has no other way back.
+        """
 
     def _build_toolbar(self) -> None:
         """Build the tool bar and its action groups."""

@@ -108,6 +108,8 @@ class _PageSelectionHost(Protocol):
 
     def _set_browse_mouse_mode(self) -> None: ...
 
+    def _enter_pdf_edit_mode(self) -> None: ...
+
     def _show_page_surface_context_menu(
         self,
         *,
@@ -152,7 +154,11 @@ class PageSelectionMixin:
         )
 
     def _toggle_mouse_mode(self: _PageSelectionHost) -> None:
-        self._set_browse_mouse_mode()
+        """Switch between reading and editing the PDF."""
+        if self._is_pdf_edit_mode:
+            self._set_browse_mouse_mode()
+        else:
+            self._enter_pdf_edit_mode()
 
     def _apply_text_selection_mode(self: _PageSelectionHost) -> None:
         if self._is_text_selection_mode:
@@ -190,7 +196,11 @@ class PageSelectionMixin:
 
     def _update_mouse_mode_indicator(self: _PageSelectionHost) -> None:
         mode_name = "Edit PDF" if self._is_pdf_edit_mode else "Read"
+        other_mode = "Read" if self._is_pdf_edit_mode else "Edit PDF"
         self._mouse_mode_indicator.setText(f"Mode: {mode_name}")
+        self._mouse_mode_indicator.setToolTip(
+            f"Switch to {other_mode} mode",
+        )
 
     def _show_page_text_context_menu(
         self: _PageSelectionHost,
@@ -220,9 +230,15 @@ class PageSelectionMixin:
         # Word boxes are loaded lazily (see _ensure_page_words_loaded) when
         # the page enters the render window, so opening/zooming a large PDF
         # does not extract text for every page up front.
-        page_label.set_text_selection_enabled(
-            enabled=self._is_text_selection_mode,
-        )
+        # Page labels are rebuilt on every zoom change, so a new label takes
+        # the current mode: without this, a zoom in Edit PDF mode left pages
+        # that ignored the drag while the tool bar still showed the mode.
+        if self._is_pdf_edit_mode:
+            page_label.set_edit_selection_enabled(enabled=True)
+        else:
+            page_label.set_text_selection_enabled(
+                enabled=self._is_text_selection_mode,
+            )
         page_label.link_activated.connect(self._handle_page_link_activated)
         page_label.text_layer().customContextMenuRequested.connect(
             lambda position, current_page_index=page_index, current_label=page_label: (  # noqa: E501

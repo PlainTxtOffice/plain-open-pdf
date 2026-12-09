@@ -109,6 +109,20 @@ nonisolated struct OutlineEntry: Equatable, Sendable, Decodable {
     /// Zero-based page index, or nil for an entry that leads nowhere.
     var page: Int?
     var view: DestinationView?
+
+    /// Whether the entry is a bookmark Microsoft Word keeps for itself, which
+    /// some exports carry into the PDF's outline: `_GoBack`, the place of the
+    /// last edit, and the numbered `_Toc`, `_Ref`, `_Hlk` and `_Hlt` marks.
+    /// They name no part of the document, so the app does not list them.
+    var isWordHiddenBookmark: Bool {
+        let name = title.trimmingCharacters(in: .whitespaces)
+        if name == "_GoBack" { return true }
+        for prefix in ["_Toc", "_Ref", "_Hlk", "_Hlt"] where name.hasPrefix(prefix) {
+            let number = name.dropFirst(prefix.count)
+            if !number.isEmpty, number.allSatisfy(\.isNumber) { return true }
+        }
+        return false
+    }
 }
 
 /// A clickable region of a page and where it leads.

@@ -177,12 +177,15 @@ def add_navigation_actions(window: _ToolbarWindow, toolbar: QToolBar) -> None:
 
 
 def add_fit_page_action(window: _ToolbarWindow, toolbar: QToolBar) -> None:
-    """Add a fit-page button to the toolbar."""
-    fit_page_icon = toolbar.style().standardIcon(
-        QStyle.StandardPixmap.SP_TitleBarMaxButton,
+    """Add a fit-page button, labelled with its name, to the toolbar."""
+    fit_page_button = QToolButton(toolbar)
+    fit_page_button.setObjectName("fit-page-button")
+    fit_page_button.setAccessibleName("Fit Page")
+    fit_page_button.setToolButtonStyle(
+        Qt.ToolButtonStyle.ToolButtonTextOnly,
     )
-    window._fit_page_action.setIcon(fit_page_icon)
-    toolbar.addAction(window._fit_page_action)
+    fit_page_button.setDefaultAction(window._fit_page_action)
+    toolbar.addWidget(fit_page_button)
 
 
 def add_zoom_actions(window: _ToolbarWindow) -> None:
@@ -209,6 +212,7 @@ def add_zoom_preset_actions(window: _ToolbarWindow) -> None:
     window._fit_width_action.triggered.connect(window._zoom_fit_width)
 
     window._fit_page_action = QAction("Fit Page", action_parent)
+    window._fit_page_action.setToolTip("Fit the whole page in the window")
     window._fit_page_action.triggered.connect(window._zoom_fit_page)
 
 

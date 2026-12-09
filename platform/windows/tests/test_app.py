@@ -6,6 +6,7 @@ import math
 import os
 import sys
 
+from importlib import metadata
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -629,6 +630,17 @@ def test_file_menu_has_exit_and_help_menu_has_about(monkeypatch) -> None:
             lambda _parent, title, text: about_calls.append((title, text)),
         ),
     )
+
+    window._about_action.trigger()
+
+    version = metadata.version("plain-open-pdf")
+    assert about_calls == [
+        (
+            "About PlainOpenPDF",
+            f"PlainOpenPDF\n\nVersion {version}\n\n"
+            "A lightweight desktop PDF viewer and editor.",
+        ),
+    ]
 
     assert window._properties_action.text() == "Properties"
     assert window._rename_file_action.text() == "Rename File"
@@ -1756,11 +1768,16 @@ def test_toolbar_keeps_edit_button_and_read_mode_indicator() -> None:
     assert window._mouse_mode_indicator.text() == "Mode: Read"
     assert window._search_bar.isHidden() is True
 
-    toolbar_action_texts = [
-        action.text() for action in toolbar.actions() if action.text()
-    ]
+    fit_page_button = window.findChild(QToolButton, "fit-page-button")
 
-    assert toolbar_action_texts == ["Fit Page"]
+    assert fit_page_button is not None
+    assert fit_page_button.defaultAction() is window._fit_page_action
+    assert fit_page_button.text() == "Fit Page"
+    assert fit_page_button.toolButtonStyle() == (
+        Qt.ToolButtonStyle.ToolButtonTextOnly
+    )
+    assert window._fit_page_action.icon().isNull() is True
+    assert window.createPopupMenu() is None
 
 
 def test_thumbnail_arrow_buttons_reorder_selected_page(tmp_path: Path) -> None:
@@ -2692,11 +2709,13 @@ def test_edit_pdf_action_switches_to_edit_mode(tmp_path: Path) -> None:
 
     assert window._is_text_selection_mode is True
     assert window._mouse_mode_indicator.text() == "Mode: Read"
+    assert window._mouse_mode_indicator.toolTip() == "Switch to Edit PDF mode"
 
     window._mouse_mode_indicator.click()
 
-    assert window._is_text_selection_mode is True
-    assert window._mouse_mode_indicator.text() == "Mode: Read"
+    assert window._is_pdf_edit_mode is True
+    assert window._mouse_mode_indicator.text() == "Mode: Edit PDF"
+    assert window._mouse_mode_indicator.toolTip() == "Switch to Read mode"
 
 
 def test_page_overlay_selection_can_add_bookmark(
@@ -2801,6 +2820,53 @@ def test_edit_pdf_action_redacts_selected_rectangle(
     assert "page" not in updated_text
     assert window._document.is_dirty() is True
     assert window._save_action.isEnabled() is True
+
+
+def test_edit_pdf_drag_still_selects_after_a_zoom_change(
+    tmp_path: Path,
+) -> None:
+    _app()
+    source_path = tmp_path / "edit-pdf-zoom.pdf"
+    _create_sample_pdf(source_path)
+
+    window = MainWindow()
+    window._thread_pool = _ImmediateThreadPool()
+    window._open_document(source_path)
+    window._edit_pdf_action.trigger()
+
+    # A zoom change rebuilds the page labels.
+    window._zoom_in_shortcut_action.trigger()
+
+    assert window._mouse_mode_indicator.text() == "Mode: Edit PDF"
+    page_label = window._page_labels[0]
+    assert isinstance(page_label, PageSurfaceLabel)
+    text_layer = page_label.text_layer()
+    assert text_layer.isHidden() is False
+
+    QTest.mousePress(
+        text_layer,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        QPoint(30, 30),
+    )
+    QTest.mouseMove(text_layer, QPoint(120, 70))
+    QTest.mouseRelease(
+        text_layer,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        QPoint(120, 70),
+    )
+
+    assert len(page_label.selected_redaction_rectangles()) == 1
+
+    # Leaving the mode and zooming again brings back text selection.
+    window._mouse_mode_indicator.click()
+    window._zoom_out_shortcut_action.trigger()
+
+    page_label = window._page_labels[0]
+    assert isinstance(page_label, PageSurfaceLabel)
+    assert window._is_text_selection_mode is True
+    assert page_label.selected_redaction_rectangles() == []
 
 
 def test_remove_content_toolbar_action_keeps_selected_page_active(
