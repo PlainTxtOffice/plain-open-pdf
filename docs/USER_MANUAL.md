@@ -221,6 +221,8 @@ optional PDF path.
 1. Use the page number control on the tool bar to jump directly to a page.
 1. Click a page in the page thumbnails pane to navigate there.
 1. Click a bookmark in the bookmarks pane to jump through the document outline.
+   On Windows from version 1.3.1, marks that Microsoft Word leaves in a PDF's
+   bookmarks, such as `_GoBack`, are not listed. They stay in the file.
 1. Click internal PDF links in the document view to jump to their destinations.
 1. Click a web or email link to open it in the default browser or email app.
    On Windows, from version 1.2.0, a link with any other kind of address is

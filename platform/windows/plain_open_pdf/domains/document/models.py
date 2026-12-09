@@ -86,6 +86,23 @@ class PdfOutlineItem:
     title: str
     page_index: int
 
+    @property
+    def is_word_hidden_bookmark(self) -> bool:
+        """Return whether Microsoft Word keeps this entry for itself.
+
+        - Some exports carry Word's own bookmarks into the PDF's outline:
+          `_GoBack`, the place of the last edit, and the numbered `_Toc`,
+          `_Ref`, `_Hlk` and `_Hlt` marks. They name no part of the
+          document.
+        """
+        name = self.title.strip()
+        if name == "_GoBack":
+            return True
+        return any(
+            name.startswith(prefix) and name[len(prefix) :].isdecimal()
+            for prefix in ("_Toc", "_Ref", "_Hlk", "_Hlt")
+        )
+
 
 @dataclass(slots=True, frozen=True)
 class PdfPageLink:

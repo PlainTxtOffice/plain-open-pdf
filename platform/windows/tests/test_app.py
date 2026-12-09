@@ -60,7 +60,11 @@ from plain_open_pdf.adapters.document.engine.rendering import (
     display_size_for_page_size,
 )
 from plain_open_pdf.adapters.ocr.cache import OcrCache
-from plain_open_pdf.domains.document.models import PdfOcrPageResult, PdfPageLink
+from plain_open_pdf.domains.document.models import (
+    PdfOcrPageResult,
+    PdfOutlineItem,
+    PdfPageLink,
+)
 from plain_open_pdf.gui.app import MainWindow
 from plain_open_pdf.gui.views.rendering.page_metrics import PAGE_CONTENT_CHROME
 from plain_open_pdf.gui.views.rendering.page_surface import PageSurfaceLabel
@@ -2941,6 +2945,51 @@ def test_remove_content_keeps_scroll_near_selected_page_region(
         window._document_scroll_area.verticalScrollBar().value()
         == original_scroll_value
     )
+
+
+def test_outline_item_knows_the_marks_word_keeps_for_itself() -> None:
+    def item(title: str) -> PdfOutlineItem:
+        return PdfOutlineItem(toc_index=0, level=1, title=title, page_index=0)
+
+    hidden = ["_GoBack", " _GoBack ", "_Toc123456", "_Ref98", "_Hlk5", "_Hlt77"]
+    shown = ["Chapter 1", "_Toc", "_Tocsin", "_Notes", "GoBack", "_goback"]
+
+    assert all(item(title).is_word_hidden_bookmark for title in hidden)
+    assert not any(item(title).is_word_hidden_bookmark for title in shown)
+
+
+def test_bookmark_pane_leaves_out_the_marks_word_keeps(tmp_path: Path) -> None:
+    _app()
+    source_path = tmp_path / "word-marks.pdf"
+    _create_sample_pdf(source_path)
+
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window._open_document(source_path)
+    window._document.add_bookmark("_GoBack", page_index=1)
+    window._populate_bookmarks()
+
+    assert window._bookmark_tree.topLevelItemCount() == 1
+    placeholder = window._bookmark_tree.topLevelItem(0)
+    assert placeholder is not None
+    assert placeholder.text(0) == (
+        "No bookmarks: this PDF has only marks left by Microsoft Word"
+    )
+
+    window._document.add_bookmark("Start", page_index=0)
+    window._document.add_bookmark("_GoBack", page_index=0)
+    window._populate_bookmarks()
+
+    listed = [
+        window._bookmark_tree.topLevelItem(index)
+        for index in range(window._bookmark_tree.topLevelItemCount())
+    ]
+    assert [item.text(0) for item in listed if item is not None] == ["Start"]
+    start = listed[0]
+    assert start is not None
+    toc_index = start.data(0, Qt.ItemDataRole.UserRole + 1)
+    assert window._document.outline_items()[toc_index].title == "Start"
+    assert len(window._document.outline_items()) == 3
 
 
 def test_bookmark_context_menu_can_rename_bookmark(

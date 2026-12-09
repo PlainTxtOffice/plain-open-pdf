@@ -134,9 +134,19 @@ class BookmarkNavigationMixin(PageLinkNavigationMixin):
         if not self._document.has_document():
             return
 
-        outline_items = self._document.outline_items()
+        # Word's own marks stay in the file but are not listed. Each
+        # listed item keeps its place in the outline for rename and delete.
+        all_items = self._document.outline_items()
+        outline_items = [
+            item for item in all_items if not item.is_word_hidden_bookmark
+        ]
         if not outline_items:
-            placeholder = QTreeWidgetItem(["No bookmarks in this PDF"])
+            placeholder_text = (
+                "No bookmarks: this PDF has only marks left by Microsoft Word"
+                if all_items
+                else "No bookmarks in this PDF"
+            )
+            placeholder = QTreeWidgetItem([placeholder_text])
             placeholder.setFlags(
                 placeholder.flags() & ~Qt.ItemFlag.ItemIsSelectable,
             )
