@@ -311,6 +311,7 @@ class MainWindow(
         self._bookmark_pages_sorted = []
         self._is_text_selection_mode = True
         self._is_pdf_edit_mode = False
+        self._edit_selection_summary = ""
         self._single_page_view_enabled = False
         self._thumbnails_on_left = False
         self._mouse_mode_indicator = QToolButton()
@@ -1101,7 +1102,7 @@ class MainWindow(
 
         self.statusBar().showMessage(
             f"{state.page_label()} | Zoom {state.zoom:.2f}x"
-            f"{search_status}{ocr_status}",
+            f"{search_status}{ocr_status}{self._edit_status_hint()}",
         )
 
     def _show_error(self, message: str) -> None:

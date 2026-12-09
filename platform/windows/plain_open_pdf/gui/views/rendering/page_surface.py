@@ -55,6 +55,9 @@ class PageTextOverlay(QFrame):
     link_activation_requested = Signal(QPointF)
     link_hover_requested = Signal(QPointF)
     link_hover_cleared = Signal()
+    #: Sent when a drag in Edit PDF mode ends, with or without a rectangle,
+    #: carrying where the pointer was let go.
+    edit_region_selected = Signal(QPointF)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         """Initialize the transparent overlay widget."""
@@ -70,6 +73,7 @@ class PageTextOverlay(QFrame):
         self._edit_selection_enabled = False
         self._edit_drag_origin: QPointF | None = None
         self._edit_selection_rect: QRectF | None = None
+        self._edit_highlight_rect: QRectF | None = None
         self._interaction_flags = Qt.TextInteractionFlag.NoTextInteraction
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -196,12 +200,29 @@ class PageTextOverlay(QFrame):
         ).normalized()
         self.update()
 
+    def set_edit_highlight(
+        self,
+        page_rect: tuple[float, float, float, float] | None,
+    ) -> None:
+        """Mark the text an edit rectangle caught, or clear the mark."""
+        if page_rect is None:
+            self._edit_highlight_rect = None
+        else:
+            x0, y0, x1, y1 = page_rect
+            zoom = max(self._page_zoom, 0.001)
+            self._edit_highlight_rect = QRectF(
+                QPointF(x0 * zoom, y0 * zoom),
+                QPointF(x1 * zoom, y1 * zoom),
+            ).normalized()
+        self.update()
+
     def set_edit_selection_enabled(self, *, enabled: bool) -> None:
         """Toggle whether drag-to-select rectangle editing is enabled."""
         self._edit_selection_enabled = enabled
         if not enabled:
             self._edit_drag_origin = None
             self._edit_selection_rect = None
+            self._edit_highlight_rect = None
             self.update()
 
     def select_word_range(self, start_index: int, end_index: int) -> None:
@@ -238,6 +259,7 @@ class PageTextOverlay(QFrame):
         self._selection_dragged = False
         self._edit_drag_origin = None
         self._edit_selection_rect = None
+        self._edit_highlight_rect = None
         self.update()
 
     def createStandardContextMenu(self) -> QMenu:  # noqa: N802
@@ -266,6 +288,7 @@ class PageTextOverlay(QFrame):
             self._selection_anchor = None
             self._selection_start = None
             self._selection_end = None
+            self._edit_highlight_rect = None
             self._edit_drag_origin = event.position()
             self._edit_selection_rect = QRectF(
                 self._edit_drag_origin,
@@ -352,6 +375,7 @@ class PageTextOverlay(QFrame):
                 if normalized_rect.width() < 1 or normalized_rect.height() < 1:
                     self._edit_selection_rect = None
             self.update()
+            self.edit_region_selected.emit(event.position())
             event.accept()
             return
 
@@ -370,7 +394,11 @@ class PageTextOverlay(QFrame):
         """Draw the semi-transparent selection boxes over selected words."""
         super().paintEvent(event)
         selected_indexes = self._selected_indexes()
-        if not selected_indexes and self._edit_selection_rect is None:
+        if (
+            not selected_indexes
+            and self._edit_selection_rect is None
+            and self._edit_highlight_rect is None
+        ):
             return
 
         painter = QPainter(self)
@@ -378,6 +406,8 @@ class PageTextOverlay(QFrame):
         painter.setBrush(_SELECTION_COLOR)
         for word_index in selected_indexes:
             painter.drawRect(self._words[word_index].rect)
+        if self._edit_highlight_rect is not None:
+            painter.drawRect(self._edit_highlight_rect)
 
         if self._edit_selection_rect is not None:
             painter.setBrush(QColor(53, 132, 228, 40))

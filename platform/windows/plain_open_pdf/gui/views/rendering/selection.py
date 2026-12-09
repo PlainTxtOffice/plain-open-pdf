@@ -6,7 +6,7 @@ import logging
 from functools import partial
 from typing import TYPE_CHECKING, Protocol
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, QPointF, Qt
 
 from plain_open_pdf.adapters.document.errors import PDF_IO_ERRORS
 from plain_open_pdf.gui.views.rendering.page_surface import PageSurfaceLabel
@@ -29,6 +29,9 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+#: The most characters of caught text the status bar quotes.
+_EDIT_SUMMARY_LIMIT = 60
+
 
 class _PageSelectionHost(Protocol):
     """Describe the window operations required by this workflow."""
@@ -44,6 +47,8 @@ class _PageSelectionHost(Protocol):
     _is_text_selection_mode: bool
 
     _is_pdf_edit_mode: bool
+
+    _edit_selection_summary: str
 
     _mouse_mode_indicator: QToolButton
 
@@ -120,6 +125,16 @@ class _PageSelectionHost(Protocol):
 
     def _update_mouse_mode_indicator(self) -> None: ...
 
+    def _update_status_bar(self) -> None: ...
+
+    def _handle_edit_region_selected(
+        self,
+        *,
+        page_index: int,
+        page_label: PageSurfaceLabel,
+        position: QPointF,
+    ) -> None: ...
+
 
 class PageSelectionMixin:
     """Coordinate page selection and interaction."""
@@ -130,8 +145,10 @@ class PageSelectionMixin:
     def _set_browse_mouse_mode(self: _PageSelectionHost) -> None:
         self._is_pdf_edit_mode = False
         self._is_text_selection_mode = True
+        self._edit_selection_summary = ""
         self._apply_text_selection_mode()
         self._persist_pane_visibility_settings()
+        self._update_status_bar()
 
     def _set_text_selection_mouse_mode(self: _PageSelectionHost) -> None:
         self._is_pdf_edit_mode = False
@@ -146,11 +163,73 @@ class PageSelectionMixin:
 
         self._is_pdf_edit_mode = True
         self._is_text_selection_mode = False
+        self._edit_selection_summary = ""
         self._apply_text_selection_mode()
-        self.statusBar().showMessage(
-            "Edit PDF mode: drag over text, then choose Replace Text "
-            "or Remove Content.",
-            5000,
+        self._update_status_bar()
+
+    def _edit_status_hint(self: _PageSelectionHost) -> str:
+        """Return the status bar's Edit PDF part, empty in Read mode.
+
+        - The status bar is rewritten on every page and zoom change, so
+          the hint is part of that line and stays while the mode is on.
+        """
+        if not self._is_pdf_edit_mode:
+            return ""
+        if self._edit_selection_summary:
+            return f" | Edit PDF: {self._edit_selection_summary}"
+        return " | Edit PDF: drag a rectangle over text or content"
+
+    def _handle_edit_region_selected(
+        self: _PageSelectionHost,
+        *,
+        page_index: int,
+        page_label: PageSurfaceLabel,
+        position: QPointF,
+    ) -> None:
+        """Say what a finished Edit PDF drag caught and open its menu.
+
+        - The menu with Replace Text and Remove Content opens where the
+          pointer was let go, so the next step needs no right-click.
+        """
+        text_layer = page_label.text_layer()
+        text_layer.set_edit_highlight(None)
+        rectangles = page_label.selected_redaction_rectangles()
+        if not rectangles:
+            self._edit_selection_summary = ""
+            self._update_status_bar()
+            return
+
+        try:
+            span = self._document.span_for_rectangles(
+                page_index=page_index,
+                rectangles=rectangles,
+            )
+        except PDF_IO_ERRORS:
+            logger.exception(
+                "Failed to read the text under an edit rectangle on page %d",
+                page_index + 1,
+            )
+            span = None
+
+        if span is None or not span.text.strip():
+            self._edit_selection_summary = (
+                "no editable text in the rectangle; choose Remove Content "
+                "(right-click to reopen the menu)"
+            )
+        else:
+            text_layer.set_edit_highlight(span.bounds)
+            caught = " ".join(span.text.split())
+            if len(caught) > _EDIT_SUMMARY_LIMIT:
+                caught = caught[: _EDIT_SUMMARY_LIMIT - 1] + "…"
+            self._edit_selection_summary = (
+                f'selected "{caught}"; choose Replace Text or Remove '
+                "Content (right-click to reopen the menu)"
+            )
+        self._update_status_bar()
+        self._show_page_surface_context_menu(
+            page_index=page_index,
+            page_label=page_label,
+            position=position.toPoint(),
         )
 
     def _toggle_mouse_mode(self: _PageSelectionHost) -> None:
@@ -233,6 +312,8 @@ class PageSelectionMixin:
         # Page labels are rebuilt on every zoom change, so a new label takes
         # the current mode: without this, a zoom in Edit PDF mode left pages
         # that ignored the drag while the tool bar still showed the mode.
+        # A rebuilt label has no rectangle, so nothing is selected.
+        self._edit_selection_summary = ""
         if self._is_pdf_edit_mode:
             page_label.set_edit_selection_enabled(enabled=True)
         else:
@@ -240,6 +321,15 @@ class PageSelectionMixin:
                 enabled=self._is_text_selection_mode,
             )
         page_label.link_activated.connect(self._handle_page_link_activated)
+        page_label.text_layer().edit_region_selected.connect(
+            lambda position, current_page_index=page_index, current_label=page_label: (  # noqa: E501
+                self._handle_edit_region_selected(
+                    page_index=current_page_index,
+                    page_label=current_label,
+                    position=position,
+                )
+            ),
+        )
         page_label.text_layer().customContextMenuRequested.connect(
             lambda position, current_page_index=page_index, current_label=page_label: (  # noqa: E501
                 self._show_page_surface_context_menu(
@@ -302,6 +392,10 @@ class PageSelectionMixin:
         selected_text = page_label.selected_text()
         selected_rectangles = page_label.selected_redaction_rectangles()
         menu = text_layer.createStandardContextMenu()
+        if self._is_pdf_edit_mode:
+            # Copy and Select All act on words, which this mode does not
+            # select, so the menu holds only the edit actions.
+            menu.clear()
         self._apply_context_menu_theme(menu, source_widget=text_layer)
 
         bookmark_title = self._bookmark_title_from_text(selected_text)

@@ -2,7 +2,7 @@
 last_updated: 2026-12-09
 version: 6.3.0
 product_versions:
-  windows: "1.3.1"
+  windows: "1.3.2"
   linux: "0.1.0"
   mac_os: "0.1.0"
   ios: "0.1.0"
@@ -186,6 +186,70 @@ The macOS app differs from the Windows app in these ways:
 - It has no crash dialog and writes no log file.
 <!-- Verified from: platform/mac_os/PlainOpenPDF/Document/DocumentSession.swift [activate, prompt]; platform/mac_os/PlainOpenPDF/Viewer/DocumentView.swift [dismissalConfirmationDialog]; platform/mac_os/PlainOpenPDF/Document/DocumentSession+Editing.swift [contentChanged]; platform/mac_os/PlainOpenPDF/Document/DocumentSession+Text.swift [recognizeText] -->
 
+### iPad and Android Tablets (in development)
+
+PlainOpenPDF for iPad and for Android tablets is in development and has not
+been released, so there are no downloads for them yet. Both are written for
+their own system and use the same PDF engine as the Windows app. So far they
+read PDFs, keep notes inside them, save, print, and recognize the text of
+scanned pages; they do not yet edit pages. They have been tried in the iPad
+Simulator and an Android tablet emulator, not yet on tablets.
+
+The two apps work alike:
+
+1. Tap `Open` and choose a PDF. On Android, another app can also send one with
+   **Open With**. Each PDF opens in its own tab above the pages. Tap a tab to
+   show it and its cross to close it. A PDF that is already open is shown again
+   instead of opening twice.
+1. Scroll to move through the pages. The page number shows at the bottom.
+1. Pinch to zoom, or double-tap a page to zoom in and double-tap again to fit
+   the page to the width of the screen. `Fit Width` appears in the top bar
+   while the page is zoomed.
+1. Tap `Pages` for small images of the pages, or `Bookmarks` for the PDF's
+   bookmarks, and tap one to go there. Tap the same button again to hide the
+   panel.
+1. Tap the search button and type to find text. Matches are marked on the
+   pages as they are found; the arrows go to the previous and next match.
+1. Press and hold a word to select it, and keep the finger down and move it to
+   select more. Tap `Copy` to copy the selected text, or `Cancel`.
+1. Tap a link to follow it. Links to places in the same PDF and to web and
+   email addresses work. Any other link, such as one to another file or a
+   phone number, is not opened, and the app says so.
+1. In the `More` menu, turn on `Single Page View` to show one page at a time
+   and swipe sideways between pages.
+1. Tap `Notes` and type to keep notes inside the PDF. They are the same notes
+   the Windows and macOS apps show, so they travel with the file.
+1. In the `More` menu, choose `Save` to write the notes into the PDF, or `Save
+   As` to write a copy somewhere else; the copy is then the open document. If
+   a save fails, the notes stay open so that you can try `Save As`. Closing a
+   PDF whose notes are not saved asks whether to save, discard, or cancel.
+1. In the `More` menu, choose `Print` to send the PDF to the system's print
+   screen. A protected PDF prints without being asked for its password again.
+1. In the `More` menu, choose `Recognize Text on This Page` to read the text of
+   a scanned page, or `Recognize Text in Document` to read every page that has
+   no text yet. A bar shows how far it has come, with `Stop`. Afterwards search
+   and selection find that text. The app reads printed English on the tablet
+   itself, as the Windows app does, and keeps what it read so that the same
+   file does not have to be read again; the recognized text is not written
+   into the PDF.
+1. In the `More` menu, choose `Send Feedback` to report a bug or request a
+   feature. `Report a Bug` and `Request a Feature` open a draft in your email
+   app with the app's version, the system's version, and the tablet's model
+   filled in, and `Open Contact Form` opens the contact form in the browser.
+   Nothing is sent unless you send it, and no PDF, file name, note, or
+   password is added. The same screen links to the Privacy Policy, the Terms
+   of Service, and the `Licence Notices` of what the app includes.
+<!-- Verified from: platform/android/app/src/main/kotlin/com/plaintxtoffice/plainopenpdf/feature/reader/ReaderViewModel.kt [open, switchTab, closeTab, zoomBy, toggleSidebar, search, selectWord, follow, setSinglePage]; platform/android/app/src/main/kotlin/com/plaintxtoffice/plainopenpdf/feature/reader/ReaderScreen.kt [ReaderScreen, TabStrip, SearchBar, MoreMenu]; platform/android/app/src/main/AndroidManifest.xml [intent-filter]; platform/ios/PlainOpenPDF/Reader/ReaderModel.swift [open, switchTab, closeTab, zoomBy, toggleSidebar, search, selectWord, follow, setSinglePage]; platform/ios/PlainOpenPDF/Reader/ReaderView.swift [ReaderView, TabStrip, SearchBar]; platform/ios/Info.plist [CFBundleDocumentTypes]; platform/android/app/src/test/kotlin/com/plaintxtoffice/plainopenpdf/feature/reader/ReaderViewModelTest.kt; platform/ios/PlainOpenPDFTests/PlainOpenPDFTests.swift [ReaderModelTests]; platform/ios/PlainOpenPDFUITests/PlainOpenPDFUITests.swift; platform/tablet_core/core/src/notes.rs [notes, set_notes, save_to_file, write_print_copy]; platform/android/app/src/main/kotlin/com/plaintxtoffice/plainopenpdf/core/PdfEngine.kt [save, printCopy]; platform/ios/PlainOpenPDF/Core/PDFEngine.swift [save, writeCopy, printCopy]; platform/ios/PlainOpenPDFTests/PDFSetTests.swift [savesNotesInsideAPDFAndReadsThemBack, aScannedPageIsSearchableAfterItIsRead]; platform/tablet_core/core/src/ocr.rs [recognize_words, needs_recognition, search, store, load]; platform/android/app/src/androidTest/kotlin/com/plaintxtoffice/plainopenpdf/core/ScannedPageTest.kt; platform/android/app/src/main/kotlin/com/plaintxtoffice/plainopenpdf/feature/feedback/Feedback.kt [FeedbackRoute]; platform/android/app/src/main/kotlin/com/plaintxtoffice/plainopenpdf/feature/feedback/FeedbackLinks.kt [openFeedbackEmail, deviceSummary]; platform/ios/PlainOpenPDF/Feedback/Feedback.swift [FeedbackView, Feedback.emailURL]; platform/android/app/src/androidTest/kotlin/com/plaintxtoffice/plainopenpdf/feature/feedback/FeedbackScreenTest.kt; platform/ios/PlainOpenPDFUITests/PlainOpenPDFUITests.swift [testMoreMenuOpensFeedbackAndTheLicenceNotices] -->
+
+A PDF that is protected asks for its password. In the `More` menu, `Remember
+Passwords` saves the password when a protected PDF opens, so it is not asked
+for again; it is off until you turn it on. `Forget Saved Passwords` deletes
+every saved password after you confirm. Passwords are kept on the tablet only:
+in the Keychain on iPad, and encrypted with a key held by the Android Keystore
+on Android. A password is saved for the place the file was opened from, so the
+same file opened from another place asks again.
+<!-- Verified from: platform/android/app/src/main/kotlin/com/plaintxtoffice/plainopenpdf/core/PasswordStore.kt [KeystorePasswordStore]; platform/ios/PlainOpenPDF/Core/PasswordStore.swift [KeychainPasswordStore]; platform/android/app/src/androidTest/kotlin/com/plaintxtoffice/plainopenpdf/core/KeystorePasswordStoreTest.kt; platform/ios/PlainOpenPDFTests/PlainOpenPDFTests.swift [RememberedPasswordTests, KeychainPasswordStoreTests] -->
+
 ## Starting the Program
 
 Plain Open PDF accepts one optional PDF path when it starts. The examples use
@@ -298,6 +362,10 @@ pages of the Plain Text Office website in the default browser.
    Windows from version 1.3.0, clicking the mode button itself switches
    between `Mode: Read` and `Mode: Edit PDF`.
 1. Click and drag a rectangle over the page content you want to change.
+   On Windows from version 1.3.2, the status bar shows an Edit PDF hint for
+   as long as the mode is on. After a drag it quotes the text the rectangle
+   caught, which is also highlighted on the page, and a menu with `Replace
+   Text...` and `Remove Content` opens where the drag ended.
 1. Right-click the selection and choose `Remove Content`, or use `Edit > Remove
    Content`, to redact that region from the PDF.
 1. Right-click the selection and choose `Replace Text...` to rewrite the text

@@ -2873,6 +2873,106 @@ def test_edit_pdf_drag_still_selects_after_a_zoom_change(
     assert page_label.selected_redaction_rectangles() == []
 
 
+def test_edit_pdf_status_bar_says_what_the_drag_caught(
+    tmp_path: Path,
+) -> None:
+    _app()
+    source_path = tmp_path / "edit-pdf-status.pdf"
+    _create_sample_pdf(source_path)
+
+    window = MainWindow()
+    window._thread_pool = _ImmediateThreadPool()
+    window._open_document(source_path)
+
+    assert "Edit PDF" not in window.statusBar().currentMessage()
+
+    window._edit_pdf_action.trigger()
+
+    hint = "Edit PDF: drag a rectangle over text or content"
+    assert window.statusBar().currentMessage().endswith(hint)
+
+    # The hint is part of the status line, so a page change keeps it.
+    window._update_status_bar()
+    assert window.statusBar().currentMessage().endswith(hint)
+
+    page_label = window._page_labels[0]
+    assert isinstance(page_label, PageSurfaceLabel)
+    text_layer = page_label.text_layer()
+    span = window._document.text_spans(page_index=0)[0]
+    x0, y0, x1, y1 = span.bounds
+    zoom = window._document.state.zoom
+    start = QPoint(int(x0 * zoom) - 4, int(y0 * zoom) - 4)
+    end = QPoint(int(x1 * zoom) + 4, int(y1 * zoom) + 4)
+
+    QTest.mousePress(
+        text_layer,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        start,
+    )
+    QTest.mouseMove(text_layer, end)
+    QTest.mouseRelease(
+        text_layer,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        end,
+    )
+
+    message = window.statusBar().currentMessage()
+    assert f'selected "{span.text.strip()}"' in message
+    assert message.endswith(
+        "choose Replace Text or Remove Content "
+        "(right-click to reopen the menu)",
+    )
+    assert text_layer._edit_highlight_rect is not None
+
+    # The edit menu opens by itself where the drag ended.
+    menu = window._active_page_surface_context_menu
+    assert menu is not None
+    assert [action.text() for action in menu.actions() if action.text()] == [
+        "Replace Text...",
+        "Remove Content",
+    ]
+    menu.close()
+
+    # A drag over blank paper says so, and marks no text.
+    blank = QPoint(int(x0 * zoom), int(y1 * zoom) + 200)
+    QTest.mousePress(
+        text_layer,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        blank,
+    )
+    QTest.mouseMove(text_layer, blank + QPoint(60, 40))
+    QTest.mouseRelease(
+        text_layer,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        blank + QPoint(60, 40),
+    )
+
+    assert "no editable text in the rectangle" in (
+        window.statusBar().currentMessage()
+    )
+    assert text_layer._edit_highlight_rect is None
+    menu = window._active_page_surface_context_menu
+    assert menu is not None
+    menu.close()
+
+    # A plain click draws no rectangle and opens no menu.
+    QTest.mouseClick(
+        text_layer,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+        blank,
+    )
+    assert window._active_page_surface_context_menu is None
+
+    window._mouse_mode_indicator.click()
+
+    assert "Edit PDF" not in window.statusBar().currentMessage()
+
+
 def test_remove_content_toolbar_action_keeps_selected_page_active(
     tmp_path: Path,
 ) -> None:
