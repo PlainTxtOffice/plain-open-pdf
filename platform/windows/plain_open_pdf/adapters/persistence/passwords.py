@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from contextlib import suppress
 from typing import TYPE_CHECKING
 
 from plain_open_pdf.adapters.persistence.protected_data import (
@@ -51,6 +52,14 @@ class DocumentPasswordStore:
         if self._passwords.pop(self._key(path), None) is not None:
             self._save()
 
+    def forget_all(self) -> int:
+        """Remove every remembered password and return how many there were."""
+        count = len(self._passwords)
+        self._passwords.clear()
+        with suppress(OSError):
+            self._path.unlink(missing_ok=True)
+        return count
+
     def move(self, *, source_path: Path, target_path: Path) -> None:
         """Move one password entry to a renamed document path."""
         source_key = self._key(source_path)
@@ -72,11 +81,15 @@ class DocumentPasswordStore:
         return str(normalized_path).casefold()
 
     def _save(self) -> None:
+        # Written beside the file and moved over it, so a failed write
+        # cannot leave half a file and lose every saved password.
         self._path.parent.mkdir(parents=True, exist_ok=True)
-        self._path.write_text(
+        temporary_path = self._path.with_name(f"{self._path.name}.tmp")
+        temporary_path.write_text(
             json.dumps({"passwords": self._passwords}, indent=2),
             encoding="utf-8",
         )
+        temporary_path.replace(self._path)
 
     def _load(self) -> dict[str, str]:
         if not self._path.exists():

@@ -280,8 +280,8 @@ impl Document {
     ///
     /// Returns a [`DocumentError`] when the object cannot be parsed or its
     /// data cannot be decoded. A `DCTDecode` stream yields its samples,
-    /// one byte each; progressive JPEG and the other image filters
-    /// (`JPXDecode`, `CCITTFaxDecode`, `JBIG2Decode`) report `Unsupported`.
+    /// one byte each, and a `CCITTFaxDecode` or `JBIG2Decode` stream one
+    /// bit for each pixel; `JPXDecode` reports `Unsupported`.
     pub fn stream(&mut self, reference: ObjectReference) -> Result<Option<Vec<u8>>, DocumentError> {
         self.reader.stream(reference.number)
     }
@@ -611,6 +611,13 @@ impl Document {
         save::write(&mut self.reader, self.version, &self.trailer, encryption)
     }
 
+    /// How many objects the document refers to cannot be read. Saving
+    /// leaves them out, since there is nothing readable to write, so a
+    /// count above zero means a saved copy holds less than the file did.
+    pub fn unreadable_objects(&mut self) -> usize {
+        save::unreadable(&mut self.reader, &self.trailer)
+    }
+
     /// Write the document as [`Document::save`] does, but without any
     /// encryption, so the saved file has neither passwords nor permissions.
     ///
@@ -876,14 +883,34 @@ impl Document {
     /// - the pixels inside the areas of an image partly inside one, which is
     ///   stored again as RGB with those pixels white;
     /// - what lies inside the areas of a form XObject partly inside one,
-    ///   which is copied and redacted in turn.
+    ///   which is copied and redacted in turn;
+    /// - the replacement text, description, and expansion (`/ActualText`,
+    ///   `/Alt`, and `/E`) that a marked-content section gives for content
+    ///   it lost any of.
     ///
     /// A path partly inside an area stays whole, as do shadings, inline
     /// images partly inside an area, and images in filters this engine
-    /// cannot decode; the result counts those images. Annotations are not
-    /// changed. Areas are in the page's default user space. Once the
-    /// document is saved, what was removed is no longer in the file, unless
-    /// another page still uses the same content.
+    /// cannot decode; the result counts those images. Areas are in the
+    /// page's default user space.
+    ///
+    /// An annotation whose rectangle reaches into an area is taken off the
+    /// page, with its popup, since it is drawn over the page's content and
+    /// its text or form field value may say what lies there. A form field
+    /// loses its value, and so do the ancestors that hold it.
+    ///
+    /// When anything is removed, the page also loses its thumbnail and any
+    /// application's private data, and the structure elements of a tagged
+    /// document that belong to the page lose the text they give for its
+    /// content. Each subpath of a path that lies wholly inside one area is
+    /// removed even when the rest of the path stays. The outline, the
+    /// document information, and its metadata are not changed.
+    ///
+    /// Once the document is saved, what was removed is no longer in the
+    /// file. An image or form taken off the page is emptied where it is
+    /// stored, so that resources shared with other pages cannot keep it,
+    /// unless another page, a tiling pattern, a Type 3 font, or an
+    /// annotation's appearance still draws it; the result counts those as
+    /// still used.
     ///
     /// # Errors
     ///
@@ -897,6 +924,33 @@ impl Document {
         areas: &[Rectangle],
         fill: Option<[f64; 3]>,
     ) -> Result<Redaction, DocumentError> {
+        self.redact_areas(page_index, areas, fill, true)
+    }
+
+    /// Remove what a page's content shows inside the given areas, as
+    /// [`redact`](Self::redact) does, and leave its annotations as they
+    /// are. This is for changing what a page shows, such as replacing a
+    /// line of text under a link, not for hiding it.
+    ///
+    /// # Errors
+    ///
+    /// Returns what [`redact`](Self::redact) does.
+    pub fn erase(
+        &mut self,
+        page_index: usize,
+        areas: &[Rectangle],
+        fill: Option<[f64; 3]>,
+    ) -> Result<Redaction, DocumentError> {
+        self.redact_areas(page_index, areas, fill, false)
+    }
+
+    fn redact_areas(
+        &mut self,
+        page_index: usize,
+        areas: &[Rectangle],
+        fill: Option<[f64; 3]>,
+        annotations: bool,
+    ) -> Result<Redaction, DocumentError> {
         let Some(page) = self.pages.get(page_index) else {
             return Err(DocumentError::Structure("a page index is out of range"));
         };
@@ -906,8 +960,30 @@ impl Document {
             ));
         };
         let content = self.page_content(page_index)?;
-        let result = redact::redact(&mut self.reader, reference, &content, areas, fill)?;
+        let (mut result, released) = redact::redact(
+            &mut self.reader,
+            reference,
+            &content,
+            areas,
+            fill,
+            annotations,
+        )?;
         self.refresh_pages();
+        if result.glyphs + result.images + result.graphics > 0 {
+            redact::scrub_structure(&mut self.reader, &self.trailer, reference);
+        }
+        if !released.is_empty() {
+            // Shared resources may still name what the page no longer
+            // draws; empty what no page draws now.
+            let mut usage = redact::Usage::new();
+            for index in 0..self.pages.len() {
+                match (self.pages[index].reference, self.page_content(index)) {
+                    (Some(page), Ok(content)) => usage.page(&mut self.reader, page, &content),
+                    _ => usage.unreadable(),
+                }
+            }
+            result.still_used = usage.release(&mut self.reader, &released);
+        }
         Ok(result)
     }
 

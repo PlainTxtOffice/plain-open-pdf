@@ -28,6 +28,9 @@ def populate_file_menu(file_menu: QMenu, window: MenuWindow) -> None:
     file_menu.addAction(window._properties_action)
     file_menu.addAction(window._close_tab_action)
     file_menu.addSeparator()
+    file_menu.addAction(window._remember_passwords_action)
+    file_menu.addAction(window._forget_passwords_action)
+    file_menu.addSeparator()
     file_menu.addAction(window._exit_action)
 
 
@@ -54,6 +57,26 @@ def add_file_menu_actions(window: MenuWindow) -> None:
     window._print_action = QAction("Print", action_parent)
     window._print_action.triggered.connect(
         window._print_document,
+    )
+
+    window._remember_passwords_action = QAction(
+        "Remember Passwords",
+        action_parent,
+    )
+    window._remember_passwords_action.setCheckable(True)
+    window._remember_passwords_action.setStatusTip(
+        "Save the password of a protected PDF on this PC for next time.",
+    )
+    window._remember_passwords_action.toggled.connect(
+        window._persist_pane_visibility_settings,
+    )
+
+    window._forget_passwords_action = QAction(
+        "Forget Saved Passwords...",
+        action_parent,
+    )
+    window._forget_passwords_action.triggered.connect(
+        window._forget_saved_passwords,
     )
 
     window._exit_action = QAction("Exit", action_parent)

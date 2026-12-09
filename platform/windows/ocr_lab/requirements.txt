@@ -1,0 +1,3 @@
+torch==2.14.1+cu130
+numpy==2.5.5
+fonttools==4.69.1

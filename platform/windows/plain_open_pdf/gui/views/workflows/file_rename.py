@@ -37,6 +37,7 @@ class _FileRenameWorkflowHost(Protocol):
         source_path: Path,
         target_path: Path,
     ) -> None: ...
+    def _move_document_ocr_cache(self, *, source_path: Path) -> None: ...
     def _refresh_actions(self) -> None: ...
     def _release_background_render_handles(self) -> None: ...
     def _update_status_bar(self) -> None: ...
@@ -123,6 +124,7 @@ class FileRenameWorkflowMixin:
             source_path=source_path,
             target_path=destination.target_path,
         )
+        self._move_document_ocr_cache(source_path=source_path)
         self._release_background_render_handles()
         cleanup_errors = self._file_renamer.cleanup(
             source_path=source_path,
@@ -142,7 +144,7 @@ class FileRenameWorkflowMixin:
             )
             QMessageBox.warning(
                 cast("QWidget", self),
-                "Plain Open PDF",
+                "PlainOpenPDF",
                 "Renamed the PDF, but cleanup was incomplete:\n\n"
                 + "\n\n".join(cleanup_errors),
             )

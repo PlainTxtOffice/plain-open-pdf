@@ -119,6 +119,7 @@ class OcrWorkflowMixin:
             active=True,
             completed_pages=0,
             total_pages=len(page_indexes),
+            render_revision=self._document.render_revision,
         )
         self._refresh_actions()
         self._update_status_bar()
@@ -144,6 +145,21 @@ class OcrWorkflowMixin:
     ) -> None:
         """Store one OCR result emitted by a background task."""
         if generation != self._generations.ocr:
+            return
+
+        if self._document.render_revision != self._ocr.render_revision:
+            # A page was edited, moved, or deleted since the request began,
+            # so its results name pages as they were. Storing them would
+            # attach text to the wrong pages, or bring back removed text.
+            self._generations.ocr = self._next_generation_token()
+            self._ocr = OcrState()
+            self._refresh_actions()
+            self._update_status_bar()
+            self.statusBar().showMessage(
+                "OCR stopped because the pages changed. Save, then run it "
+                "again.",
+                8000,
+            )
             return
 
         self._document.store_ocr_result(result)

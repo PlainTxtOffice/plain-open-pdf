@@ -67,6 +67,7 @@ class _DocumentSyncHost(Protocol):
 
     _highlighted_page_index: int | None
 
+    def _next_generation_token(self) -> int: ...
     def _refresh_actions(self) -> None: ...
     def _update_status_bar(self) -> None: ...
     def _show_error(self, message: str) -> None: ...
@@ -168,7 +169,7 @@ class DocumentSyncMixin:
     def _build_page_placeholders(self: _DocumentSyncHost) -> None:
         self._empty_state_label.hide()
         self._clear_page_labels()
-        self._generations.render += 1
+        self._generations.render = self._next_generation_token()
         self._reset_render_request_scope()
         self._visible_page_indexes = self._page_indexes_for_current_view()
 

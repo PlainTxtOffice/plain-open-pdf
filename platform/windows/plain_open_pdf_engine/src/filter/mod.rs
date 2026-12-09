@@ -7,16 +7,18 @@ mod codec_tests;
 mod dct;
 mod deflate;
 mod flate;
+mod jbig2;
 mod lzw;
 mod run_length;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use ascii::{ascii_hex_decode, ascii85_decode};
-pub(crate) use ccitt::{FaxParameters, ccitt_decode};
+pub(crate) use ccitt::{FaxParameters, ccitt_decode, ccitt_decode_measured};
 pub(crate) use dct::{dct_decode, dct_decode_reduced};
 pub(crate) use deflate::deflate_zlib;
 pub(crate) use flate::inflate_zlib;
+pub(crate) use jbig2::jbig2_decode;
 pub(crate) use lzw::lzw_decode;
 pub(crate) use run_length::run_length_decode;
 

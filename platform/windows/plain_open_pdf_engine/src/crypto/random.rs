@@ -1,37 +1,20 @@
 //! Unpredictable bytes for encryption keys, salts, and initialization
 //! vectors.
 //!
-//! The standard library has no random number interface, but it keys the
-//! hasher of each `RandomState` with bytes from the operating system's
-//! random source. SipHash under such a secret key is a pseudorandom
-//! function, so hashing a counter with it gives bytes an attacker cannot
-//! predict; SHA-256 then mixes several of those outputs into each block.
-
-use super::sha256;
-use std::collections::hash_map::RandomState;
-use std::hash::{BuildHasher, Hasher};
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
-
-/// Counts the blocks made, so that no two hash the same input.
-static COUNTER: AtomicU64 = AtomicU64::new(0);
+//! The bytes come from the operating system's random source, through the
+//! `getrandom` crate: the standard library has no stable interface to that
+//! source, and calling it directly needs `unsafe`, which this crate forbids.
 
 /// `count` unpredictable bytes.
+///
+/// # Panics
+///
+/// Panics when the operating system's random source fails. Carrying on
+/// would protect a document with a key an attacker could guess.
 pub(crate) fn random_bytes(count: usize) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(count + 32);
-    while bytes.len() < count {
-        let time = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |elapsed| elapsed.as_nanos());
-        let mut seed = Vec::with_capacity(64);
-        for _ in 0..8 {
-            let mut hasher = RandomState::new().build_hasher();
-            hasher.write_u64(COUNTER.fetch_add(1, Ordering::Relaxed));
-            hasher.write_u128(time);
-            seed.extend(hasher.finish().to_le_bytes());
-        }
-        bytes.extend(sha256(&seed));
+    let mut bytes = vec![0; count];
+    if let Err(error) = getrandom::fill(&mut bytes) {
+        panic!("the operating system's random source failed: {error}");
     }
-    bytes.truncate(count);
     bytes
 }

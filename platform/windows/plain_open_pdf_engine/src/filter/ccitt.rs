@@ -306,6 +306,33 @@ pub(crate) fn ccitt_decode(
     parameters: FaxParameters,
     max_output: usize,
 ) -> Result<Vec<u8>, FilterError> {
+    let mut bits = BitReader { data, position: 0 };
+    decode_rows(&mut bits, parameters, max_output)
+}
+
+/// Decode fax data as `ccitt_decode` does, and also give how many bytes
+/// of `data` the rows took: up to the next whole byte, after the end of
+/// block code (two end-of-line codes) if one follows the last row. JBIG2
+/// stores fax-coded bitmaps one after another this way (T.88 6.2.6).
+pub(crate) fn ccitt_decode_measured(
+    data: &[u8],
+    parameters: FaxParameters,
+    max_output: usize,
+) -> Result<(Vec<u8>, usize), FilterError> {
+    let mut bits = BitReader { data, position: 0 };
+    let output = decode_rows(&mut bits, parameters, max_output)?;
+    if bits.peek(24) == 0x00_1001 {
+        bits.skip(24);
+    }
+    Ok((output, bits.position.div_ceil(8).min(data.len())))
+}
+
+/// Decode the rows that start at the reader's position.
+fn decode_rows(
+    bits: &mut BitReader<'_>,
+    parameters: FaxParameters,
+    max_output: usize,
+) -> Result<Vec<u8>, FilterError> {
     let columns = parameters.columns;
     if columns == 0 || columns > 1 << 20 {
         return Err(FilterError::Corrupt);
@@ -318,7 +345,6 @@ pub(crate) fn ccitt_decode(
         .map(|&(text, mode)| (code(text), mode))
         .collect();
     modes.insert(code("0000001"), Mode::Extension);
-    let mut bits = BitReader { data, position: 0 };
     let mut output = Vec::new();
     // Each line as the positions where its color changes, starting white.
     let mut reference: Vec<usize> = Vec::new();
@@ -346,9 +372,9 @@ pub(crate) fn ccitt_decode(
             }
         };
         let line = if two_dimensional {
-            two_dimensional_line(&mut bits, &reference, columns, &white, &black, &modes)
+            two_dimensional_line(bits, &reference, columns, &white, &black, &modes)
         } else {
-            one_dimensional_line(&mut bits, columns, &white, &black)
+            one_dimensional_line(bits, columns, &white, &black)
         };
         let Some(line) = line.map(|line| normalize(line, columns)) else {
             break;
@@ -415,6 +441,12 @@ fn two_dimensional_line(
     // a0 starts just before the line, on white.
     let mut start: Option<usize> = None;
     let mut is_black = false;
+    // The first entry of the reference line that may still lie past a0, and
+    // the a0 it was found for: entries before it are at or before that a0,
+    // so they stay out of reach while a0 only moves right, and the search
+    // for b1 need not read them again.
+    let mut skipped = 0;
+    let mut skipped_for = 0;
     loop {
         let from = start.unwrap_or(0);
         if start.is_some_and(|start| start >= columns) {
@@ -424,9 +456,22 @@ fn two_dimensional_line(
         // opposite a0's, which is at an even index for a change to black.
         // b2: the change after it.
         let wanted = usize::from(is_black);
-        let found = reference.iter().enumerate().position(|(index, &place)| {
-            index % 2 == wanted && start.is_none_or(|start| place > start)
-        });
+        if from < skipped_for {
+            skipped = 0;
+        }
+        if let Some(start) = start {
+            while reference.get(skipped).is_some_and(|&place| place <= start) {
+                skipped += 1;
+            }
+            skipped_for = start;
+        }
+        let found = reference[skipped..]
+            .iter()
+            .enumerate()
+            .position(|(index, &place)| {
+                (skipped + index) % 2 == wanted && start.is_none_or(|start| place > start)
+            })
+            .map(|index| skipped + index);
         let b1 = found
             .and_then(|index| reference.get(index))
             .copied()

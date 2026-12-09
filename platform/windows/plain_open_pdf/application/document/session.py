@@ -30,10 +30,13 @@ from plain_open_pdf.adapters.document.engine.content.text import (
 )
 from plain_open_pdf.adapters.document.engine.lifecycle import (
     close_document,
+    forget_open_password,
     load_document_page,
     open_document,
+    remember_open_password,
     save_document_copy,
     save_document_in_place,
+    unreadable_object_count,
 )
 from plain_open_pdf.adapters.document.engine.links import (
     page_link_target_position,
@@ -96,7 +99,10 @@ if TYPE_CHECKING:
         RenderedPage,
     )
     from plain_open_pdf.adapters.ocr.backend import PdfOcrBackend
-    from plain_open_pdf.domains.document.models import PdfOutlineItem
+    from plain_open_pdf.domains.document.models import (
+        PdfOutlineItem,
+        PdfRedactionReport,
+    )
 
 
 # US Letter in points, used only when a document has no page to copy.
@@ -115,6 +121,8 @@ class PdfDocument:
         self._document: EngineDocument | None = None
         self._source_path: Path | None = None
         self._password: str | None = None
+        self._objects_left_out_by_save = 0
+        self._redaction_count = 0
         self._ocr = OcrResults()
         self._ocr_backend = ocr_backend
         self._history = PageHistory()
@@ -167,6 +175,9 @@ class PdfDocument:
         self._document = open_document(path, password=password)
         self._source_path = path
         self._password = password
+        self._objects_left_out_by_save = 0
+        self._redaction_count = 0
+        remember_open_password(path, password)
         self._ocr.clear()
         self._is_dirty = False
         self._dirty_page_indexes.clear()
@@ -179,6 +190,8 @@ class PdfDocument:
     def close_document(self) -> None:
         """Close the active PDF and clear all view state."""
         close_document(self._document)
+        if self._source_path is not None:
+            forget_open_password(self._source_path)
 
         self._document = None
         self._source_path = None
@@ -425,29 +438,47 @@ class PdfDocument:
         *,
         page_index: int,
         rectangles: Sequence[tuple[float, float, float, float]],
-    ) -> bool:
+    ) -> PdfRedactionReport | None:
         """Redact content inside one page's rectangles.
 
         Returns:
-            True when at least one non-empty rectangle was applied.
+            What was removed or only covered, or None when no non-empty
+            rectangle was applied.
 
         Raises:
             ValueError: If the page index is out of range.
 
         """
-        if not redact_rectangles(
+        report = redact_rectangles(
             self._require_document(),
             page_index,
             rectangles,
             apply_redactions=redact_page_rectangles,
-        ):
-            return False
+        )
+        if report is None:
+            return None
 
         self._ocr.clear()
         self._is_dirty = True
         self._dirty_page_indexes.add(page_index)
+        self._redaction_count += 1
         self._bump_render_revision()
-        return True
+        return report
+
+    @property
+    def redaction_count(self) -> int:
+        """Return how many redactions this document has had since it opened."""
+        return self._redaction_count
+
+    @property
+    def objects_left_out_by_save(self) -> int:
+        """Return how many damaged objects the last save left out.
+
+        - The engine cannot write an object it cannot read, so a save
+          leaves it out; the count lets the user be told, since the saved
+          file then holds less than the opened one did.
+        """
+        return self._objects_left_out_by_save
 
     def is_dirty(self) -> bool:
         """Return whether the document has unsaved edits."""
@@ -558,6 +589,7 @@ class PdfDocument:
         current_page_index = self.state.current_page_index
         current_zoom = self.state.zoom
         self._notes.flush(document)
+        self._objects_left_out_by_save = unreadable_object_count(document)
 
         try:
             save_document_in_place(document, source_path)
@@ -599,11 +631,15 @@ class PdfDocument:
         current_page_index = self.state.current_page_index
         current_zoom = self.state.zoom
         self._notes.flush(document)
+        self._objects_left_out_by_save = unreadable_object_count(document)
 
         save_document_copy(document, path)
 
         replacement_document = open_document(path, password=self._password)
         close_document(document)
+        if source_path is not None:
+            forget_open_password(source_path)
+        remember_open_password(path, self._password)
         self._document = replacement_document
         self._source_path = path
         self._is_dirty = False
@@ -855,8 +891,10 @@ class PdfDocument:
         """
         bookmark_title = validate_bookmark_title(title)
 
-        outline_entry_count = len(self.outline_items())
-        validate_outline_index(toc_index, entry_count=outline_entry_count)
+        validate_outline_index(
+            toc_index,
+            entry_count=self._outline_entry_count(),
+        )
 
         rename_outline_item(
             self._require_document(),
@@ -872,14 +910,26 @@ class PdfDocument:
             ValueError: If the TOC index is out of range.
 
         """
-        outline_entry_count = len(self.outline_items())
-        validate_outline_index(toc_index, entry_count=outline_entry_count)
+        validate_outline_index(
+            toc_index,
+            entry_count=self._outline_entry_count(),
+        )
 
         delete_outline_item(
             self._require_document(),
             toc_index=toc_index,
         )
         self._is_dirty = True
+
+    def _outline_entry_count(self) -> int:
+        """Return how many outline positions a `toc_index` can address.
+
+        - `toc_index` counts every entry in the file, and `outline_items`
+          leaves out those that lead to no page, so the count of listed
+          items is too small whenever one was left out before the end.
+        """
+        items = self.outline_items()
+        return max((item.toc_index for item in items), default=-1) + 1
 
     def outline_items(self) -> list[PdfOutlineItem]:
         """Return the normalized outline entries for the active document.

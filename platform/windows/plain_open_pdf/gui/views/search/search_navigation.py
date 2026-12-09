@@ -28,6 +28,7 @@ class _SearchNavigationHost(Protocol):
     _generations: RenderGenerations
     _thread_pool: QThreadPool
 
+    def _next_generation_token(self) -> int: ...
     def _show_error(self, message: str) -> None: ...
     def _refresh_document_view(self, *, scroll_to_page: bool) -> None: ...
     def _sync_current_page_ui(self, *, scroll_to_page: bool) -> None: ...
@@ -80,7 +81,7 @@ class SearchNavigationMixin:
         if source_path is None:
             return
 
-        self._generations.search += 1
+        self._generations.search = self._next_generation_token()
         self.statusBar().showMessage(f'Searching for "{query}"...')
         if self._document.is_dirty() or self._document.has_ocr_results():
             self._run_dirty_document_search(
@@ -196,7 +197,7 @@ class SearchNavigationMixin:
         return 0
 
     def _clear_search_results(self: _SearchNavigationHost) -> None:
-        self._generations.search += 1
+        self._generations.search = self._next_generation_token()
         self._search.last_query = ""
         self._search.matches = []
         self._search.match_index = -1

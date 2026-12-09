@@ -5,7 +5,8 @@ param(
     [string]$SourceDirectory = 'build/standalone/main.dist',
     [string]$PackagingDirectory = 'dev-docs/packaging/advanced_installer',
     [string]$OutputDirectory = 'build/installer',
-    [string]$AdvancedInstaller = $env:ADVINST_COM
+    [string]$AdvancedInstaller = $env:ADVINST_COM,
+    [switch]$Sign
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -304,7 +305,26 @@ Invoke-InstallerCli @('/edit', $projectFile, '/SetOutputLocation', '-buildname',
 $artifact = Join-Path $OutputDirectory $packageName
 $previousWrite = if (Test-Path -LiteralPath $artifact) { (Get-Item -LiteralPath $artifact).LastWriteTimeUtc } else { $null }
 $started = [DateTime]::UtcNow
-Invoke-InstallerCli @('/rebuild', $projectFile, '-buildslist', $buildName)
+$buildProject = $projectFile
+if (-not $Sign) {
+    # Signing is opt-in: the AIP signs every build, and each one uses several
+    # metered cloud signings. Build from a copy with signing switched off; a
+    # copy beside the AIP keeps its relative paths.
+    $buildProject = Join-Path $PackagingDirectory ('.unsigned-' + [guid]::NewGuid().ToString('N') + '.aip')
+    Copy-Item -LiteralPath $projectFile -Destination $buildProject
+    Write-Warning 'Building an unsigned installer. Pass -Sign for a distribution build.'
+}
+try {
+    if (-not $Sign) { Invoke-InstallerCli @('/edit', $buildProject, '/ResetSig') }
+    Invoke-InstallerCli @('/rebuild', $buildProject, '-buildslist', $buildName)
+} finally {
+    if ($buildProject -ne $projectFile) {
+        $leftovers = @($buildProject, ([IO.Path]::ChangeExtension($buildProject, $null).TrimEnd('.') + '-cache'))
+        foreach ($leftover in $leftovers) {
+            if (Test-Path -LiteralPath $leftover) { Remove-Item -LiteralPath $leftover -Recurse -Force }
+        }
+    }
+}
 if (-not (Test-Path -LiteralPath $artifact -PathType Leaf)) { throw "Installer was not produced: $artifact" }
 $result = Get-Item -LiteralPath $artifact
 if ($result.Length -eq 0 -or $result.LastWriteTimeUtc -lt $started -or $result.LastWriteTimeUtc -eq $previousWrite) {
@@ -314,4 +334,8 @@ if ($result.Length -eq 0 -or $result.LastWriteTimeUtc -lt $started -or $result.L
 Save-InstallerProject $project $projectFile
 Write-Host "AIP: $projectFile"
 Write-Host "Installer: $artifact"
-Write-Host "Signature: $((Get-AuthenticodeSignature -LiteralPath $artifact).Status)"
+$signature = (Get-AuthenticodeSignature -LiteralPath $artifact).Status
+Write-Host "Signature: $signature"
+if ($Sign -and $signature -ne 'Valid') {
+    throw 'The installer is not signed. Enable signing on the AIP Digital Signature page; see the README.'
+}

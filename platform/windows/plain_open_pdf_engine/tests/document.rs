@@ -1783,6 +1783,9 @@ fn redacts_text_paths_images_and_forms() {
             images: 1,
             graphics: 3,
             kept_images: 1,
+            still_used: 0,
+            annotations: 0,
+            kept_forms: 0,
         }
     );
 
@@ -1821,8 +1824,8 @@ fn redacts_text_paths_images_and_forms() {
     // The stray `Q` is dropped, and each area is painted white.
     assert!(content.starts_with("q\n"));
     assert_eq!(content.matches("1 1 1 rg").count(), areas.len());
-    // The image and form are replaced by redacted copies; the originals
-    // stay as they were for anything else that uses them.
+    // The image and form are replaced by redacted copies; nothing draws
+    // the originals any more, so they are emptied.
     assert!(content.contains("/Redacted1 Do") && content.contains("/Redacted2 Do"));
     assert!(!content.contains("/Im Do") && !content.contains("/Fm Do"));
     assert_eq!(
@@ -1832,7 +1835,7 @@ fn redacts_text_paths_images_and_forms() {
                 generation: 0
             })
             .unwrap(),
-        Some(vec![0; 4])
+        Some(vec![255])
     );
 
     // Saved, the page no longer refers to the originals, so they are left
@@ -2418,4 +2421,588 @@ fn blends_with_multiply_as_highlights_do() {
     assert_eq!(image.pixel(70, 20), Some([0, 0, 128, 255]));
     common::assert_regions_match(&mut document, 0, 1.0);
     common::assert_regions_match(&mut document, 0, 3.1);
+}
+
+/// Two pages that take their resources from the page tree: an image and a
+/// form whose data can be found in a saved file. The first page draws
+/// both; the second draws what `second` says.
+fn shared_resources_file(second: &str) -> Vec<u8> {
+    let mut builder = Builder::new();
+    builder.object(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    builder.object(
+        2,
+        "<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] /MediaBox [0 0 400 400] \
+         /Resources << /Font << /F1 9 0 R >> /XObject << /Im 7 0 R /Fm 8 0 R >> >> >>",
+    );
+    builder.object(3, "<< /Type /Page /Parent 2 0 R /Contents 5 0 R >>");
+    builder.object(4, "<< /Type /Page /Parent 2 0 R /Contents 6 0 R >>");
+    let first = b"q 100 0 0 100 0 0 cm /Im Do Q q 1 0 0 1 200 200 cm /Fm Do Q";
+    builder.stream(5, &format!("/Length {}", first.len()), first);
+    builder.stream(6, &format!("/Length {}", second.len()), second.as_bytes());
+    builder.stream(
+        7,
+        "/Type /XObject /Subtype /Image /Width 12 /Height 1 /ColorSpace /DeviceGray \
+         /BitsPerComponent 8 /Length 12",
+        b"SECRETPIXELS",
+    );
+    // The form has no resources of its own and uses the page's.
+    let form = b"BT /F1 10 Tf 0 10 Td (Form secret) Tj ET";
+    builder.stream(
+        8,
+        &format!(
+            "/Type /XObject /Subtype /Form /BBox [0 0 100 100] /Length {}",
+            form.len()
+        ),
+        form,
+    );
+    builder.object(9, "<< /Type /Font /Subtype /Type1 /BaseFont /Plain >>");
+    builder.table(&[1, 2, 3, 4, 5, 6, 7, 8, 9], "/Size 10");
+    builder.bytes
+}
+
+#[test]
+fn redaction_empties_what_shared_resources_still_name() {
+    let mut document = Document::open(shared_resources_file("0 0 10 10 re f")).unwrap();
+    let saved = document.save().unwrap();
+    assert!(contains(&saved, "SECRETPIXELS") && contains(&saved, "Form secret"));
+
+    let result = document
+        .redact(0, &[rectangle(-1.0, -1.0, 399.0, 399.0)], None)
+        .unwrap();
+    assert_eq!((result.images, result.graphics), (1, 1));
+    assert_eq!(result.still_used, 0);
+    // The page tree's resources still name both, but their data is gone.
+    let saved = document.save().unwrap();
+    assert!(!contains(&saved, "SECRETPIXELS"));
+    assert!(!contains(&saved, "Form secret"));
+    let mut reopened = Document::open(saved).unwrap();
+    assert_eq!(reopened.page_count(), 2);
+    assert_eq!(reopened.page_text(0).unwrap(), "");
+    reopened.render_page(1, 1.0).unwrap();
+}
+
+#[test]
+fn redaction_keeps_what_another_page_still_draws() {
+    let second = "q 50 0 0 50 0 0 cm /Im Do Q /Fm Do";
+    let mut document = Document::open(shared_resources_file(second)).unwrap();
+    let result = document
+        .redact(0, &[rectangle(-1.0, -1.0, 399.0, 399.0)], None)
+        .unwrap();
+    assert_eq!((result.images, result.graphics), (1, 1));
+    assert_eq!(result.still_used, 2);
+    let saved = document.save().unwrap();
+    assert!(contains(&saved, "SECRETPIXELS") && contains(&saved, "Form secret"));
+    let mut reopened = Document::open(saved).unwrap();
+    assert_eq!(reopened.page_text(0).unwrap(), "");
+    assert!(reopened.page_text(1).unwrap().contains("Form secret"));
+}
+
+#[test]
+fn redaction_empties_an_image_a_form_shares_resources_with() {
+    // The page draws a form that uses the page's own resources, so the
+    // page keeps every resource name; the image is emptied all the same.
+    let mut builder = Builder::new();
+    builder.object(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    builder.object(2, "<< /Type /Pages /Count 1 /Kids [3 0 R] >>");
+    builder.object(
+        3,
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Contents 4 0 R \
+         /Resources << /XObject << /Im 5 0 R /Fm 6 0 R >> >> >>",
+    );
+    let content = b"q 100 0 0 100 0 0 cm /Im Do Q /Fm Do";
+    builder.stream(4, &format!("/Length {}", content.len()), content);
+    builder.stream(
+        5,
+        "/Type /XObject /Subtype /Image /Width 12 /Height 1 /ColorSpace /DeviceGray \
+         /BitsPerComponent 8 /Length 12",
+        b"SECRETPIXELS",
+    );
+    let form = b"300 300 10 10 re f";
+    builder.stream(
+        6,
+        &format!(
+            "/Type /XObject /Subtype /Form /BBox [300 300 310 310] /Length {}",
+            form.len()
+        ),
+        form,
+    );
+    builder.table(&[1, 2, 3, 4, 5, 6], "/Size 7");
+    let mut document = Document::open(builder.bytes).unwrap();
+    let result = document
+        .redact(0, &[rectangle(-1.0, -1.0, 101.0, 101.0)], None)
+        .unwrap();
+    assert_eq!((result.images, result.still_used), (1, 0));
+    assert!(!contains(&document.save().unwrap(), "SECRETPIXELS"));
+}
+
+#[test]
+fn redaction_removes_the_text_marked_content_gives_for_what_it_removed() {
+    let mut builder = Builder::new();
+    builder.object(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    builder.object(2, "<< /Type /Pages /Count 1 /Kids [3 0 R] >>");
+    builder.object(
+        3,
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Contents 4 0 R \
+         /Resources << /Font << /F1 5 0 R >> /Properties << /Named 6 0 R /Layer 7 0 R >> >> >>",
+    );
+    // Glyphs are 5 points wide. The first two sections are redacted, one
+    // nested in a section without properties; the last two are not.
+    let content = b"BT /F1 10 Tf
+        /P BMC /Span << /ActualText (TOPSECRET) /Alt (ALTSECRET) /Lang (en) >> BDC
+        100 300 Td (hidden) Tj EMC EMC
+        /Span /Named BDC 0 -20 Td (named) Tj EMC
+        /Span << /ActualText (STAYS) >> BDC 0 -20 Td (shown) Tj EMC
+        /OC /Layer BDC 0 -20 Td (layer) Tj EMC ET";
+    builder.stream(4, &format!("/Length {}", content.len()), content);
+    builder.object(5, "<< /Type /Font /Subtype /Type1 /BaseFont /Plain >>");
+    builder.object(6, "<< /E (NAMEDSECRET) /MCID 3 >>");
+    builder.object(7, "<< /Type /OCG /Name (Layer) >>");
+    builder.table(&[1, 2, 3, 4, 5, 6, 7], "/Size 8");
+    let mut document = Document::open(builder.bytes).unwrap();
+
+    // The first two glyphs of each of the first two lines are covered.
+    let result = document
+        .redact(0, &[rectangle(98.0, 275.0, 112.0, 312.0)], None)
+        .unwrap();
+    assert_eq!(result.glyphs, 4);
+    let content = String::from_utf8_lossy(&document.page_content(0).unwrap()).into_owned();
+    for gone in ["TOPSECRET", "ALTSECRET", "NAMEDSECRET", "/Named"] {
+        assert!(!content.contains(gone), "{gone} in {content}");
+    }
+    // What says nothing about the text stays, as do untouched sections.
+    for stays in ["/Lang", "/MCID 3", "(STAYS)", "/OC /Layer BDC", "/P BMC"] {
+        assert!(content.contains(stays), "{stays} not in {content}");
+    }
+    assert_eq!(content.matches("BDC").count(), 4);
+    assert_eq!(content.matches("EMC").count(), 5);
+
+    let saved = document.save().unwrap();
+    for gone in ["TOPSECRET", "ALTSECRET", "NAMEDSECRET"] {
+        assert!(!contains(&saved, gone), "{gone} in the saved file");
+    }
+    // The property list nothing names any more is left out; the layer's
+    // stays.
+    assert!(contains(&saved, "/OCG") && !contains(&saved, "/MCID"));
+    let mut reopened = Document::open(saved).unwrap();
+    assert!(contains(&reopened.page_content(0).unwrap(), "(STAYS)"));
+    let text = reopened.page_text(0).unwrap();
+    assert!(text.contains("shown") && text.contains("layer"), "{text:?}");
+}
+
+#[test]
+fn redaction_removes_the_annotations_over_an_area() {
+    let mut builder = Builder::new();
+    builder.object(
+        1,
+        "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [11 0 R] >> >>",
+    );
+    builder.object(2, "<< /Type /Pages /Count 1 /Kids [3 0 R] >>");
+    builder.object(
+        3,
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] \
+         /Annots [5 0 R 6 0 R 7 0 R 8 0 R 10 0 R] >>",
+    );
+    // A note with a popup, a reply to it elsewhere on the page, a link
+    // outside the area, and a form field's widget.
+    builder.object(
+        5,
+        "<< /Type /Annot /Subtype /FreeText /Rect [100 100 200 120] \
+         /Contents (NOTESECRET) /Popup 6 0 R /AP << /N 9 0 R >> >>",
+    );
+    builder.object(
+        6,
+        "<< /Type /Annot /Subtype /Popup /Rect [300 300 390 390] /Parent 5 0 R >>",
+    );
+    builder.object(
+        7,
+        "<< /Type /Annot /Subtype /Text /Rect [300 100 320 120] /IRT 5 0 R /Contents (reply) >>",
+    );
+    builder.object(
+        8,
+        "<< /Type /Annot /Subtype /Link /Rect [10 300 60 320] \
+         /A << /S /URI /URI (https://example.com/kept) >> >>",
+    );
+    let appearance = b"BT (APPEARANCESECRET) Tj ET";
+    builder.stream(
+        9,
+        &format!(
+            "/Type /XObject /Subtype /Form /BBox [0 0 100 20] /Length {}",
+            appearance.len()
+        ),
+        appearance,
+    );
+    builder.object(
+        10,
+        "<< /Type /Annot /Subtype /Widget /Rect [150 110 250 130] /Parent 11 0 R \
+         /AP << /N 9 0 R >> >>",
+    );
+    builder.object(
+        11,
+        "<< /FT /Tx /T (name) /V (FIELDSECRET) /DV (DEFAULTSECRET) /Kids [10 0 R] >>",
+    );
+    builder.table(&[1, 2, 3, 5, 6, 7, 8, 9, 10, 11], "/Size 12");
+    let mut document = Document::open(builder.bytes).unwrap();
+
+    // An area that reaches neither the note nor the widget removes none.
+    let result = document
+        .redact(0, &[rectangle(0.0, 0.0, 50.0, 50.0)], None)
+        .unwrap();
+    assert_eq!(result.annotations, 0);
+
+    // Erasing content leaves the annotations over it.
+    let area = [rectangle(190.0, 115.0, 210.0, 125.0)];
+    assert_eq!(document.erase(0, &area, None).unwrap().annotations, 0);
+    assert!(contains(&document.save().unwrap(), "NOTESECRET"));
+
+    // The area only touches a corner of the note and of the widget.
+    let result = document.redact(0, &area, None).unwrap();
+    assert_eq!(result.annotations, 3);
+    assert_eq!(document.links(0).unwrap().len(), 1);
+    let saved = document.save().unwrap();
+    for gone in [
+        "NOTESECRET",
+        "APPEARANCESECRET",
+        "FIELDSECRET",
+        "DEFAULTSECRET",
+    ] {
+        assert!(!contains(&saved, gone), "{gone} in the saved file");
+    }
+    // The reply, the link, and the field's name stay.
+    for stays in ["(reply)", "example.com/kept", "(name)"] {
+        assert!(contains(&saved, stays), "{stays} not in the saved file");
+    }
+    let mut reopened = Document::open(saved).unwrap();
+    assert_eq!(reopened.links(0).unwrap().len(), 1);
+    reopened.render_page(0, 1.0).unwrap();
+}
+
+/// A one-page document whose page has the given resources and content,
+/// with more objects from number 5 on.
+fn hostile_page(resources: &str, content: &str, more: &[(u32, &str, &[u8])]) -> Vec<u8> {
+    let mut builder = Builder::new();
+    builder.object(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    builder.object(2, "<< /Type /Pages /Count 1 /Kids [3 0 R] >>");
+    builder.object(
+        3,
+        &format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R /Resources << {resources} >> >>"
+        ),
+    );
+    builder.stream(4, &format!("/Length {}", content.len()), content.as_bytes());
+    let mut numbers = vec![1, 2, 3, 4];
+    for (number, entries, data) in more {
+        builder.stream(*number, &format!("{entries} /Length {}", data.len()), data);
+        numbers.push(*number);
+    }
+    let size = numbers.len() + 1;
+    builder.table(&numbers, &format!("/Size {size}"));
+    builder.bytes
+}
+
+#[test]
+fn a_lab_range_given_backwards_does_not_stop_rendering() {
+    let resources = "/ColorSpace << /CS0 [/Lab << /WhitePoint [1 1 1] /Range [100 -100 0 0] >>] >>";
+    let content = "/CS0 cs 50 20 20 sc 0 0 100 100 re f";
+    let mut document = Document::open(hostile_page(resources, content, &[])).unwrap();
+    document.render_page(0, 1.0).unwrap();
+}
+
+#[test]
+fn calculator_functions_with_no_result_do_not_stop_rendering() {
+    for program in [
+        "{ pop -1e19 -1 idiv }",
+        "{ pop -1e19 -1 mod }",
+        "{ 1e30 index }",
+    ] {
+        let resources = "/Shading << /Sh0 << /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 100 0] /Function 5 0 R >> >>";
+        let function = "/FunctionType 4 /Domain [0 1] /Range [0 1]";
+        let file = hostile_page(resources, "/Sh0 sh", &[(5, function, program.as_bytes())]);
+        let mut document = Document::open(file).unwrap();
+        // Whether the shading draws or not, rendering returns.
+        let _ = document.render_page(0, 1.0);
+    }
+}
+
+#[test]
+fn version_5_encryption_with_an_old_revision_is_refused() {
+    for revision in [2, 3, 4] {
+        let mut builder = sample();
+        let key = "0".repeat(64);
+        builder.object(
+            7,
+            &format!(
+                "<< /Filter /Standard /V 5 /R {revision} /Length 256 /P -1 /O <{key}> /U <{key}> /CF << /StdCF << /CFM /AESV3 /Length 32 >> >> /StmF /StdCF /StrF /StdCF >>"
+            ),
+        );
+        builder.table(
+            &[1, 2, 3, 4, 5, 6, 7],
+            "/Size 8 /Encrypt 7 0 R /ID [<00> <00>]",
+        );
+        assert!(Document::open(builder.bytes).is_err());
+    }
+}
+
+#[test]
+fn a_name_tree_that_lists_itself_is_read_once() {
+    let mut builder = Builder::new();
+    builder.object(
+        1,
+        "<< /Type /Catalog /Pages 2 0 R /Names << /Dests 5 0 R /EmbeddedFiles 5 0 R >> >>",
+    );
+    builder.object(2, "<< /Type /Pages /Count 1 /Kids [3 0 R] >>");
+    builder.object(
+        3,
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Annots [4 0 R] >>",
+    );
+    builder.object(
+        4,
+        "<< /Type /Annot /Subtype /Link /Rect [0 0 10 10] /Dest (here) >>",
+    );
+    // Each node lists itself twice, which is two to the power of the depth
+    // limit visits unless a node is read only once.
+    builder.object(5, "<< /Kids [5 0 R 5 0 R 6 0 R] >>");
+    builder.object(6, "<< /Names [(here) [3 0 R /Fit]] >>");
+    builder.table(&[1, 2, 3, 4, 5, 6], "/Size 7");
+    let mut document = Document::open(builder.bytes).unwrap();
+    assert_eq!(document.links(0).unwrap().len(), 1);
+    assert!(document.attachments().unwrap().is_empty());
+}
+
+#[test]
+fn redaction_removes_the_subpaths_inside_an_area_and_the_page_extras() {
+    let mut builder = Builder::new();
+    builder.object(
+        1,
+        "<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 6 0 R /MarkInfo << /Marked true >> >>",
+    );
+    builder.object(2, "<< /Type /Pages /Count 2 /Kids [3 0 R 9 0 R] >>");
+    builder.object(
+        3,
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Contents 4 0 R /Thumb 5 0 R /PieceInfo << /App << /Private (PIECESECRET) >> >> >>",
+    );
+    // Three letters drawn as one path: the middle one lies in the area,
+    // and the last is stroked wide enough to reach out of it.
+    let content = b"10 10 20 20 re 110 110 20 20 re 310 310 20 20 re f 110 110 20 20 re 310 310 20 20 re f 60 w 110 110 20 20 re 10 10 5 5 re S";
+    builder.stream(4, &format!("/Length {}", content.len()), content);
+    builder.stream(
+        5,
+        "/Width 12 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 12",
+        b"THUMBPIXELS!",
+    );
+    builder.object(6, "<< /Type /StructTreeRoot /K [7 0 R 10 0 R] >>");
+    builder.object(
+        7,
+        "<< /Type /StructElem /S /Sect /P 6 0 R /Pg 3 0 R /Alt (SECTSECRET) /K [8 0 R] >>",
+    );
+    // This element takes its page from its parent.
+    builder.object(
+        8,
+        "<< /Type /StructElem /S /Span /P 7 0 R /ActualText (SPANSECRET) /Lang (en) /K 0 >>",
+    );
+    builder.object(9, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] >>");
+    builder.object(
+        10,
+        "<< /Type /StructElem /S /P /P 6 0 R /Pg 9 0 R /ActualText (OTHERPAGE) /K 0 >>",
+    );
+    builder.table(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "/Size 11");
+    let mut document = Document::open(builder.bytes).unwrap();
+
+    let result = document
+        .redact(0, &[rectangle(100.0, 100.0, 140.0, 140.0)], None)
+        .unwrap();
+    // One subpath of the first path, the whole second path's inner square
+    // and nothing of the stroked one, whose stroke reaches out of the area.
+    assert_eq!(result.graphics, 2);
+    let content = String::from_utf8_lossy(&document.page_content(0).unwrap()).into_owned();
+    assert_eq!(content.matches("110 110 20 20 re").count(), 1);
+    assert_eq!(content.matches("310 310 20 20 re").count(), 2);
+    assert!(content.contains("10 10 20 20 re\n310 310 20 20 re\nf\n"));
+    assert!(content.contains("110 110 20 20 re\n10 10 5 5 re\nS\n"));
+
+    let saved = document.save().unwrap();
+    for gone in ["THUMBPIXELS!", "PIECESECRET", "SECTSECRET", "SPANSECRET"] {
+        assert!(!contains(&saved, gone), "{gone} in the saved file");
+    }
+    // The other page's structure text and the tree itself stay.
+    for stays in ["OTHERPAGE", "/StructTreeRoot", "/Lang"] {
+        assert!(contains(&saved, stays), "{stays} not in the saved file");
+    }
+    Document::open(saved).unwrap().render_page(0, 1.0).unwrap();
+}
+
+#[test]
+fn redaction_that_removes_nothing_keeps_the_page_extras() {
+    let mut builder = Builder::new();
+    builder.object(1, "<< /Type /Catalog /Pages 2 0 R >>");
+    builder.object(2, "<< /Type /Pages /Count 1 /Kids [3 0 R] >>");
+    builder.object(
+        3,
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Contents 4 0 R /Thumb 5 0 R >>",
+    );
+    let content = b"10 10 20 20 re f";
+    builder.stream(4, &format!("/Length {}", content.len()), content);
+    builder.stream(
+        5,
+        "/Width 12 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 12",
+        b"THUMBPIXELS!",
+    );
+    builder.table(&[1, 2, 3, 4, 5], "/Size 6");
+    let mut document = Document::open(builder.bytes).unwrap();
+    document
+        .redact(0, &[rectangle(200.0, 200.0, 300.0, 300.0)], None)
+        .unwrap();
+    assert!(contains(&document.save().unwrap(), "THUMBPIXELS!"));
+}
+
+/// A page that draws a form, which draws itself `copies` times and, if
+/// asked, a square of its own and a bounding box.
+fn self_drawing_form(copies: usize, square: bool) -> Vec<u8> {
+    let own = if square { "0 0 10 10 re f " } else { "" };
+    let content = format!("{own}{}", "/F Do ".repeat(copies));
+    let resources = "/XObject << /F 5 0 R >>";
+    let form = "/Type /XObject /Subtype /Form /Resources << /XObject << /F 5 0 R >> >>";
+    hostile_page(
+        resources,
+        "0 0 10 10 re f /F Do",
+        &[(5, form, content.as_bytes())],
+    )
+}
+
+#[test]
+fn a_form_drawing_itself_many_times_renders_in_bounded_time() {
+    // Ten copies at each of eight levels would run the form ten to the
+    // eighth times without a total limit.
+    let mut document = Document::open(self_drawing_form(10, false)).unwrap();
+    let image = document.render_page(0, 1.0).unwrap();
+    // What the page drew itself is still there.
+    assert_eq!(image.pixel(5, 95).unwrap()[..3], [0, 0, 0]);
+}
+
+#[test]
+fn text_from_a_form_drawing_itself_many_times_is_read_in_bounded_time() {
+    let fonts = "/Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >>";
+    let resources = format!("{fonts} /XObject << /F 5 0 R >>");
+    let form = "/Type /XObject /Subtype /Form /Resources << /XObject << /F 5 0 R >> >>";
+    let content = "/F Do ".repeat(10);
+    let page = "BT /F1 12 Tf 10 10 Td (Hi) Tj ET /F Do";
+    let file = hostile_page(&resources, page, &[(5, form, content.as_bytes())]);
+    let mut document = Document::open(file).unwrap();
+    let text = document.page_text(0).unwrap();
+    assert!(text.contains("Hi"));
+}
+
+#[test]
+fn redacting_a_form_drawing_itself_many_times_ends_in_bounded_time() {
+    let mut document = Document::open(self_drawing_form(10, true)).unwrap();
+    document
+        .redact(0, &[rectangle(0.0, 0.0, 5.0, 5.0)], None)
+        .unwrap();
+}
+
+#[test]
+fn a_tiling_pattern_painting_with_itself_renders_in_bounded_time() {
+    let resources = "/Pattern << /P 5 0 R >>";
+    // The pattern's cell fills a square with the pattern again, so each
+    // level has dozens of cells and there are eight levels.
+    let pattern = "/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 4 4] /XStep 1 /YStep 1 \
+                   /Resources << /Pattern << /P 5 0 R >> >>";
+    let cell = b"/Pattern cs /P scn 0 0 4 4 re f";
+    let content = "/Pattern cs /P scn 0 0 50 50 re f";
+    let file = hostile_page(resources, content, &[(5, pattern, cell)]);
+    let mut document = Document::open(file).unwrap();
+    document.render_page(0, 1.0).unwrap();
+}
+
+#[test]
+fn stitching_functions_listing_each_other_many_times_load_in_bounded_time() {
+    let resources = "/Shading << /Sh0 << /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 100 0] /Function 13 0 R >> >>";
+    // Each function lists the one before it ten times, down eight levels
+    // to an exponential function: a hundred million loads in all.
+    let bounds: String = (1..10).map(|step| format!("0.{step} ")).collect();
+    let encode = "0 1 ".repeat(10);
+    let mut functions = vec![(5, "/FunctionType 2 /Domain [0 1] /N 1".to_string())];
+    for number in 6..=13 {
+        let listed = format!("{} 0 R ", number - 1).repeat(10);
+        functions.push((
+            number,
+            format!(
+                "/FunctionType 3 /Domain [0 1] /Functions [{listed}] /Bounds [{bounds}] /Encode [{encode}]"
+            ),
+        ));
+    }
+    let more: Vec<(u32, &str, &[u8])> = functions
+        .iter()
+        .map(|(number, entries)| (*number, entries.as_str(), b"".as_slice()))
+        .collect();
+    let file = hostile_page(resources, "/Sh0 sh", &more);
+    let mut document = Document::open(file).unwrap();
+    // Whether the shading draws or not, rendering returns.
+    let _ = document.render_page(0, 1.0);
+}
+
+#[test]
+fn saved_states_past_the_limit_are_ignored_with_their_restores() {
+    // Red is saved 512 times, blue is set, 88 more saves are ignored, green
+    // is set, and the 88 matching restores must not pop a real state.
+    let content = format!(
+        "1 0 0 rg {} 0 0 1 rg {} 0 1 0 rg {} 0 0 100 100 re f",
+        "q ".repeat(512),
+        "q ".repeat(88),
+        "Q ".repeat(88)
+    );
+    let mut document = Document::open(hostile_page("", &content, &[])).unwrap();
+    let image = document.render_page(0, 1.0).unwrap();
+    assert_eq!(image.pixel(50, 50).unwrap()[..3], [0, 255, 0]);
+
+    // Millions of saves cost no more memory than the limit allows.
+    let content = format!(
+        "{}0 0 100 100 re f {}",
+        "q ".repeat(300_000),
+        "Q ".repeat(300_000)
+    );
+    let mut document = Document::open(hostile_page("", &content, &[])).unwrap();
+    document.render_page(0, 1.0).unwrap();
+}
+
+#[test]
+fn nested_clips_on_a_large_page_stay_within_the_mask_budget() {
+    // At this scale each clipping mask holds nine million cells, and 32
+    // nested clips would hold 288 million without a limit on the masks kept.
+    let content = format!("{}0 0 100 100 re f", "q 0 0 100 100 re W n ".repeat(32));
+    let mut document = Document::open(hostile_page("", &content, &[])).unwrap();
+    let image = document.render_page(0, 30.0).unwrap();
+    assert_eq!(image.pixel(1500, 1500).unwrap()[..3], [0, 0, 0]);
+}
+
+#[test]
+fn dashes_are_limited_over_a_whole_path_not_each_subpath() {
+    // Each subpath alone would make the old limit of 100,000 dashes.
+    let mut content = String::from("[0.001 0.001] 0 d 0.1 w ");
+    for _ in 0..2_000 {
+        content.push_str("0 50 m 100 50 l ");
+    }
+    content.push('S');
+    let mut document = Document::open(hostile_page("", &content, &[])).unwrap();
+    document.render_page(0, 1.0).unwrap();
+}
+
+#[test]
+fn counts_the_objects_that_saving_leaves_out() {
+    let mut document = Document::open(sample_file()).unwrap();
+    assert_eq!(document.unreadable_objects(), 0);
+
+    // The second page's object is not an object at all, and the catalog
+    // also refers to one the file never had, which stands for null.
+    let mut builder = Builder::new();
+    builder.object(1, "<< /Type /Catalog /Pages 2 0 R /Missing 9 0 R >>");
+    builder.object(2, "<< /Type /Pages /Count 2 /Kids [3 0 R 4 0 R] >>");
+    builder.object(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 9 9] >>");
+    builder.offsets.push((4, builder.bytes.len()));
+    builder
+        .bytes
+        .extend(b"4 0 obj\n<< /Type /Page (unterminated\nendobj\n");
+    builder.table(&[1, 2, 3, 4], "/Size 5");
+    let mut document = Document::open(builder.bytes).unwrap();
+    assert_eq!(document.unreadable_objects(), 1);
+    document.save().unwrap();
 }

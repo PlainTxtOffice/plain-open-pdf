@@ -11,6 +11,12 @@ license = "MIT"
 readme = "README.md"
 publish = false
 
+[dependencies]
+# The operating system's random source, for keys, salts, and
+# initialization vectors. The standard library has no stable interface
+# to it, and calling it directly needs `unsafe`, which this crate forbids.
+getrandom = "0.4"
+
 [lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"

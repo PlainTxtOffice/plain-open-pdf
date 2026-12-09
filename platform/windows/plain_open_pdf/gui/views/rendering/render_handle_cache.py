@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from plain_open_pdf.adapters.document.engine.lifecycle import (
     close_document,
-    open_document,
+    open_background_document,
 )
 
 if TYPE_CHECKING:
@@ -66,7 +66,7 @@ class _RenderHandleCache:
         if cached is not None:
             close_document(cached.handle)
 
-        handle = open_document(source_path)
+        handle = open_background_document(source_path)
         with self._lock:
             # Handles other threads hold for older revisions of this file
             # are forgotten, not closed: a thread still rendering with one

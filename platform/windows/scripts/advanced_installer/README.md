@@ -19,7 +19,7 @@ the UpgradeCode, so the installer upgrades an installed Open PDF in place.
 Rebuild the payload before running the installer script; payloads that still
 hold the pre-rename `Open PDF.exe` or `open-pdf.exe` are rejected.
 
-The current x64 output is `build/installer/plain-open-pdf-1.1.2-setup.exe`. The
+The current x64 output is `build/installer/plain-open-pdf-1.3.0-setup.exe`. The
 filename follows the project version; architecture is validated from the payload
 rather than added to the name for this single-architecture download. The script
 prints the exact installer and AIP paths and reports the Authenticode status
@@ -103,9 +103,18 @@ private inputs. Keep the complete `.dist` folder intact and smoke-test a copy.
 Installer signing is configured on the persistent AIP's Digital Signature
 page: signing is enabled with the Plain Text Office LLC certificate from the
 Current User certificate store and the `http://ts.ssl.com` timestamp service.
-Advanced Installer signs the package and the setup file on every build, so a
-build needs the certificate loaded on the build machine and a network
-connection, and uses several metered cloud signings. The AIP records the
+A build signs the package and the setup file only with `-Sign`, because each
+signed build uses several metered cloud signings:
+
+```powershell
+./scripts/advanced_installer/build_installer.ps1 -Sign
+```
+
+Without `-Sign` the script builds from a temporary copy of the AIP with signing
+switched off, prints one unsigned warning, and deletes the copy; use that for
+test builds. A signed build needs the certificate loaded on the build machine
+and a network connection, and stops when the result is not signed. Building
+the AIP in the Advanced Installer GUI always signs. The AIP records the
 certificate's thumbprint; select the new certificate on that page after a
 renewal. Do not store certificate passwords or keys in the repository. The
 script prints the installer's Authenticode status last; anything other than

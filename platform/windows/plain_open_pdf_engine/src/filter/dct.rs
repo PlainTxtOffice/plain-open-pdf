@@ -27,6 +27,18 @@ struct Huffman {
     lookup: Vec<(u8, u8)>,
 }
 
+/// The most scans one image may have. Progressive images in practice have
+/// a few dozen at most; without a limit each further scan visits every
+/// block of the image again.
+const MAX_SCANS: usize = 256;
+/// The most blocks all of an image's scans may visit together, which
+/// bounds the work of a few scans over an image with very many blocks.
+const MAX_BLOCK_VISITS: usize = 1 << 27;
+/// The most bytes of coefficients a progressive image may hold at once,
+/// four for each coefficient. The samples are limited by the caller, but
+/// the coefficients take four times as much room as samples do.
+const MAX_COEFFICIENT_BYTES: usize = 512 << 20;
+
 /// How many bits the Huffman lookup table decodes at once.
 const LOOKUP_BITS: u32 = 9;
 
@@ -350,6 +362,8 @@ pub(crate) fn dct_decode_reduced(
     let mut restart_interval = 0;
     let mut adobe_transform: Option<u8> = None;
     let mut progressive = false;
+    let mut scans = 0_usize;
+    let mut block_visits = MAX_BLOCK_VISITS;
     // The basis of the inverse transform: row `u` holds frequency `u`.
     let mut basis = [[0.0_f32; 8]; 8];
     for (frequency, row) in basis.iter_mut().enumerate() {
@@ -475,6 +489,18 @@ pub(crate) fn dct_decode_reduced(
                 }
                 let units_across = width.div_ceil(8 * most_across);
                 let units_down = height.div_ceil(8 * most_down);
+                if progressive {
+                    let blocks: usize = components
+                        .iter()
+                        .map(|component| {
+                            (units_across * component.across)
+                                .saturating_mul(units_down * component.down)
+                        })
+                        .fold(0, usize::saturating_add);
+                    if blocks.saturating_mul(64 * 4) > MAX_COEFFICIENT_BYTES {
+                        return Err(FilterError::LimitExceeded);
+                    }
+                }
                 for component in &mut components {
                     component.blocks_across = units_across * component.across;
                     let blocks_down = units_down * component.down;
@@ -493,6 +519,10 @@ pub(crate) fn dct_decode_reduced(
             0xEE if segment.starts_with(b"Adobe") => adobe_transform = segment.get(11).copied(),
             // A scan: entropy-coded data for some of the components.
             0xDA => {
+                scans += 1;
+                if scans > MAX_SCANS {
+                    return Err(FilterError::LimitExceeded);
+                }
                 let count = usize::from(*segment.first().ok_or(CORRUPT)?);
                 let mut scanned = Vec::new();
                 for index in 0..count {
@@ -540,6 +570,22 @@ pub(crate) fn dct_decode_reduced(
                         height.div_ceil(8 * most_down),
                     )
                 };
+                // Each unit visits the blocks of every component scanned.
+                let per_unit: usize = scanned
+                    .iter()
+                    .map(|&which| {
+                        let component = &components[which];
+                        if alone {
+                            1
+                        } else {
+                            component.across * component.down
+                        }
+                    })
+                    .sum();
+                let visits = (units_across * units_down).saturating_mul(per_unit);
+                block_visits = block_visits
+                    .checked_sub(visits)
+                    .ok_or(FilterError::LimitExceeded)?;
                 let mut until_restart = restart_interval;
                 let mut bands = 0;
                 for unit in 0..units_across * units_down {

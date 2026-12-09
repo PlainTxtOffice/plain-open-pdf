@@ -5,11 +5,12 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 from urllib.parse import unquote
 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import QMessageBox, QWidget
 
 from plain_open_pdf.adapters.document.errors import PDF_IO_ERRORS
 from plain_open_pdf.gui.views.rendering.page_surface import PageSurfaceLabel
@@ -26,6 +27,68 @@ logger = logging.getLogger(__name__)
 
 _WINDOWS_DRIVE_PREFIX_LENGTH = 2
 _URI_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+#: The only URI schemes a link in a PDF may open outside the app.
+_OPENED_URI_SCHEMES = frozenset({"http", "https", "mailto"})
+_SHOWN_LINK_LENGTH = 200
+#: File types that Windows runs when asked to open them, or that run code
+#: once opened. A link in a PDF never opens these.
+_RUNNABLE_SUFFIXES = frozenset(
+    [
+        ".appref-ms",
+        ".application",
+        ".bat",
+        ".chm",
+        ".cmd",
+        ".com",
+        ".cpl",
+        ".diagcab",
+        ".dll",
+        ".exe",
+        ".gadget",
+        ".hta",
+        ".inf",
+        ".iso",
+        ".jar",
+        ".js",
+        ".jse",
+        ".lnk",
+        ".msc",
+        ".msi",
+        ".msix",
+        ".msp",
+        ".pif",
+        ".ps1",
+        ".psm1",
+        ".py",
+        ".pyw",
+        ".reg",
+        ".scf",
+        ".scr",
+        ".sct",
+        ".settingcontent-ms",
+        ".url",
+        ".vb",
+        ".vbe",
+        ".vbs",
+        ".vhd",
+        ".vhdx",
+        ".ws",
+        ".wsf",
+        ".wsh",
+    ],
+)
+
+
+def _shortened(text: str) -> str:
+    """Return link text short enough to show in a message."""
+    if len(text) <= _SHOWN_LINK_LENGTH:
+        return text
+    return f"{text[:_SHOWN_LINK_LENGTH]}..."
+
+
+def _is_network_path(path: Path) -> bool:
+    """Return whether a path names a share on another computer."""
+    return path.drive.startswith(("\\\\", "//"))
 
 
 class PageLinkNavigationMixin:
@@ -88,10 +151,34 @@ class PageLinkNavigationMixin:
             self._navigate_to_page_link_target(target)
             return
         if link.uri is not None:
-            QDesktopServices.openUrl(QUrl.fromUserInput(link.uri))
+            self._open_page_link_uri(link.uri)
             return
         if link.file_path is not None:
             self._open_page_link_file_target(link)
+
+    def _open_page_link_uri(self, uri: str) -> None:
+        """Open a web or email address; refuse every other kind of URI.
+
+        - A PDF comes from someone else, and its links are handed to
+          Windows to open. A `file:` address, a bare path, or a scheme that
+          starts another program would let one click run something, so only
+          the schemes in `_OPENED_URI_SCHEMES` are passed on.
+        """
+        address = uri.strip()
+        scheme_match = _URI_SCHEME_RE.match(address)
+        if scheme_match is None and address.casefold().startswith("www."):
+            address = f"https://{address}"
+            scheme_match = _URI_SCHEME_RE.match(address)
+        scheme = "" if scheme_match is None else scheme_match.group(0)[:-1]
+        url = QUrl(address)
+        if scheme.casefold() not in _OPENED_URI_SCHEMES or not url.isValid():
+            logger.warning("Refused to open a PDF link: %s", uri)
+            self._show_error(
+                "This link was not opened, because it is not a web or email "
+                f"address:\n{_shortened(uri)}",
+            )
+            return
+        QDesktopServices.openUrl(url)
 
     def _apply_page_link_zoom(self, link: PdfPageLink) -> None:
         if link.target_zoom is not None:
@@ -115,23 +202,69 @@ class PageLinkNavigationMixin:
         target_path = self._resolved_page_link_file_path(link.file_path)
         if target_path is None:
             return
+        if _is_network_path(target_path) and not self._is_beside_document(
+            target_path,
+        ):
+            # Even checking whether the file exists would sign in to a
+            # server the PDF's author chose.
+            logger.warning("Refused a PDF link to a network path.")
+            self._show_error(
+                "This link was not opened, because it points to a file on "
+                f"another computer:\n{_shortened(str(target_path))}",
+            )
+            return
         if not target_path.exists():
             self._show_error(f"Linked file not found:\n{target_path}")
             return
-        if target_path.suffix.casefold() == ".pdf":
-            self.open_document_in_tab(target_path)
-            if self._document.source_path != target_path:
-                return
-            self._apply_page_link_zoom(link)
-            target = self._document.resolve_page_link_target(
-                target_page_index=link.target_page_index,
-                target_point=link.target_point,
-                named_destination=link.named_destination,
-            )
-            if target is not None:
-                self._navigate_to_page_link_target(target)
+        if target_path.suffix.casefold() != ".pdf":
+            self._open_other_linked_file(target_path)
             return
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(target_path)))
+        self.open_document_in_tab(target_path)
+        if self._document.source_path != target_path:
+            return
+        self._apply_page_link_zoom(link)
+        target = self._document.resolve_page_link_target(
+            target_page_index=link.target_page_index,
+            target_point=link.target_point,
+            named_destination=link.named_destination,
+        )
+        if target is not None:
+            self._navigate_to_page_link_target(target)
+
+    def _open_other_linked_file(self, target_path: Path) -> None:
+        """Open a linked file that is not a PDF, once the user agrees.
+
+        - Windows opens a file with whatever program is set for its type,
+          and for a program or script that means running it. Those types
+          are refused outright; any other file is opened only after the
+          user has seen its full path and said yes.
+        """
+        shown_path = _shortened(str(target_path))
+        if target_path.suffix.casefold() in _RUNNABLE_SUFFIXES:
+            logger.warning("Refused a PDF link to a program or script.")
+            self._show_error(
+                "This link points to a program or script, which Plain Open "
+                f"PDF does not open:\n{shown_path}",
+            )
+            return
+        response = QMessageBox.question(
+            cast("QWidget", self),
+            "Open Linked File",
+            "This link opens a file that is not a PDF, in the program "
+            f"Windows uses for it:\n\n{shown_path}\n\n"
+            "Open it only if you trust where this PDF came from. Open it?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if response == QMessageBox.StandardButton.Yes:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(target_path)))
+
+    def _is_beside_document(self, target_path: Path) -> bool:
+        """Return whether a path is on the drive or share the PDF came from."""
+        source_path = self._document.source_path
+        if source_path is None:
+            return False
+        return source_path.drive.casefold() == target_path.drive.casefold()
 
     def _resolved_page_link_file_path(self, raw_path: str) -> Path | None:
         stripped_path = raw_path.strip()

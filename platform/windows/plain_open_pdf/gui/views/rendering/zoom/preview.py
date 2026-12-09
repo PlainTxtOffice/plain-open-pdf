@@ -67,6 +67,7 @@ class _ZoomPreviewHost(Protocol):
     _zoom_preview_gesture: ZoomPreviewGesture | None
     _zoom_settle_timer: QTimer
 
+    def _next_generation_token(self) -> int: ...
     def _cancel_pending_zoom_scroll_restore(self) -> None: ...
     def _label_index_for_page(
         self,
@@ -364,7 +365,7 @@ class ZoomPreviewMixin:
 
         # Scaled previews stay on screen while the crisp pixmaps render, so
         # the pages never fall back to placeholder text after a gesture.
-        self._generations.render += 1
+        self._generations.render = self._next_generation_token()
         self._reset_render_request_scope()
         self._rendered_page_indexes.clear()
         self._refresh_visible_pages()

@@ -28,6 +28,9 @@ class OcrState:
     active: bool = False
     completed_pages: int = 0
     total_pages: int = 0
+    #: The document's render revision when the request started. A page
+    #: edit raises it, after which the request's page numbers are stale.
+    render_revision: int = 0
 
 
 @dataclass(slots=True)
@@ -62,6 +65,8 @@ class PaneSettings:
     notes_visible: bool = True
     text_selection_mode: bool = True
     thumbnails_on_left: bool = False
+    #: Whether a password typed for a protected PDF is saved for next time.
+    remember_passwords: bool = False
 
     @classmethod
     def from_dict(cls, raw: object) -> PaneSettings:

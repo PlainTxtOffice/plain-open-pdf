@@ -1,0 +1,31 @@
+{
+ "source": "https://www.gutenberg.org",
+ "licence": "Public domain in the United States",
+ "address": "https://www.gutenberg.org/cache/epub/{id}/pg{id}.txt",
+ "books": [
+  {"id": 11, "title": "Alice's Adventures in Wonderland"},
+  {"id": 35, "title": "The Time Machine"},
+  {"id": 36, "title": "The War of the Worlds"},
+  {"id": 74, "title": "The Adventures of Tom Sawyer"},
+  {"id": 76, "title": "Adventures of Huckleberry Finn"},
+  {"id": 84, "title": "Frankenstein"},
+  {"id": 98, "title": "A Tale of Two Cities"},
+  {"id": 120, "title": "Treasure Island"},
+  {"id": 147, "title": "Common Sense"},
+  {"id": 158, "title": "Emma"},
+  {"id": 205, "title": "Walden"},
+  {"id": 345, "title": "Dracula"},
+  {"id": 768, "title": "Wuthering Heights"},
+  {"id": 1184, "title": "The Count of Monte Cristo"},
+  {"id": 1228, "title": "On the Origin of Species"},
+  {"id": 1232, "title": "The Prince"},
+  {"id": 1260, "title": "Jane Eyre"},
+  {"id": 1342, "title": "Pride and Prejudice"},
+  {"id": 1400, "title": "Great Expectations"},
+  {"id": 1497, "title": "The Republic"},
+  {"id": 1661, "title": "The Adventures of Sherlock Holmes"},
+  {"id": 2591, "title": "Grimms' Fairy Tales"},
+  {"id": 2701, "title": "Moby Dick"},
+  {"id": 3207, "title": "Leviathan"}
+ ]
+}

@@ -1,6 +1,6 @@
 ---
-last_updated: 2026-11-17
-version: 0.1.1
+last_updated: 2026-12-08
+version: 0.1.3
 description: Platform workflow entrypoints, native runners, setup, and build artifacts.
 ---
 
@@ -14,11 +14,11 @@ platform machines.
 | --- | --- | --- | --- |
 | Windows | [CI](ci.yml), [build](windows-build.yml) | Windows | Python lint, types, tests, Markdown; Nuitka standalone and onefile artifacts |
 | Linux | `linux-build.yml` | Ubuntu 24.04 x86-64 | Python checks, desktop keyring and GUI tests; Nuitka standalone archive |
-| macOS | `macos-build.yml` | macOS | Python checks and tests; PyInstaller app bundle and archived artifacts |
+| macOS | `macos-build.yml` | `xcode-27` (macOS 27.0, Apple silicon) | Engine bridge Rust checks, Swift format check, app unit tests; a test summary |
 
-The Linux and macOS workflows and platform sources stay local. They are not
-published until those platforms move from PyMuPDF to the Plain Open PDF engine
-and have been tested. Android and iOS workflows
+The Linux workflow and sources stay local. They are not published until Linux
+moves from PyMuPDF to the Plain Open PDF engine and has been tested. The macOS
+sources and workflow are published. Android and iOS workflows
 are not present in this repository.
 
 ## Triggers and artifacts
@@ -39,16 +39,18 @@ build is not evidence that a platform was compiled.
 
 ## Windows
 
-CI uses Python 3.12 and 3.14. The build uses Python 3.14 and free Nuitka to
-produce standalone and onefile artifacts. Use those unsigned artifacts to
-check builds; produce Commercial distributions locally. The licensed Advanced
-Installer build and its persistent project remain local.
+CI and the build use the Python version that `requires-python` in
+`platform/windows/pyproject.toml` allows; neither workflow names a version. The
+build uses free Nuitka to produce standalone and onefile artifacts. Use those
+unsigned artifacts to check builds; produce Commercial distributions locally.
+The licensed Advanced Installer build and its persistent project remain local.
 
 See the [Windows build guide](../../platform/windows/scripts/nuitka/README.md).
 
 ## Linux
 
-The workflow installs Python 3.14, compiler and desktop libraries, and the
+The workflow installs the Python version that `requires-python` in
+`platform/linux/pyproject.toml` allows, compiler and desktop libraries, and the
 project's development, build, and OCR dependencies. It runs lint, type,
 Markdown, desktop-entry, and regression checks, followed by Secret Service
 integration and source GUI tests.
@@ -61,33 +63,42 @@ directly in the workflow; there is no Linux `scripts/ci.sh` entrypoint.
 
 ## macOS
 
-The workflow invokes the existing script from `platform/mac_os/`:
+The macOS app is a native Swift app. The workflow invokes its script from
+`platform/mac_os/`:
 
 ```bash
 bash -euo pipefail scripts/ci.sh
 ```
 
-The script creates a virtual environment using `PYTHON_BIN` or `python3`,
-requires Python 3.12 through 3.15, installs dependencies, and runs lint,
-type, Markdown, and offscreen tests. It builds with PyInstaller using the
-explicit test bundle identity `local.plainopenpdf.ci`, verifies the signature,
-and archives the app in `build/ci-artifacts/`.
+The script needs Xcode 27.2 or later, because the project is in Xcode's text
+format, and selects it when the image's default Xcode is older. It builds the
+engine bridge, runs the bridge's Rust tests, Clippy and format check, runs the
+Swift format check, and runs the app's unit tests signed to run locally. It
+does not make a build for distribution.
 
-The workflow packages that directory as `build/macos-build.tar.gz`. Its
-artifact name includes the repository name and runner architecture; it does
-not claim universal-binary support. Distribution signing and notarization
-require a separate release process.
+Its purpose is to test the app on macOS versions the owner's Mac does not
+run. When the image's macOS is older than the project's minimum, the script
+builds the bridge and the app for the image's version. The app's minimum
+macOS is only lowered to a version whose run passed. The job runs once for
+each image in the workflow's matrix. On 2026-12-09 only the `xcode-27` image
+(macOS 27.0) had Xcode 27.2; the macOS 26 and macOS 15 images stopped at
+Xcode 26 and cannot open the project.
+
+The workflow packages `build/ci-artifacts/` as `build/macos-build.tar.gz`. It
+holds `macos-test-summary.txt`: the macOS and Xcode versions, the version the
+app was built for, and the test counts.
 
 ## Publishing and validation
 
 The `github-repo-upload` selection includes the Windows workflows and the
 Windows sources, build scripts, and dependency configuration. The Windows
-installer project is intentionally excluded, and so are the Linux and macOS
-workflows and sources until those platforms use the Plain Open PDF engine.
+installer project is intentionally excluded, and so are the Linux workflow
+and sources until Linux uses the Plain Open PDF engine. The macOS sources are
+included, with the macOS workflow.
 
 Validate workflow syntax with `actionlint` and review each platform's commands.
 Local checks do not establish native runtime or packaging support. The first
-hosted Linux and macOS builds remain pending; run them on GitHub after
+hosted Linux and macOS runs remain pending; run them on GitHub after
 publication.
 
 ## References

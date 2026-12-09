@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, cast
+
+from PySide6.QtWidgets import QMessageBox, QWidget
 
 from plain_open_pdf.gui.models.window_state import PaneSettings
 
@@ -11,6 +13,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from PySide6.QtGui import QAction
+    from PySide6.QtWidgets import QStatusBar
 
     from plain_open_pdf.adapters.persistence.desktop import DesktopPersistence
 
@@ -33,7 +36,9 @@ class _PersistenceHost(Protocol):
     _text_selection_mouse_mode_action: QAction
     _bookmarks_left_side_action: QAction
     _thumbnails_left_side_action: QAction
+    _remember_passwords_action: QAction
 
+    def statusBar(self) -> QStatusBar: ...  # noqa: N802
     def _apply_text_selection_mode(self) -> None: ...
     def _apply_side_pane_layout(self) -> None: ...
     def _load_pane_visibility_settings(self) -> PaneSettings: ...
@@ -50,6 +55,9 @@ class PersistenceMixin:
             self._thumbnails_pane_action.setChecked(settings.thumbnails_visible)
             self._text_pane_action.setChecked(settings.text_visible)
             self._notes_pane_action.setChecked(settings.notes_visible)
+            self._remember_passwords_action.setChecked(
+                settings.remember_passwords,
+            )
             self._is_text_selection_mode = True
             self._browse_mouse_mode_action.setChecked(True)
             self._text_selection_mouse_mode_action.setChecked(False)
@@ -75,6 +83,7 @@ class PersistenceMixin:
             notes_visible=self._notes_pane_action.isChecked(),
             text_selection_mode=self._is_text_selection_mode,
             thumbnails_on_left=self._thumbnails_on_left,
+            remember_passwords=self._remember_passwords_action.isChecked(),
         )
         self._persistence.save_preferences(settings.as_dict())
 
@@ -87,6 +96,8 @@ class PersistenceMixin:
         path: Path,
         password: str,
     ) -> None:
+        if not self._remember_passwords_action.isChecked():
+            return
         if not self._persistence.remember_password(
             path=path,
             password=password,
@@ -103,6 +114,25 @@ class PersistenceMixin:
 
     def _forget_document_password(self: _PersistenceHost, path: Path) -> None:
         self._persistence.forget_password(path)
+
+    def _forget_saved_passwords(self: _PersistenceHost) -> None:
+        """Delete every saved PDF password after the user confirms."""
+        response = QMessageBox.question(
+            cast("QWidget", self),
+            "Forget Saved Passwords",
+            "Delete every PDF password saved on this PC?\n\n"
+            "Protected PDFs will ask for their password again.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if response != QMessageBox.StandardButton.Yes:
+            return
+        count = self._persistence.forget_all_passwords()
+        password_word = "password" if count == 1 else "passwords"
+        self.statusBar().showMessage(
+            f"Forgot {count} saved {password_word}.",
+            5000,
+        )
 
     def _move_remembered_document_password(
         self: _PersistenceHost,

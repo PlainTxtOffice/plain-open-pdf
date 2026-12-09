@@ -32,6 +32,7 @@ from PySide6.QtCore import QPoint
 from PySide6.QtCore import QPointF
 from PySide6.QtCore import QRect
 from PySide6.QtCore import QRectF
+from PySide6.QtCore import QUrl
 from PySide6.QtCore import QSize
 from PySide6.QtCore import Qt
 from PySide6.QtPrintSupport import QAbstractPrintDialog
@@ -418,7 +419,7 @@ def test_growing_thumbnail_icons_queues_a_sharper_rerender(
     generation_before = window._generations.thumbnail
     window._rerender_thumbnails()
 
-    assert window._generations.thumbnail == generation_before + 1
+    assert window._generations.thumbnail > generation_before
     assert window._thumbnail_rendered_pages == set()
     assert window._thumbnail_render_max_dimension() == 2 * max(
         window._thumbnail_list.iconSize().width(),
@@ -660,6 +661,8 @@ def test_file_menu_has_exit_and_help_menu_has_about(monkeypatch) -> None:
         "Print",
         "Properties",
         "Close Tab",
+        "Remember Passwords",
+        "Forget Saved Passwords...",
         "Exit",
     ]
     assert [
@@ -683,8 +686,8 @@ def test_toolbar_shows_edit_pdf_text_button(monkeypatch) -> None:
         "_show_about_dialog",
         lambda _window: about_calls.append(
             (
-                "About Plain Open PDF",
-                "Plain Open PDF\n\nA lightweight desktop PDF viewer and editor.",
+                "About PlainOpenPDF",
+                "PlainOpenPDF\n\nA lightweight desktop PDF viewer and editor.",
             )
         ),
     )
@@ -698,14 +701,14 @@ def test_toolbar_shows_edit_pdf_text_button(monkeypatch) -> None:
         Qt.ToolButtonStyle.ToolButtonTextOnly
     )
     assert edit_pdf_button.text() == "Edit PDF"
-    assert window._about_action.text() == "About Plain Open PDF"
+    assert window._about_action.text() == "About PlainOpenPDF"
 
     window._about_action.trigger()
 
     assert about_calls == [
         (
-            "About Plain Open PDF",
-            "Plain Open PDF\n\nA lightweight desktop PDF viewer and editor.",
+            "About PlainOpenPDF",
+            "PlainOpenPDF\n\nA lightweight desktop PDF viewer and editor.",
         ),
     ]
 
@@ -769,6 +772,50 @@ def test_ocr_page_action_updates_extracted_text_and_enables_actions(
     assert "OCR completed for 1 page." in window.statusBar().currentMessage()
 
 
+def test_ocr_results_are_dropped_once_a_page_is_edited(
+    tmp_path: Path,
+) -> None:
+    _app()
+    source_path = tmp_path / "ocr-edited.pdf"
+    _create_image_only_pdf(source_path, page_count=2)
+    cache_dir = tmp_path / "ocr-cache"
+    windows: list[MainWindow] = []
+
+    class _EditingBackend(_FakeOcrBackend):
+        """Delete the first page while the request is running."""
+
+        def recognize_page(self, document, page_index, *, language_codes):
+            if page_index == 0:
+                windows[0]._document.delete_page(0)
+            return super().recognize_page(
+                document,
+                page_index,
+                language_codes=language_codes,
+            )
+
+    backend = _EditingBackend(
+        {
+            0: _build_ocr_page_result(0, "first page text"),
+            1: _build_ocr_page_result(1, "second page text"),
+        },
+    )
+    window = MainWindow(
+        ocr_backend=backend,
+        ocr_cache=OcrCache(cache_dir=cache_dir),
+    )
+    windows.append(window)
+    window._thread_pool = _ImmediateThreadPool()
+    window._open_document(source_path)
+
+    window._run_ocr_document_action.trigger()
+
+    # The results name pages as they were before the deletion.
+    assert window._document.ocr_results() == ()
+    assert not cache_dir.exists() or list(cache_dir.iterdir()) == []
+    assert window._ocr.active is False
+    assert "OCR stopped" in window.statusBar().currentMessage()
+
+
 def test_open_document_loads_cached_ocr_results_without_backend(
     tmp_path: Path,
 ) -> None:
@@ -794,7 +841,7 @@ def test_open_document_loads_cached_ocr_results_without_backend(
     assert second_window._page_text.toPlainText() == "cached text"
 
 
-def test_ocr_action_shows_tesseract_setup_guidance_when_backend_missing(
+def test_ocr_action_shows_guidance_when_backend_missing(
     monkeypatch,
     tmp_path: Path,
 ) -> None:
@@ -811,11 +858,7 @@ def test_ocr_action_shows_tesseract_setup_guidance_when_backend_missing(
 
     window = MainWindow(
         ocr_unavailable_message=(
-            "OCR is unavailable because Tesseract is not fully configured.\n\n"
-            "- Install the optional Python OCR dependencies with "
-            '"pip install -e .[ocr]".\n'
-            "- Install Tesseract OCR and add tesseract.exe to PATH, or set "
-            "TESSERACT_CMD to its full path."
+            "OCR is unavailable because this build does not include it."
         ),
     )
     window._thread_pool = _NoOpThreadPool()
@@ -827,11 +870,7 @@ def test_ocr_action_shows_tesseract_setup_guidance_when_backend_missing(
     window._run_ocr_page_action.trigger()
 
     assert shown_errors == [
-        "OCR is unavailable because Tesseract is not fully configured.\n\n"
-        "- Install the optional Python OCR dependencies with "
-        '"pip install -e .[ocr]".\n'
-        "- Install Tesseract OCR and add tesseract.exe to PATH, or set "
-        "TESSERACT_CMD to its full path.",
+        "OCR is unavailable because this build does not include it.",
     ]
 
 
@@ -1016,6 +1055,88 @@ def test_open_document_prompts_for_password_and_retries_until_success(
     assert window._document.source_path == source_path
 
 
+def _open_protected_pdf(
+    monkeypatch,
+    source_path: Path,
+    *,
+    remember: bool = True,
+) -> MainWindow:
+    """Return a window that types the password of `source_path` when asked."""
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window._remember_passwords_action.setChecked(remember)
+    monkeypatch.setattr(
+        window,
+        "_prompt_for_document_password",
+        lambda **_kwargs: "user-pass",
+    )
+    return window
+
+
+def test_password_is_not_saved_unless_remembering_is_turned_on(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    _app()
+    source_path = tmp_path / "protected-not-remembered.pdf"
+    _create_password_protected_pdf(source_path)
+    passwords_path = tmp_path / "document-passwords.json"
+
+    # Saving passwords is something the user turns on.
+    assert MainWindow()._remember_passwords_action.isChecked() is False
+    first_window = _open_protected_pdf(
+        monkeypatch,
+        source_path,
+        remember=False,
+    )
+    first_window._open_document(source_path)
+
+    assert first_window._document.has_document() is True
+    assert not passwords_path.exists()
+
+    # The next window asks for the password again.
+    second_window = MainWindow()
+    second_window._thread_pool = _NoOpThreadPool()
+    prompts: list[bool] = []
+    monkeypatch.setattr(
+        second_window,
+        "_prompt_for_document_password",
+        lambda **kwargs: prompts.append(kwargs["invalid_password"]) or None,
+    )
+    assert second_window._remember_passwords_action.isChecked() is False
+    second_window._open_document(source_path)
+    assert prompts == [False]
+
+
+def test_forget_saved_passwords_deletes_them_after_confirmation(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    _app()
+    source_path = tmp_path / "protected-forgotten.pdf"
+    _create_password_protected_pdf(source_path)
+    passwords_path = tmp_path / "document-passwords.json"
+    window = _open_protected_pdf(monkeypatch, source_path)
+    window._open_document(source_path)
+    assert passwords_path.exists()
+
+    answers = iter(
+        [QMessageBox.StandardButton.No, QMessageBox.StandardButton.Yes],
+    )
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        staticmethod(lambda *_args, **_kwargs: next(answers)),
+    )
+
+    window._forget_passwords_action.trigger()
+    assert passwords_path.exists()
+
+    window._forget_passwords_action.trigger()
+    assert not passwords_path.exists()
+    assert "Forgot 1 saved password." in window.statusBar().currentMessage()
+
+
 def test_reopening_protected_pdf_reuses_remembered_password(
     monkeypatch,
     tmp_path: Path,
@@ -1026,6 +1147,7 @@ def test_reopening_protected_pdf_reuses_remembered_password(
 
     first_window = MainWindow()
     first_window._thread_pool = _NoOpThreadPool()
+    first_window._remember_passwords_action.setChecked(True)
     prompt_calls: list[bool] = []
     monkeypatch.setattr(
         first_window,
@@ -1039,8 +1161,10 @@ def test_reopening_protected_pdf_reuses_remembered_password(
 
     assert prompt_calls == [False]
 
+    # The choice to remember passwords is kept between windows.
     second_window = MainWindow()
     second_window._thread_pool = _NoOpThreadPool()
+    assert second_window._remember_passwords_action.isChecked() is True
     monkeypatch.setattr(
         second_window,
         "_prompt_for_document_password",
@@ -1065,6 +1189,7 @@ def test_invalid_remembered_password_is_forgotten_and_replaced(
 
     seed_window = MainWindow()
     seed_window._thread_pool = _NoOpThreadPool()
+    seed_window._remember_passwords_action.setChecked(True)
     seed_window._remember_document_password(
         path=source_path,
         password="wrong-pass",
@@ -1393,7 +1518,61 @@ def test_clicking_pdf_file_link_opens_target_pdf_in_app(
     assert window._document_tabs.count() == 2
 
 
-def test_clicking_local_non_pdf_file_link_opens_externally(
+def _window_refusing_external_opens(
+    monkeypatch,
+    source_path: Path,
+) -> tuple[MainWindow, list[str], list[str]]:
+    """Open `source_path` in a window that records opens and error messages."""
+    opened_urls: list[str] = []
+    errors: list[str] = []
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    monkeypatch.setattr(
+        page_links_module.QDesktopServices,
+        "openUrl",
+        lambda url: opened_urls.append(url.toString()) or True,
+    )
+    window._open_document(source_path)
+    monkeypatch.setattr(window, "_show_error", errors.append)
+    return window, opened_urls, errors
+
+
+@pytest.mark.parametrize("name", ["payload.exe", "run.bat", "open.LNK"])
+def test_clicking_file_link_to_a_program_or_script_is_refused(
+    monkeypatch,
+    tmp_path: Path,
+    name: str,
+) -> None:
+    _app()
+    source_path = tmp_path / "source.pdf"
+    _create_sample_pdf(source_path)
+    (tmp_path / name).write_text("hello", encoding="utf-8")
+    window, opened_urls, errors = _window_refusing_external_opens(
+        monkeypatch,
+        source_path,
+    )
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        staticmethod(
+            lambda *_args, **_kwargs: (_ for _ in ()).throw(
+                AssertionError("A program is refused without asking."),
+            ),
+        ),
+    )
+
+    window._handle_page_link_activated(
+        PdfPageLink(bounds=(0.0, 0.0, 1.0, 1.0), file_path=name),
+    )
+
+    # Windows would run it.
+    assert opened_urls == []
+    assert len(errors) == 1
+    assert "program or script" in errors[0]
+    assert window._document.source_path == source_path
+
+
+def test_clicking_local_non_pdf_file_link_asks_before_opening(
     monkeypatch,
     tmp_path: Path,
 ) -> None:
@@ -1402,28 +1581,128 @@ def test_clicking_local_non_pdf_file_link_opens_externally(
     notes_path = tmp_path / "notes.txt"
     _create_sample_pdf(source_path)
     notes_path.write_text("hello", encoding="utf-8")
-
-    opened_urls: list[str] = []
-    window = MainWindow()
-    window._thread_pool = _NoOpThreadPool()
-    monkeypatch.setattr(
-        page_links_module.QDesktopServices,
-        "openUrl",
-        lambda url: opened_urls.append(url.toLocalFile()) or True,
+    window, opened_urls, errors = _window_refusing_external_opens(
+        monkeypatch,
+        source_path,
+    )
+    questions: list[str] = []
+    answers = iter(
+        [QMessageBox.StandardButton.No, QMessageBox.StandardButton.Yes],
     )
 
-    window._open_document(source_path)
-    window._handle_page_link_activated(
-        PdfPageLink(
-            bounds=(0.0, 0.0, 1.0, 1.0),
-            file_path="notes.txt",
+    def _ask(_parent, _title, text, *_args) -> QMessageBox.StandardButton:
+        questions.append(text)
+        return next(answers)
+
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(_ask))
+    link = PdfPageLink(bounds=(0.0, 0.0, 1.0, 1.0), file_path="notes.txt")
+
+    window._handle_page_link_activated(link)
+    assert opened_urls == []
+
+    window._handle_page_link_activated(link)
+    assert [Path(QUrl(url).toLocalFile()) for url in opened_urls] == [
+        notes_path.resolve(strict=False),
+    ]
+    # The question shows the whole path the link leads to.
+    assert str(notes_path.resolve(strict=False)) in questions[0]
+    assert errors == []
+
+
+def test_clicking_file_link_to_another_computer_is_refused(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    _app()
+    source_path = tmp_path / "source.pdf"
+    _create_sample_pdf(source_path)
+    window, opened_urls, errors = _window_refusing_external_opens(
+        monkeypatch,
+        source_path,
+    )
+    monkeypatch.setattr(
+        window,
+        "open_document_in_tab",
+        lambda _path: (_ for _ in ()).throw(
+            AssertionError("A network path should not be opened."),
         ),
     )
 
-    assert [Path(path) for path in opened_urls] == [
-        notes_path.resolve(strict=False),
-    ]
-    assert window._document.source_path == source_path
+    window._handle_page_link_activated(
+        PdfPageLink(
+            bounds=(0.0, 0.0, 1.0, 1.0),
+            file_path=r"\\attacker.example\share\report.pdf",
+        ),
+    )
+
+    assert opened_urls == []
+    assert len(errors) == 1
+    assert "another computer" in errors[0]
+
+
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "file:///C:/Windows/System32/calc.exe",
+        r"C:\Windows\System32\calc.exe",
+        r"\\attacker.example\share\payload.exe",
+        "search-ms:query=secret",
+        "ms-msdt:/id PCWDiagnostic",
+        "javascript:alert(1)",
+        "payload.exe",
+    ],
+)
+def test_clicking_uri_link_that_is_not_web_or_email_is_refused(
+    monkeypatch,
+    tmp_path: Path,
+    uri: str,
+) -> None:
+    _app()
+    source_path = tmp_path / "source.pdf"
+    _create_sample_pdf(source_path)
+    window, opened_urls, errors = _window_refusing_external_opens(
+        monkeypatch,
+        source_path,
+    )
+
+    window._handle_page_link_activated(
+        PdfPageLink(bounds=(0.0, 0.0, 1.0, 1.0), uri=uri),
+    )
+
+    assert opened_urls == []
+    assert len(errors) == 1
+    assert "not a web or email address" in errors[0]
+
+
+@pytest.mark.parametrize(
+    ("uri", "opened"),
+    [
+        ("https://example.com/spec", "https://example.com/spec"),
+        ("HTTP://example.com/", "http://example.com/"),
+        ("mailto:someone@example.com", "mailto:someone@example.com"),
+        ("www.example.com/page", "https://www.example.com/page"),
+    ],
+)
+def test_clicking_web_or_email_uri_link_opens_it(
+    monkeypatch,
+    tmp_path: Path,
+    uri: str,
+    opened: str,
+) -> None:
+    _app()
+    source_path = tmp_path / "source.pdf"
+    _create_sample_pdf(source_path)
+    window, opened_urls, errors = _window_refusing_external_opens(
+        monkeypatch,
+        source_path,
+    )
+
+    window._handle_page_link_activated(
+        PdfPageLink(bounds=(0.0, 0.0, 1.0, 1.0), uri=uri),
+    )
+
+    assert opened_urls == [opened]
+    assert errors == []
 
 
 def test_clicking_file_link_with_non_file_scheme_is_ignored(
@@ -2704,6 +2983,7 @@ def test_pane_visibility_persists_between_windows() -> None:
         "notes_visible": False,
         "text_selection_mode": True,
         "thumbnails_on_left": False,
+        "remember_passwords": False,
     }
 
     second_window = MainWindow()
@@ -2730,7 +3010,7 @@ def test_notes_pane_edits_are_saved_inside_pdf(tmp_path: Path) -> None:
     assert window._document.is_dirty() is True
     assert window._save_action.isEnabled() is True
     assert window._document_tabs.tabText(0) == "* notes-pane.pdf"
-    assert window.windowTitle() == "Plain Open PDF - * notes-pane.pdf"
+    assert window.windowTitle() == "PlainOpenPDF - * notes-pane.pdf"
 
     window._save()
     window.close()
@@ -2825,6 +3105,41 @@ def test_rename_file_replaces_old_path(monkeypatch, tmp_path: Path) -> None:
     assert window._document.state.zoom == 1.5
     assert target_path.exists()
     assert source_path.exists() is False
+
+
+def test_rename_file_moves_cached_ocr_results_to_the_new_path(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    _app()
+    source_path = tmp_path / "scanned.pdf"
+    target_path = tmp_path / "renamed.pdf"
+    _create_image_only_pdf(source_path)
+    backend = _FakeOcrBackend({0: _build_ocr_page_result(0, "scanned alpha")})
+    cache_dir = tmp_path / "ocr-cache"
+    cache = OcrCache(cache_dir=cache_dir)
+    window = MainWindow(ocr_backend=backend, ocr_cache=cache)
+    window._thread_pool = _ImmediateThreadPool()
+    window._open_document(source_path)
+    window._run_ocr_page_action.trigger()
+    old_entries = list(cache_dir.iterdir())
+    assert len(old_entries) == 1
+    monkeypatch.setattr(
+        QFileDialog,
+        "getSaveFileName",
+        staticmethod(
+            lambda *_args, **_kwargs: (str(target_path), "PDF Files (*.pdf)")
+        ),
+    )
+
+    window._rename_file()
+
+    # The old path's entry, plain text no later save would clear, is gone.
+    assert old_entries[0].exists() is False
+    assert len(list(cache_dir.iterdir())) == 1
+    assert [result.text for result in cache.load_results(target_path)] == [
+        "scanned alpha",
+    ]
 
 
 def test_rename_file_can_overwrite_existing_destination(

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 from plain_open_pdf.adapters.ocr.cache import OcrCache
+from plain_open_pdf.adapters.ocr.engine import engine_name
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -35,7 +36,14 @@ class OcrResultStore(Protocol):
         """Persist all OCR results for one document."""
         ...
 
+    def discard_results(self, source_path: Path) -> None:
+        """Delete the persisted OCR results for one document path."""
+        ...
+
 
 def local_ocr_result_store(cache_dir: Path) -> OcrResultStore:
-    """Build the local OCR result-store implementation."""
-    return OcrCache(cache_dir=cache_dir)
+    """Build the local OCR result-store implementation.
+
+    - It loads only what the built-in engine's current model read.
+    """
+    return OcrCache(cache_dir=cache_dir, engine_name=engine_name())

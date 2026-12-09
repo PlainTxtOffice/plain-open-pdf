@@ -31,6 +31,21 @@ const MAX_PIXELS: f64 = 64_000_000.0;
 const MIN_LINE_WIDTH: f64 = 0.6;
 /// The most tiles of a tiling pattern drawn for one fill.
 const MAX_TILES: usize = 4096;
+/// The most form, tile and nested Type 3 glyph streams run in one render.
+/// The depth limit alone lets a form that draws itself many times run
+/// that many times to the power of the depth; past this total, further
+/// ones are left out. Type 3 glyphs drawn straight from a page are not
+/// counted: the page's own length bounds them.
+const MAX_NESTED_RUNS: usize = 20_000;
+/// The most graphics states a content stream may save with `q` at once.
+/// Further `q` operators are ignored, and so are as many `Q` operators.
+const MAX_SAVED_STATES: usize = 512;
+/// The most bytes of clipping masks that saved graphics states may keep
+/// alive at once, so that nested clips on a large page cannot fill memory.
+/// A `q` that would pass it is ignored, like one past the depth limit.
+const MAX_SAVED_CLIP_BYTES: usize = 256 << 20;
+/// The most dash and gap steps taken cutting one path into dashes.
+const MAX_DASH_STEPS: usize = 200_000;
 
 /// A pattern to paint with (ISO 32000-2 section 8.7).
 enum Paint {
@@ -107,6 +122,8 @@ struct Renderer<'a> {
     fallback: Option<&'a TrueTypeFont>,
     /// Glyphs already turned into coverage by this content stream.
     glyphs: GlyphCache,
+    /// How many nested form, tile and Type 3 glyph streams have run.
+    nested_runs: usize,
 }
 
 /// Glyphs turned into coverage, and roughly how many bytes they hold.
@@ -225,11 +242,12 @@ pub(super) fn render(
         page: whole,
         fallback,
         glyphs: GlyphCache::default(),
+        nested_runs: 0,
     };
     let state = State::new(multiply(&upright, &turn), None);
     if let Some(reference) = page.reference {
         let resources = page_resources(renderer.reader, reference)?;
-        renderer.run(&resources, content, state.clone(), 0)?;
+        renderer.run_counted(&resources, content, state.clone(), 0, false)?;
         // An annotation that cannot be drawn is left out.
         let _ = renderer.annotations(reference, &resources, &state);
     }
@@ -465,7 +483,9 @@ fn flatten(path: &mut Vec<Point>, from: Point, first: Point, second: Point, to: 
 }
 
 /// Cut a line of points into the dashes of a dash pattern, in pixels.
-fn dashes(points: &[Point], pattern: &[f64], phase: f64) -> Vec<Vec<Point>> {
+/// Each dash or gap takes one of `steps`, which is shared by all the
+/// subpaths of a path; with none left, the line is cut short.
+fn dashes(points: &[Point], pattern: &[f64], phase: f64, steps: &mut usize) -> Vec<Vec<Point>> {
     let period: f64 = pattern.iter().sum();
     let unusable = period.is_nan() || period <= 0.0 || pattern.iter().any(|&length| length < 0.0);
     if pattern.is_empty() || unusable {
@@ -503,9 +523,10 @@ fn dashes(points: &[Point], pattern: &[f64], phase: f64) -> Vec<Vec<Point>> {
             }
             index += 1;
             left = pattern[index % pattern.len()].max(1e-6);
-            if result.len() > 100_000 {
+            if *steps == 0 {
                 return result;
             }
+            *steps -= 1;
         }
         left -= remaining;
         if index % 2 == 0 {
@@ -592,6 +613,26 @@ impl Renderer<'_> {
         state: State,
         depth: usize,
     ) -> Result<(), DocumentError> {
+        self.run_counted(resources, content, state, depth, true)
+    }
+
+    /// Run a content stream, spending one of the nested runs when `counted`.
+    fn run_counted(
+        &mut self,
+        resources: &Dictionary,
+        content: &[u8],
+        state: State,
+        depth: usize,
+        counted: bool,
+    ) -> Result<(), DocumentError> {
+        // Streams run by other streams share a budget, so that a form that
+        // draws itself many times cannot multiply the work at every depth.
+        if counted {
+            if self.nested_runs >= MAX_NESTED_RUNS {
+                return Ok(());
+            }
+            self.nested_runs += 1;
+        }
         let outer = std::mem::take(&mut self.glyphs);
         let result = self.run_content(resources, content, state, depth);
         self.glyphs = outer;
@@ -605,7 +646,13 @@ impl Renderer<'_> {
         mut state: State,
         depth: usize,
     ) -> Result<(), DocumentError> {
-        let mut saved: Vec<State> = Vec::new();
+        // Each saved state, with the bytes of clip mask it alone keeps
+        // alive, and the total of those.
+        let mut saved: Vec<(State, usize)> = Vec::new();
+        let mut saved_bytes = 0_usize;
+        // The `q` operators ignored for want of room, whose `Q` operators
+        // must not pop a state that was really saved.
+        let mut ignored = 0_usize;
         let mut path: Vec<Subpath> = Vec::new();
         // The current point, and the start of the current subpath.
         let mut current = (0.0, 0.0);
@@ -655,9 +702,33 @@ impl Renderer<'_> {
             let name = operands.last().and_then(PdfObject::as_name);
             let operator = operation.operator.as_slice();
             match operator {
-                b"q" => saved.push(state.clone()),
+                b"q" => {
+                    // A clip the last saved state also holds costs nothing.
+                    let shared = match (&state.clip, saved.last()) {
+                        (Some(clip), Some((last, _))) => last
+                            .clip
+                            .as_ref()
+                            .is_some_and(|other| Rc::ptr_eq(clip, other)),
+                        _ => false,
+                    };
+                    let bytes = match &state.clip {
+                        Some(clip) if !shared => clip.data.len(),
+                        _ => 0,
+                    };
+                    if saved.len() >= MAX_SAVED_STATES
+                        || saved_bytes.saturating_add(bytes) > MAX_SAVED_CLIP_BYTES
+                    {
+                        ignored += 1;
+                    } else {
+                        saved_bytes += bytes;
+                        saved.push((state.clone(), bytes));
+                    }
+                }
                 b"Q" => {
-                    if let Some(previous) = saved.pop() {
+                    if ignored > 0 {
+                        ignored -= 1;
+                    } else if let Some((previous, bytes)) = saved.pop() {
+                        saved_bytes -= bytes;
                         state = previous;
                     }
                 }
@@ -1021,13 +1092,14 @@ impl Renderer<'_> {
         let width = (state.line_width * scale).max(MIN_LINE_WIDTH);
         let pattern: Vec<f64> = state.dash.iter().map(|length| length * scale).collect();
         let mut lines: Vec<Subpath> = Vec::new();
+        let mut steps = MAX_DASH_STEPS;
         for (points, closed) in path {
             if pattern.iter().any(|&length| length > 0.0) {
                 let mut points = points.clone();
                 if *closed && let Some(&first) = points.first() {
                     points.push(first);
                 }
-                let dashes = dashes(&points, &pattern, state.dash_phase * scale);
+                let dashes = dashes(&points, &pattern, state.dash_phase * scale, &mut steps);
                 lines.extend(dashes.into_iter().map(|dash| (dash, false)));
             } else {
                 lines.push((points.clone(), *closed));
@@ -1263,6 +1335,9 @@ impl Renderer<'_> {
         }
         for row in first_y as i64..=last_y as i64 {
             for column in first_x as i64..=last_x as i64 {
+                if self.nested_runs >= MAX_NESTED_RUNS {
+                    return;
+                }
                 let offset = [
                     1.0,
                     0.0,
@@ -1551,7 +1626,7 @@ impl Renderer<'_> {
         {
             glyph.color_locked = true;
         }
-        self.run(resources, &content, glyph, depth + 1)
+        self.run_counted(resources, &content, glyph, depth + 1, depth > 0)
     }
 
     /// Draw the normal appearance of each annotation of a page that is not

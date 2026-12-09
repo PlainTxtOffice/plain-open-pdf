@@ -7,6 +7,7 @@ param(
     [string]$OutputFilename,
     [switch]$UseCurrentDefaultPaths,
     [switch]$ResetRuntimeDefaults,
+    [switch]$Sign,
     [ValidateSet('msvc', 'clang', 'mingw64')]
     [string]$Compiler = 'clang',
     [string]$MsvcVersion = 'latest',
@@ -105,9 +106,26 @@ function Get-CompilerArguments {
     }
 }
 
+function Get-SigningThumbprint {
+    param([switch]$Commercial)
+    # Signing is opt-in: each signed file is one metered cloud signing.
+    if (-not $Commercial) { throw '-Sign needs Nuitka Commercial, which provides the signtool plugin.' }
+    $thumbprint = $env:WINDOWS_CERTIFICATE_SHA1
+    if (-not $thumbprint) {
+        $thumbprint = [Environment]::GetEnvironmentVariable('WINDOWS_CERTIFICATE_SHA1', 'User')
+    }
+    if (-not $thumbprint) { throw '-Sign needs WINDOWS_CERTIFICATE_SHA1; see scripts/nuitka/README.md.' }
+    $thumbprint = $thumbprint -replace '\s', ''
+    if ($thumbprint -notmatch '^[0-9a-fA-F]{40}$') {
+        throw 'WINDOWS_CERTIFICATE_SHA1 must contain 40 hexadecimal characters.'
+    }
+    return $thumbprint
+}
+
 function Get-NuitkaArguments {
     param($Configuration, [string]$ConsoleMode, [string[]]$CompilerArguments, [int]$Jobs,
-          [string]$Lto, [switch]$LowMemory, [switch]$ShowBackendCommands, [switch]$Commercial, [switch]$DebugBuild)
+          [string]$Lto, [switch]$LowMemory, [switch]$ShowBackendCommands, [switch]$Commercial, [switch]$DebugBuild,
+          [string]$Thumbprint)
     $arguments = @(
         '-m', 'nuitka', '--enable-plugin=pyside6', "--windows-console-mode=$ConsoleMode",
         '--assume-yes-for-downloads', "--jobs=$Jobs", "--lto=$Lto",
@@ -136,14 +154,10 @@ function Get-NuitkaArguments {
     if ($Commercial -and -not $DebugBuild) {
         $arguments += '--enable-plugin=anti-debugger'
     }
-    if (-not $DebugBuild) {
-        $thumbprint = [Environment]::GetEnvironmentVariable('WINDOWS_CERTIFICATE_SHA1', 'User')
-        if (-not $thumbprint) { $thumbprint = $env:WINDOWS_CERTIFICATE_SHA1 }
-        if ($Commercial -and $thumbprint) {
-            $arguments += '--enable-plugin=signtool', "--windows-certificate-sha1=$thumbprint"
-        } else {
-            Write-Warning 'Release executable is unsigned; configure WINDOWS_CERTIFICATE_SHA1 and Nuitka Commercial to sign it.'
-        }
+    if ($Thumbprint) {
+        $arguments += '--enable-plugin=signtool', "--windows-certificate-sha1=$Thumbprint"
+    } elseif (-not $DebugBuild) {
+        Write-Warning 'Building unsigned. Pass -Sign for a distribution build.'
     }
     return $arguments
 }
@@ -309,13 +323,10 @@ if ($LASTEXITCODE -ne 0) {
 $Commercial = Test-CommercialNuitka $config.Python
 # Build the PDF engine into the build interpreter, where Nuitka finds it.
 $engineArguments = @{ PythonExecutable = $config.Python }
-$engineThumbprint = [Environment]::GetEnvironmentVariable('WINDOWS_CERTIFICATE_SHA1', 'User')
-if (-not $engineThumbprint) { $engineThumbprint = $env:WINDOWS_CERTIFICATE_SHA1 }
+$thumbprint = if ($Sign) { Get-SigningThumbprint -Commercial:$Commercial } else { '' }
 # Nuitka signs only the executable, so a signed release also signs the engine
 # module it bundles. The onefile payload cannot be signed after packing.
-if ($Commercial -and $engineThumbprint) {
-    $engineArguments.CertificateThumbprint = $engineThumbprint
-}
+if ($thumbprint) { $engineArguments.CertificateThumbprint = $thumbprint }
 & (Join-Path $PSScriptRoot '../engine/build.ps1') @engineArguments
 Show-PersistedData $config -Portable -ResetRuntimeDefaults:$ResetRuntimeDefaults
 if (-not $NoStopRunningOutput) {
@@ -328,7 +339,7 @@ $null = New-Item -ItemType Directory -Path $inputPath -Force
 [IO.File]::WriteAllBytes((Join-Path $inputPath 'portable.marker'), [byte[]]@())
 $compilerArguments = Get-CompilerArguments $config $Compiler $MsvcVersion
 $nuitkaArguments = @(Get-NuitkaArguments $config 'disable' $compilerArguments $Jobs $Lto `
-    -LowMemory:$LowMemory -ShowBackendCommands:$ShowBackendCommands -Commercial:$Commercial)
+    -LowMemory:$LowMemory -ShowBackendCommands:$ShowBackendCommands -Commercial:$Commercial -Thumbprint $thumbprint)
 $nuitkaArguments += @(
     '--onefile',
     '--include-data-files=build/nuitka-inputs/portable.marker=portable.marker',

@@ -1,0 +1,19 @@
+/* Lengths are in px: the script lays a page out as 595 x 842 px, so one px
+   is one point on A4. Headings are paragraphs of class h1 or h2: Qt scales
+   the font of an h1 or h2 element by the screen's resolution. */
+body { font-family: "Segoe UI"; font-size: 13px; color: #26302a; }
+p, li { line-height: 125%; }
+p { margin-top: 0; margin-bottom: 10px; }
+.h1 { font-size: 26px; font-weight: 600; color: #2f6b3a;
+     margin-top: 0; margin-bottom: 12px; page-break-before: always; }
+.h2 { font-size: 16px; font-weight: 600; color: #26302a;
+     margin-top: 18px; margin-bottom: 6px; }
+table { margin-top: 4px; margin-bottom: 12px; border-collapse: collapse; }
+th { background-color: #2f6b3a; color: #ffffff; font-weight: 600;
+     text-align: left; padding: 6px 10px; border: 1px solid #2f6b3a; }
+td { padding: 6px 10px; border: 1px solid #c5d3c8; }
+.label { font-size: 11px; font-weight: 600; color: #6a7a6e;
+         margin-bottom: 2px; }
+.title { font-size: 38px; font-weight: 600; color: #2f6b3a;
+         margin-bottom: 0; line-height: 110%; }
+.lead { font-size: 15px; color: #55645a; margin-bottom: 22px; }

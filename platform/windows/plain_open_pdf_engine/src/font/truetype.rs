@@ -8,6 +8,11 @@ use std::sync::Arc;
 
 /// How deeply composite glyphs may nest.
 const MAX_COMPONENT_DEPTH: usize = 8;
+/// The most glyph descriptions visited to read one glyph, counting the
+/// glyph itself, each component of a composite glyph, and so on down. Empty
+/// components cost no points, so this bounds a composite glyph that lists
+/// the same component many times at every depth.
+const MAX_COMPONENTS: usize = 1_024;
 /// The most points one glyph may have, to bound work on hostile fonts.
 const MAX_POINTS: usize = 100_000;
 
@@ -219,9 +224,10 @@ impl TrueTypeFont {
         }
         let mut segments = Vec::new();
         let mut budget = MAX_POINTS;
+        let mut visits = MAX_COMPONENTS;
         let identity = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
         if self
-            .read_glyph(glyph, &identity, 0, &mut budget, &mut segments)
+            .read_glyph(glyph, &identity, 0, &mut budget, &mut visits, &mut segments)
             .is_none()
         {
             segments.clear();
@@ -258,8 +264,10 @@ impl TrueTypeFont {
         matrix: &[f64; 6],
         depth: usize,
         budget: &mut usize,
+        visits: &mut usize,
         segments: &mut Vec<Segment>,
     ) -> Option<()> {
+        *visits = visits.checked_sub(1)?;
         let data = self.glyph_data(glyph)?;
         if data.is_empty() {
             return Some(());
@@ -314,7 +322,7 @@ impl TrueTypeFont {
                 own[4] * matrix[0] + own[5] * matrix[2] + matrix[4],
                 own[4] * matrix[1] + own[5] * matrix[3] + matrix[5],
             ];
-            self.read_glyph(component, &combined, depth + 1, budget, segments)?;
+            self.read_glyph(component, &combined, depth + 1, budget, visits, segments)?;
             if flags & 0x20 == 0 {
                 return Some(());
             }

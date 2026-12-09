@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from contextlib import suppress
 from typing import TYPE_CHECKING
 
 from plain_open_pdf.domains.document.models import PdfOcrPageResult, PdfPageWord
@@ -18,9 +19,21 @@ _MINIMUM_PAGE_WORD_FIELDS = 8
 class OcrCache:
     """Persist derived OCR output under the local data directory."""
 
-    def __init__(self, *, cache_dir: Path) -> None:
-        """Store the directory used for OCR cache files."""
+    def __init__(
+        self,
+        *,
+        cache_dir: Path,
+        engine_name: str | None = None,
+    ) -> None:
+        """Store the directory used for OCR cache files.
+
+        - With `engine_name`, only results that engine made are loaded.
+          Results from another engine, or from an older model of the same
+          one, would put words where that engine saw them and keep its
+          misreadings, so they are left out and the page is read again.
+        """
         self._cache_dir = cache_dir
+        self._engine_name = engine_name
 
     def load_results(self, source_path: Path) -> tuple[PdfOcrPageResult, ...]:
         """Return cached OCR results when the on-disk fingerprint matches."""
@@ -37,6 +50,24 @@ class OcrCache:
         if not isinstance(raw_pages, dict):
             return ()
 
+        try:
+            results = self._results_from(raw_pages)
+        except TypeError, ValueError:
+            # A damaged entry is only a lost cache, never a reason a PDF
+            # cannot open; OCR can be run again.
+            return ()
+        if self._engine_name is None:
+            return results
+        return tuple(
+            result
+            for result in results
+            if result.engine_name == self._engine_name
+        )
+
+    @staticmethod
+    def _results_from(
+        raw_pages: dict[object, object],
+    ) -> tuple[PdfOcrPageResult, ...]:
         results: list[PdfOcrPageResult] = []
         for raw_page_index, raw_result in raw_pages.items():
             if not isinstance(raw_page_index, str):
@@ -112,6 +143,15 @@ class OcrCache:
             },
         }
         self._write_record(cache_path, record)
+
+    def discard_results(self, source_path: Path) -> None:
+        """Delete the OCR results kept for a document path, if any.
+
+        - A renamed or removed file's results would otherwise stay on disk
+          as plain text that no later save could clear.
+        """
+        with suppress(OSError):
+            self._cache_path_for(source_path).unlink(missing_ok=True)
 
     def _cache_path_for(self, source_path: Path) -> Path:
         normalized_path = str(source_path.expanduser().resolve(strict=False))

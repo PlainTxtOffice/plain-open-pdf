@@ -83,17 +83,36 @@ fn decodes_ascii_hex() {
 
 #[test]
 fn decodes_ascii85() {
+    const LIMIT: usize = 1 << 20;
     let encoded = b"87cURD_*#-6q/=\"z~>";
-    assert_eq!(ascii85_decode(encoded).unwrap(), b"Hello, PDF!\0\0\0\0\0");
-    assert_eq!(ascii85_decode(b"87 cU\nRD_*#-6q/=\"z").unwrap().len(), 16);
+    assert_eq!(
+        ascii85_decode(encoded, LIMIT).unwrap(),
+        b"Hello, PDF!\0\0\0\0\0"
+    );
+    assert_eq!(
+        ascii85_decode(b"87 cU\nRD_*#-6q/=\"z", LIMIT)
+            .unwrap()
+            .len(),
+        16
+    );
     // Final groups of two, three, and four characters hold one to three bytes.
-    assert_eq!(ascii85_decode(b"5l~>").unwrap(), b"A");
-    assert_eq!(ascii85_decode(b"5sb~>").unwrap(), b"AB");
-    assert_eq!(ascii85_decode(b"5sdp~>").unwrap(), b"ABC");
-    assert_eq!(ascii85_decode(b"~>").unwrap(), b"");
+    assert_eq!(ascii85_decode(b"5l~>", LIMIT).unwrap(), b"A");
+    assert_eq!(ascii85_decode(b"5sb~>", LIMIT).unwrap(), b"AB");
+    assert_eq!(ascii85_decode(b"5sdp~>", LIMIT).unwrap(), b"ABC");
+    assert_eq!(ascii85_decode(b"~>", LIMIT).unwrap(), b"");
     for damaged in [b"87cUvD".as_slice(), b"s8W-\"", b"87zcU"] {
-        assert_eq!(ascii85_decode(damaged), Err(FilterError::Corrupt));
+        assert_eq!(ascii85_decode(damaged, LIMIT), Err(FilterError::Corrupt));
     }
+    // Zero groups expand four times over, so they count against the limit.
+    assert_eq!(ascii85_decode(b"zzzz", 16).unwrap().len(), 16);
+    assert_eq!(
+        ascii85_decode(b"zzzzz", 16),
+        Err(FilterError::LimitExceeded)
+    );
+    assert_eq!(
+        ascii85_decode(b"87cURD]j", 5),
+        Err(FilterError::LimitExceeded)
+    );
 }
 
 #[test]

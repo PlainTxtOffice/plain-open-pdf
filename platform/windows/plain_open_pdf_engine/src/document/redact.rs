@@ -14,6 +14,11 @@ use std::collections::BTreeSet;
 
 /// Deepest nesting of form XObjects that is rewritten.
 const MAX_FORM_DEPTH: usize = 8;
+/// The most forms inside other forms that one redaction rewrites. A form
+/// that draws itself many times would otherwise be rewritten that many
+/// times to the power of the depth; past this count, nested forms are kept
+/// as they are. Forms the page itself draws are always rewritten.
+const MAX_REWRITTEN_FORMS: usize = 5_000;
 
 /// What a redaction removed from a page.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -28,6 +33,18 @@ pub struct Redaction {
     /// Images partly inside an area that were left as they were: inline
     /// images, and images whose data this engine cannot decode.
     pub kept_images: usize,
+    /// Images and form XObjects taken off the page that stay in the file
+    /// as they were, because another page, pattern, or annotation still
+    /// draws them, or because the document could not be read well enough
+    /// to tell.
+    pub still_used: usize,
+    /// Annotations taken off the page because their rectangles reach into
+    /// an area, with the popups that belong to them.
+    pub annotations: usize,
+    /// Form XObjects left as they were, unread, because they are nested
+    /// too deeply or the page draws too many of them. What they show
+    /// inside an area is covered by the fill but stays in the file.
+    pub kept_forms: usize,
 }
 
 /// A rectangle in page space as left, bottom, right, and top.
@@ -57,6 +74,30 @@ struct Rewritten {
     /// Whether the content draws a form that uses these resources too,
     /// whose names are then all kept.
     shared: bool,
+    /// Property list names that marked content still uses.
+    properties_used: BTreeSet<Vec<u8>>,
+    /// Property list names whose text was taken out of the content.
+    properties_touched: BTreeSet<Vec<u8>>,
+}
+
+/// The entries of a marked-content property list that repeat what the
+/// content shows as text: its replacement text, its description, and the
+/// expansion of an abbreviation.
+const TEXT_PROPERTIES: [&[u8]; 3] = [b"ActualText", b"Alt", b"E"];
+
+/// Where a marked-content section began in the content written so far.
+struct Mark {
+    /// Where its `BDC` operator starts and how long it is; `None` for
+    /// `BMC`, which has no properties.
+    operator: Option<(usize, usize)>,
+    /// The section's tag, its operator's first operand.
+    tag: Option<PdfObject>,
+    /// The property list's resource name, if it has one.
+    name: Option<Vec<u8>>,
+    /// The property list, if it holds text.
+    properties: Option<Dictionary>,
+    /// What had been removed when the section began.
+    before: Redaction,
 }
 
 impl Rewritten {
@@ -68,24 +109,44 @@ impl Rewritten {
         }
         self.touched.difference(&self.used).cloned().collect()
     }
+
+    /// The property list names the resources should lose.
+    fn unused_properties(&self) -> Vec<Vec<u8>> {
+        if self.shared {
+            return Vec::new();
+        }
+        self.properties_touched
+            .difference(&self.properties_used)
+            .cloned()
+            .collect()
+    }
 }
 
 struct Redactor<'a> {
     reader: &'a mut Reader,
     areas: Vec<Bounds>,
     result: Redaction,
+    /// The object numbers of the images and forms left out or replaced.
+    released: BTreeSet<u32>,
+    /// How many nested forms have been entered to be rewritten.
+    forms: usize,
 }
 
 /// Redact the page with the given reference, whose decoded content is
 /// `content`: write its content again without what lies inside the areas,
-/// then paint each area with `fill`, if given.
+/// then paint each area with `fill`, if given. With `annotations`, the
+/// annotations that reach into an area are taken off the page too.
+///
+/// Also returns the object numbers of the images and forms the page no
+/// longer draws, for [`Usage::release`] to take out of the file.
 pub(super) fn redact(
     reader: &mut Reader,
     page: ObjectReference,
     content: &[u8],
     areas: &[Rectangle],
     fill: Option<[f64; 3]>,
-) -> Result<Redaction, DocumentError> {
+    annotations: bool,
+) -> Result<(Redaction, BTreeSet<u32>), DocumentError> {
     let areas: Vec<Bounds> = areas
         .iter()
         .map(|area| {
@@ -104,9 +165,12 @@ pub(super) fn redact(
         reader,
         areas: areas.clone(),
         result: Redaction::default(),
+        released: BTreeSet::new(),
+        forms: 0,
     };
     let rewritten = redactor.rewrite(&resources, content, IDENTITY, 0)?;
-    let result = redactor.result;
+    let mut result = redactor.result;
+    let released = redactor.released;
 
     // The page's own content is enclosed in `q` and `Q`, so that the areas
     // are painted in default user space whatever it leaves behind.
@@ -125,14 +189,495 @@ pub(super) fn redact(
         }
     }
     let unused = rewritten.unused();
-    if !rewritten.added.is_empty() || !unused.is_empty() {
-        let resources = with_objects(reader, &resources, rewritten.added, &unused)?;
+    let properties = rewritten.unused_properties();
+    if !rewritten.added.is_empty() || !unused.is_empty() || !properties.is_empty() {
+        let resources = with_objects(reader, &resources, rewritten.added, &unused, &properties)?;
         entries.insert(b"Resources".to_vec(), PdfObject::Dictionary(resources));
     }
     let stream = add_stream(reader, Dictionary::new(), &data);
     entries.insert(b"Contents".to_vec(), PdfObject::Reference(stream));
+    if annotations {
+        result.annotations = remove_annotations(reader, &mut entries, &areas);
+    }
+    if result != Redaction::default() {
+        // A thumbnail is a picture of the page as it was, and an
+        // application's private data may hold a copy of its content.
+        entries.remove(b"Thumb".as_slice());
+        entries.remove(b"PieceInfo".as_slice());
+    }
     reader.set_object(page.number, PdfObject::Dictionary(entries), None);
-    Ok(result)
+    Ok((result, released))
+}
+
+/// The most structure elements read when taking a page's text out of the
+/// structure tree.
+const MAX_STRUCTURE_ELEMENTS: usize = 1_000_000;
+/// How deep the structure tree is followed.
+const MAX_STRUCTURE_DEPTH: usize = 64;
+
+/// Take out of the document's structure tree the text it gives for the
+/// content of a page: the replacement text, description, and expansion of
+/// each structure element that belongs to the page.
+///
+/// A tagged PDF describes its content a second time, for screen readers,
+/// and that description would still say what a redaction removed. The
+/// tree does not say where on the page an element lies, so every element
+/// of the page loses its text, not only those under the areas.
+pub(super) fn scrub_structure(reader: &mut Reader, trailer: &Dictionary, page: ObjectReference) {
+    let Some(catalog) = entry(trailer, "Root") else {
+        return;
+    };
+    let Ok(PdfObject::Dictionary(catalog)) = reader.resolve(catalog) else {
+        return;
+    };
+    let Some(root) = entry(&catalog, "StructTreeRoot").cloned() else {
+        return;
+    };
+    let mut seen: BTreeSet<u32> = BTreeSet::new();
+    let mut pending: Vec<(PdfObject, Option<u32>, usize)> = vec![(root, None, 0)];
+    let mut read = 0;
+    while let Some((node, inherited, depth)) = pending.pop() {
+        read += 1;
+        if read > MAX_STRUCTURE_ELEMENTS {
+            return;
+        }
+        let number = match &node {
+            PdfObject::Reference(reference) => {
+                if !seen.insert(reference.number) {
+                    continue;
+                }
+                Some(reference.number)
+            }
+            _ => None,
+        };
+        let Ok(PdfObject::Dictionary(mut element)) = reader.resolve(&node) else {
+            continue;
+        };
+        let own = match entry(&element, "Pg") {
+            Some(PdfObject::Reference(own)) => Some(own.number),
+            _ => inherited,
+        };
+        let kids = match reader.resolve_entry(&element, "K") {
+            Ok(PdfObject::Array(kids)) => kids,
+            Ok(PdfObject::Null) | Err(_) => Vec::new(),
+            Ok(_) => entry(&element, "K").cloned().into_iter().collect(),
+        };
+        // Content may also be named with a page of its own.
+        let names_page = kids.iter().any(|kid| {
+            matches!(kid, PdfObject::Dictionary(kid)
+                if matches!(entry(kid, "Pg"), Some(PdfObject::Reference(own)) if own.number == page.number))
+        });
+        if own == Some(page.number) || names_page {
+            let mut changed = false;
+            for key in TEXT_PROPERTIES {
+                changed |= element.remove(key).is_some();
+            }
+            if let (true, Some(number)) = (changed, number) {
+                reader.set_object(number, PdfObject::Dictionary(element), None);
+            }
+        }
+        if depth < MAX_STRUCTURE_DEPTH {
+            for kid in kids {
+                if matches!(kid, PdfObject::Reference(_) | PdfObject::Dictionary(_)) {
+                    pending.push((kid, own, depth + 1));
+                }
+            }
+        }
+    }
+}
+
+/// How far up a form field's ancestors its value is looked for.
+const MAX_FIELD_DEPTH: usize = 32;
+
+/// Take off a page each annotation whose rectangle reaches into an area,
+/// and each popup of one, and return how many went.
+///
+/// An annotation is drawn over the page's content, so painting an area
+/// does not hide it, and its text, appearance, and form field value say
+/// what lies there. Other objects may still refer to it, such as the form
+/// field list or a reply, so the annotation is emptied where it is stored
+/// as well: a form field keeps its name and type and loses its value, and
+/// any other annotation becomes null.
+fn remove_annotations(reader: &mut Reader, page: &mut Dictionary, areas: &[Bounds]) -> usize {
+    let Ok(PdfObject::Array(annotations)) = reader.resolve_entry(page, "Annots") else {
+        return 0;
+    };
+    let dictionaries: Vec<Option<Dictionary>> = annotations
+        .iter()
+        .map(|annotation| match reader.resolve(annotation) {
+            Ok(PdfObject::Dictionary(dictionary)) => Some(dictionary),
+            _ => None,
+        })
+        .collect();
+    let subtype = |dictionary: &Dictionary| {
+        entry(dictionary, "Subtype")
+            .and_then(PdfObject::as_name)
+            .map(<[u8]>::to_vec)
+    };
+    let mut gone = vec![false; annotations.len()];
+    let mut numbers: BTreeSet<u32> = BTreeSet::new();
+    for (index, dictionary) in dictionaries.iter().enumerate() {
+        let Some(dictionary) = dictionary else {
+            continue;
+        };
+        // A popup shows its parent's text and goes with its parent.
+        if subtype(dictionary).as_deref() == Some(b"Popup") {
+            continue;
+        }
+        let Ok(PdfObject::Array(rectangle)) = reader.resolve_entry(dictionary, "Rect") else {
+            continue;
+        };
+        let rectangle: Vec<f64> = rectangle.iter().filter_map(PdfObject::as_number).collect();
+        let [a, b, c, d] = rectangle[..] else {
+            continue;
+        };
+        let (left, bottom, right, top) = (a.min(c), b.min(d), a.max(c), b.max(d));
+        let reaches = areas
+            .iter()
+            .any(|area| left < area[2] && right > area[0] && bottom < area[3] && top > area[1]);
+        if reaches {
+            gone[index] = true;
+            if let PdfObject::Reference(reference) = &annotations[index] {
+                numbers.insert(reference.number);
+            }
+        }
+    }
+    for (index, dictionary) in dictionaries.iter().enumerate() {
+        if let Some(dictionary) = dictionary
+            && subtype(dictionary).as_deref() == Some(b"Popup")
+            && let Some(PdfObject::Reference(parent)) = entry(dictionary, "Parent")
+            && numbers.contains(&parent.number)
+        {
+            gone[index] = true;
+        }
+    }
+    let removed = gone.iter().filter(|&&gone| gone).count();
+    if removed == 0 {
+        return 0;
+    }
+    let mut kept = Vec::new();
+    for (index, annotation) in annotations.into_iter().enumerate() {
+        if !gone[index] {
+            kept.push(annotation);
+            continue;
+        }
+        let (PdfObject::Reference(reference), Some(dictionary)) =
+            (&annotation, &dictionaries[index])
+        else {
+            continue;
+        };
+        let is_field = subtype(dictionary).as_deref() == Some(b"Widget")
+            || entry(dictionary, "FT").is_some()
+            || entry(dictionary, "T").is_some();
+        if !is_field {
+            reader.set_object(reference.number, PdfObject::Null, None);
+            continue;
+        }
+        let mut field = Dictionary::new();
+        for key in ["T", "FT", "Ff", "Parent", "Kids"] {
+            if let Some(value) = entry(dictionary, key) {
+                field.insert(key.as_bytes().to_vec(), value.clone());
+            }
+        }
+        reader.set_object(reference.number, PdfObject::Dictionary(field), None);
+        // A field's value may be kept by an ancestor that its widgets
+        // share.
+        let mut parent = entry(dictionary, "Parent").cloned();
+        for _ in 0..MAX_FIELD_DEPTH {
+            let Some(PdfObject::Reference(reference)) = parent else {
+                break;
+            };
+            let Ok(PdfObject::Dictionary(mut node)) =
+                reader.resolve(&PdfObject::Reference(reference))
+            else {
+                break;
+            };
+            parent = entry(&node, "Parent").cloned();
+            let mut changed = false;
+            for key in ["V", "DV", "RV"] {
+                changed |= node.remove(key.as_bytes()).is_some();
+            }
+            if changed {
+                reader.set_object(reference.number, PdfObject::Dictionary(node), None);
+            }
+        }
+    }
+    if kept.is_empty() {
+        page.remove(b"Annots".as_slice());
+    } else {
+        page.insert(b"Annots".to_vec(), PdfObject::Array(kept));
+    }
+    removed
+}
+
+/// The most forms without resources of their own that a search for what a
+/// document draws goes into.
+const MAX_SHARED_FORMS: usize = 10_000;
+
+/// Which XObjects a document still draws, found by reading the content of
+/// its pages and of the forms, tiling patterns, and annotation appearances
+/// they use.
+///
+/// Resources are often shared: a page's resource dictionary, or the one
+/// its page tree node gives every page, can name an image that only one
+/// page draws. Taking the name out of a redacted page's own copy then
+/// leaves the image reachable through the shared dictionary, and saving
+/// would keep it. So the object itself is emptied once nothing draws it.
+pub(super) struct Usage {
+    /// The object numbers of the XObjects drawn.
+    drawn: BTreeSet<u32>,
+    /// The streams with resources of their own already read.
+    seen: BTreeSet<u32>,
+    shared_forms: usize,
+    /// Whether everything could be read; when not, nothing is known to be
+    /// unused.
+    complete: bool,
+}
+
+impl Usage {
+    pub(super) fn new() -> Self {
+        Self {
+            drawn: BTreeSet::new(),
+            seen: BTreeSet::new(),
+            shared_forms: 0,
+            complete: true,
+        }
+    }
+
+    /// Note that some page could not be read.
+    pub(super) fn unreadable(&mut self) {
+        self.complete = false;
+    }
+
+    /// Read what a page with the given content draws.
+    pub(super) fn page(&mut self, reader: &mut Reader, page: ObjectReference, content: &[u8]) {
+        let Ok(resources) = page_resources(reader, page) else {
+            self.complete = false;
+            return;
+        };
+        self.content(reader, &resources, content, 0);
+        let Ok(PdfObject::Dictionary(page)) = reader.resolve(&PdfObject::Reference(page)) else {
+            self.complete = false;
+            return;
+        };
+        let Ok(annotations) = reader.resolve_entry(&page, "Annots") else {
+            self.complete = false;
+            return;
+        };
+        let PdfObject::Array(annotations) = annotations else {
+            return;
+        };
+        for annotation in &annotations {
+            let Ok(annotation) = reader.resolve(annotation) else {
+                self.complete = false;
+                continue;
+            };
+            let Some(annotation) = annotation.as_dictionary() else {
+                continue;
+            };
+            let Ok(PdfObject::Dictionary(appearances)) = reader.resolve_entry(annotation, "AP")
+            else {
+                continue;
+            };
+            // Each appearance is a stream, or a dictionary of streams by
+            // state.
+            for appearance in appearances.values() {
+                let mut streams = Vec::new();
+                match appearance {
+                    PdfObject::Reference(_) => streams.push(appearance.clone()),
+                    PdfObject::Dictionary(states) => streams.extend(states.values().cloned()),
+                    _ => {}
+                }
+                if let PdfObject::Reference(reference) = appearance
+                    && let Ok(PdfObject::Dictionary(states)) = reader.resolve(appearance)
+                    && reader.stream(reference.number).ok().flatten().is_none()
+                {
+                    streams = states.values().cloned().collect();
+                }
+                for stream in streams {
+                    if let PdfObject::Reference(stream) = stream {
+                        self.stream(reader, stream.number, &Dictionary::new(), 0);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Read a form, pattern, or appearance stream, whose names are looked
+    /// up in its own resources, or in `inherited` when it has none.
+    fn stream(&mut self, reader: &mut Reader, number: u32, inherited: &Dictionary, depth: usize) {
+        let reference = PdfObject::Reference(ObjectReference {
+            number,
+            generation: 0,
+        });
+        let Ok(PdfObject::Dictionary(dictionary)) = reader.resolve(&reference) else {
+            self.complete = false;
+            return;
+        };
+        let resources = match reader.resolve_entry(&dictionary, "Resources") {
+            Ok(PdfObject::Dictionary(own)) => {
+                if !self.seen.insert(number) {
+                    return;
+                }
+                own
+            }
+            Ok(_) => {
+                // What such a stream draws depends on who draws it, so it
+                // is read each time, up to a limit.
+                self.shared_forms += 1;
+                if self.shared_forms > MAX_SHARED_FORMS {
+                    self.complete = false;
+                    return;
+                }
+                inherited.clone()
+            }
+            Err(_) => {
+                self.complete = false;
+                return;
+            }
+        };
+        if depth >= MAX_FORM_DEPTH {
+            self.complete = false;
+            return;
+        }
+        match reader.stream(number) {
+            Ok(Some(content)) => self.content(reader, &resources, &content, depth + 1),
+            Ok(None) => {}
+            Err(_) => self.complete = false,
+        }
+    }
+
+    /// Read what content draws with the given resources.
+    fn content(
+        &mut self,
+        reader: &mut Reader,
+        resources: &Dictionary,
+        content: &[u8],
+        depth: usize,
+    ) {
+        // Tiling patterns draw with content of their own, and are taken as
+        // used whenever the resources name them.
+        match reader.resolve_entry(resources, "Pattern") {
+            Ok(PdfObject::Dictionary(patterns)) => {
+                for pattern in patterns.values() {
+                    if let PdfObject::Reference(pattern) = pattern
+                        && matches!(reader.stream(pattern.number), Ok(Some(_)))
+                    {
+                        self.stream(reader, pattern.number, resources, depth);
+                    }
+                }
+            }
+            Ok(_) => {}
+            Err(_) => self.complete = false,
+        }
+        // A Type 3 font draws its glyphs with content too; whatever its
+        // resources name is taken as drawn.
+        match reader.resolve_entry(resources, "Font") {
+            Ok(PdfObject::Dictionary(fonts)) => {
+                for font in fonts.values() {
+                    let Ok(PdfObject::Dictionary(font)) = reader.resolve(font) else {
+                        continue;
+                    };
+                    if entry(&font, "Subtype").and_then(PdfObject::as_name) != Some(b"Type3") {
+                        continue;
+                    }
+                    let own = match reader.resolve_entry(&font, "Resources") {
+                        Ok(PdfObject::Dictionary(own)) => own,
+                        _ => resources.clone(),
+                    };
+                    if let Ok(PdfObject::Dictionary(objects)) =
+                        reader.resolve_entry(&own, "XObject")
+                    {
+                        for object in objects.values() {
+                            if let PdfObject::Reference(object) = object {
+                                self.drawn.insert(object.number);
+                            }
+                        }
+                    }
+                }
+            }
+            Ok(_) => {}
+            Err(_) => self.complete = false,
+        }
+        let objects = match reader.resolve_entry(resources, "XObject") {
+            Ok(PdfObject::Dictionary(objects)) => objects,
+            Ok(_) => Dictionary::new(),
+            Err(_) => {
+                self.complete = false;
+                return;
+            }
+        };
+        let Ok(operations) = parse_content(content) else {
+            self.complete = false;
+            return;
+        };
+        for operation in &operations {
+            if operation.operator != b"Do" {
+                continue;
+            }
+            let Some(name) = operation.operands.first().and_then(PdfObject::as_name) else {
+                continue;
+            };
+            let Some(PdfObject::Reference(reference)) = objects.get(name) else {
+                continue;
+            };
+            self.drawn.insert(reference.number);
+            let Ok(PdfObject::Dictionary(dictionary)) =
+                reader.resolve(&PdfObject::Reference(*reference))
+            else {
+                self.complete = false;
+                continue;
+            };
+            if entry(&dictionary, "Subtype").and_then(PdfObject::as_name) == Some(b"Form") {
+                self.stream(reader, reference.number, resources, depth);
+            }
+        }
+    }
+
+    /// Empty each released object that nothing draws any more, so that no
+    /// resource dictionary that still names it keeps its data in the file.
+    /// Returns how many are still used and stay as they were.
+    pub(super) fn release(&self, reader: &mut Reader, released: &BTreeSet<u32>) -> usize {
+        let mut still_used = 0;
+        for &number in released {
+            if !self.complete || self.drawn.contains(&number) {
+                still_used += 1;
+                continue;
+            }
+            let reference = PdfObject::Reference(ObjectReference {
+                number,
+                generation: 0,
+            });
+            let subtype = match reader.resolve(&reference) {
+                Ok(PdfObject::Dictionary(dictionary)) => entry(&dictionary, "Subtype")
+                    .and_then(PdfObject::as_name)
+                    .map(<[u8]>::to_vec),
+                _ => None,
+            };
+            let name = |text: &str| PdfObject::Name(text.as_bytes().to_vec());
+            let mut dictionary = Dictionary::new();
+            dictionary.insert(b"Type".to_vec(), name("XObject"));
+            dictionary.insert(b"Filter".to_vec(), name("FlateDecode"));
+            let data: &[u8] = if subtype.as_deref() == Some(b"Form") {
+                // A form that draws nothing.
+                dictionary.insert(b"Subtype".to_vec(), name("Form"));
+                let corners = vec![PdfObject::Integer(0); 4];
+                dictionary.insert(b"BBox".to_vec(), PdfObject::Array(corners));
+                b""
+            } else {
+                // One white pixel.
+                dictionary.insert(b"Subtype".to_vec(), name("Image"));
+                dictionary.insert(b"Width".to_vec(), PdfObject::Integer(1));
+                dictionary.insert(b"Height".to_vec(), PdfObject::Integer(1));
+                dictionary.insert(b"ColorSpace".to_vec(), name("DeviceGray"));
+                dictionary.insert(b"BitsPerComponent".to_vec(), PdfObject::Integer(8));
+                &[255]
+            };
+            let data = crate::filter::deflate_zlib(data);
+            reader.set_object(number, PdfObject::Dictionary(dictionary), Some(data));
+        }
+        still_used
+    }
 }
 
 impl Redactor<'_> {
@@ -161,10 +706,15 @@ impl Redactor<'_> {
         let mut saved: Vec<Graphics> = Vec::new();
         let mut object = TextObject::new();
         // A path is held until the operator that paints it, which decides
-        // whether it stays.
-        let mut path: Vec<&Operation> = Vec::new();
+        // whether it stays. It is held as subpaths, each with its bounds.
+        let mut path: Vec<(Vec<&Operation>, Option<Bounds>)> = Vec::new();
         let mut path_bounds: Option<Bounds> = None;
         let mut clip: Option<&Operation> = None;
+        let property_lists = match self.reader.resolve_entry(resources, "Properties")? {
+            PdfObject::Dictionary(lists) => lists,
+            _ => Dictionary::new(),
+        };
+        let mut marks: Vec<Mark> = Vec::new();
 
         for operation in &operations {
             let operator = operation.operator.as_slice();
@@ -187,16 +737,26 @@ impl Redactor<'_> {
                             .map(|&[x, y]| (x, y))
                             .collect(),
                     };
-                    for (x, y) in points {
-                        let (x, y) = apply(&state.ctm, x, y);
-                        path_bounds = Some(match path_bounds {
+                    // `m` and `re` begin a subpath; anything else adds to
+                    // the last one.
+                    if matches!(operator, b"m" | b"re") || path.is_empty() {
+                        path.push((Vec::new(), None));
+                    }
+                    let grow = |bounds: Option<Bounds>, x: f64, y: f64| {
+                        Some(match bounds {
                             None => [x, y, x, y],
                             Some([left, bottom, right, top]) => {
                                 [left.min(x), bottom.min(y), right.max(x), top.max(y)]
                             }
-                        });
+                        })
+                    };
+                    let last = path.len() - 1;
+                    for (x, y) in points {
+                        let (x, y) = apply(&state.ctm, x, y);
+                        path_bounds = grow(path_bounds, x, y);
+                        path[last].1 = grow(path[last].1, x, y);
                     }
-                    path.push(operation);
+                    path[last].0.push(operation);
                     continue;
                 }
                 b"W" | b"W*" => {
@@ -214,17 +774,49 @@ impl Redactor<'_> {
                         && path_bounds.is_some_and(|[left, bottom, right, top]| {
                             self.covers([left - grow, bottom - grow, right + grow, top + grow])
                         });
+                    // A subpath wholly inside an area goes even when the
+                    // rest of its path stays, as the outlines of letters
+                    // drawn as one path do. What it paints, or leaves
+                    // unpainted as a hole, lies inside the area. A path
+                    // that clips keeps all of its subpaths.
+                    let inside: Vec<bool> = path
+                        .iter()
+                        .map(|(_, bounds)| {
+                            operator != b"n"
+                                && clip.is_none()
+                                && bounds.is_some_and(|[left, bottom, right, top]| {
+                                    self.covers([
+                                        left - grow,
+                                        bottom - grow,
+                                        right + grow,
+                                        top + grow,
+                                    ])
+                                })
+                        })
+                        .collect();
+                    let covered =
+                        covered || (!inside.is_empty() && inside.iter().all(|&gone| gone));
                     let out = &mut rewritten.content;
+                    let subpaths = path.iter().map(|(operations, _)| operations);
                     if covered {
                         // A path that also clips keeps its clip.
                         self.result.graphics += 1;
                         if let Some(clip) = clip {
-                            path.iter().for_each(|operation| write(operation, out));
+                            subpaths
+                                .flatten()
+                                .for_each(|operation| write(operation, out));
                             write(clip, out);
                             write(&self::operation("n", Vec::new()), out);
                         }
                     } else {
-                        path.iter().for_each(|operation| write(operation, out));
+                        if inside.contains(&true) {
+                            self.result.graphics += 1;
+                        }
+                        subpaths
+                            .zip(&inside)
+                            .filter(|(_, gone)| !**gone)
+                            .flat_map(|(operations, _)| operations)
+                            .for_each(|operation| write(operation, out));
                         clip.iter().for_each(|operation| write(operation, out));
                         write(operation, out);
                     }
@@ -237,7 +829,8 @@ impl Redactor<'_> {
             }
             // Any other operator ends a path that was never painted, which
             // stays as it was.
-            for operation in path.drain(..).chain(clip.take()) {
+            let unpainted = path.drain(..).flat_map(|(operations, _)| operations);
+            for operation in unpainted.chain(clip.take()) {
                 write(operation, &mut rewritten.content);
             }
             path_bounds = None;
@@ -305,6 +898,50 @@ impl Redactor<'_> {
                         continue;
                     }
                 }
+                b"BMC" => marks.push(Mark {
+                    operator: None,
+                    tag: None,
+                    name: None,
+                    properties: None,
+                    before: self.result,
+                }),
+                b"BDC" => {
+                    // The properties are a dictionary, or the name of one
+                    // in the resources.
+                    let (name, properties) = match operands.get(1) {
+                        Some(PdfObject::Dictionary(properties)) => (None, Some(properties.clone())),
+                        Some(PdfObject::Name(name)) => {
+                            let list = property_lists.get(name.as_slice());
+                            let list = list.map(|list| self.reader.resolve(list)).transpose()?;
+                            let properties = match list {
+                                Some(PdfObject::Dictionary(properties)) => Some(properties),
+                                _ => None,
+                            };
+                            (Some(name.clone()), properties)
+                        }
+                        _ => (None, None),
+                    };
+                    let holds_text = |properties: &Dictionary| {
+                        TEXT_PROPERTIES
+                            .iter()
+                            .any(|key| properties.contains_key(*key))
+                    };
+                    let start = rewritten.content.len();
+                    write(operation, &mut rewritten.content);
+                    marks.push(Mark {
+                        operator: Some((start, rewritten.content.len() - start)),
+                        tag: operands.first().cloned(),
+                        name,
+                        properties: properties.filter(holds_text),
+                        before: self.result,
+                    });
+                    continue;
+                }
+                b"EMC" => {
+                    if let Some(mark) = marks.pop() {
+                        self.unmark(mark, &mut rewritten);
+                    }
+                }
                 b"BI" => {
                     let bounds = transform(&state.ctm, [0.0, 0.0, 1.0, 1.0]);
                     if self.covers(bounds) {
@@ -319,14 +956,47 @@ impl Redactor<'_> {
             }
             write(operation, &mut rewritten.content);
         }
-        for operation in path.drain(..).chain(clip) {
+        let unpainted = path.drain(..).flat_map(|(operations, _)| operations);
+        for operation in unpainted.chain(clip) {
             write(operation, &mut rewritten.content);
+        }
+        // A section the stream never ends is treated as ending with it.
+        while let Some(mark) = marks.pop() {
+            self.unmark(mark, &mut rewritten);
         }
         // Close what the stream left open.
         for _ in &saved {
             write(&self::operation("Q", Vec::new()), &mut rewritten.content);
         }
         Ok(rewritten)
+    }
+
+    /// End a marked-content section: when something inside it was removed,
+    /// write its `BDC` operator again without the text its property list
+    /// gives for the content, which would repeat what was removed.
+    fn unmark(&self, mark: Mark, rewritten: &mut Rewritten) {
+        let Some((start, length)) = mark.operator else {
+            return;
+        };
+        let (Some(mut properties), true) = (mark.properties, self.result != mark.before) else {
+            if let Some(name) = mark.name {
+                rewritten.properties_used.insert(name);
+            }
+            return;
+        };
+        for key in TEXT_PROPERTIES {
+            properties.remove(key);
+        }
+        if let Some(name) = mark.name {
+            rewritten.properties_touched.insert(name);
+        }
+        let tag = mark
+            .tag
+            .unwrap_or_else(|| PdfObject::Name(b"Span".to_vec()));
+        let mut again = Vec::new();
+        let operands = vec![tag, PdfObject::Dictionary(properties)];
+        write(&operation("BDC", operands), &mut again);
+        rewritten.content.splice(start..start + length, again);
     }
 
     /// Write a `Do` operator for the XObject `name` again: an image or form
@@ -366,6 +1036,7 @@ impl Redactor<'_> {
                 if self.covers(bounds) {
                     self.result.images += 1;
                     rewritten.touched.insert(name.to_vec());
+                    self.released.insert(reference.number);
                     return Ok(());
                 }
                 if !self.overlaps(bounds) {
@@ -379,7 +1050,10 @@ impl Redactor<'_> {
                     blanked
                 }
             }
-            Some(b"Form") if depth < MAX_FORM_DEPTH => {
+            Some(b"Form")
+                if depth < MAX_FORM_DEPTH && (depth == 0 || self.forms < MAX_REWRITTEN_FORMS) =>
+            {
+                self.forms += usize::from(depth > 0);
                 let mut matrix = IDENTITY;
                 if let PdfObject::Array(values) =
                     self.reader.resolve_entry(&dictionary, "Matrix")?
@@ -410,6 +1084,7 @@ impl Redactor<'_> {
                 if bounds.is_some_and(|bounds| self.covers(bounds)) {
                     self.result.graphics += 1;
                     rewritten.touched.insert(name.to_vec());
+                    self.released.insert(reference.number);
                     return Ok(());
                 }
                 if bounds.is_some_and(|bounds| !self.overlaps(bounds)) {
@@ -417,6 +1092,10 @@ impl Redactor<'_> {
                 } else {
                     self.form(*reference, &dictionary, resources, ctm, depth)?
                 }
+            }
+            Some(b"Form") => {
+                self.result.kept_forms += 1;
+                None
             }
             _ => None,
         };
@@ -426,6 +1105,7 @@ impl Redactor<'_> {
                 let call = operation("Do", vec![PdfObject::Name(fresh.clone())]);
                 write(&call, &mut rewritten.content);
                 rewritten.touched.insert(name.to_vec());
+                self.released.insert(reference.number);
                 rewritten.used.insert(fresh.clone());
                 rewritten.added.push((fresh, replacement));
             }
@@ -463,7 +1143,8 @@ impl Redactor<'_> {
             copy.remove(key.as_bytes());
         }
         let unused = rewritten.unused();
-        let own = with_objects(self.reader, &own, rewritten.added, &unused)?;
+        let properties = rewritten.unused_properties();
+        let own = with_objects(self.reader, &own, rewritten.added, &unused, &properties)?;
         copy.insert(b"Resources".to_vec(), PdfObject::Dictionary(own));
         Ok(Some(add_stream(self.reader, copy, &rewritten.content)))
     }
@@ -690,14 +1371,24 @@ fn fresh_name(objects: &Dictionary, added: &[(Vec<u8>, ObjectReference)]) -> Vec
 }
 
 /// A copy of resources whose XObject dictionary also has the names added
-/// and no longer has the names unused.
+/// and no longer has the names unused, and whose property lists no longer
+/// have the names in `properties`.
 fn with_objects(
     reader: &mut Reader,
     resources: &Dictionary,
     added: Vec<(Vec<u8>, ObjectReference)>,
     unused: &[Vec<u8>],
+    properties: &[Vec<u8>],
 ) -> Result<Dictionary, DocumentError> {
     let mut resources = resources.clone();
+    if !properties.is_empty()
+        && let PdfObject::Dictionary(mut lists) = reader.resolve_entry(&resources, "Properties")?
+    {
+        for name in properties {
+            lists.remove(name.as_slice());
+        }
+        resources.insert(b"Properties".to_vec(), PdfObject::Dictionary(lists));
+    }
     let mut objects = match reader.resolve_entry(&resources, "XObject")? {
         PdfObject::Dictionary(objects) => objects,
         _ => Dictionary::new(),

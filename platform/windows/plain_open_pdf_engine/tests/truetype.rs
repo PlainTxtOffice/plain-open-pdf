@@ -28,10 +28,15 @@ fn font() -> Vec<u8> {
     curve.extend([1, 0, 1]);
     curve.extend(words(&[0, 500, 500, 0, 1000, -1000]));
 
-    let glyphs = [Vec::new(), square, composite, curve];
+    font_with(&[Vec::new(), square, composite, curve])
+}
+
+/// A font with the given glyph descriptions and the character maps of
+/// `font`, which only the first four glyphs matter to.
+fn font_with(glyphs: &[Vec<u8>]) -> Vec<u8> {
     let mut locations = vec![0_u32];
     let mut outlines = Vec::new();
-    for glyph in &glyphs {
+    for glyph in glyphs {
         outlines.extend(glyph);
         locations.push(outlines.len() as u32);
     }
@@ -47,7 +52,7 @@ fn font() -> Vec<u8> {
     horizontal[34..36].copy_from_slice(&2_u16.to_be_bytes());
     let metrics = words(&[600, 0, 700, 0]);
     let mut maximum = vec![0; 6];
-    maximum[4..6].copy_from_slice(&4_u16.to_be_bytes());
+    maximum[4..6].copy_from_slice(&(glyphs.len() as u16).to_be_bytes());
 
     // Three character maps: Windows Unicode in format 4, Windows full
     // Unicode in format 12, and Macintosh in format 6.
@@ -154,7 +159,7 @@ fn reads_simple_curved_and_composite_outlines() {
     );
     // A glyph without a description, and one the font does not have.
     assert!(font.outline(0).is_empty());
-    assert!(font.outline(9).is_empty());
+    assert!(font.outline(8).is_empty());
 }
 
 #[test]
@@ -268,4 +273,23 @@ fn draws_text_with_embedded_and_fallback_fonts() {
 
     // Text extraction is unchanged by how the text is drawn.
     assert_eq!(document.page_text(0).unwrap(), "A\nA\n");
+}
+
+#[test]
+fn composite_glyphs_listing_empty_components_many_times_end_quickly() {
+    // Glyph 0 is empty, and each later glyph lists the one before it twenty
+    // times, so reading the last takes twenty to the power of eight visits
+    // unless visits are counted: empty glyphs cost no points.
+    let mut glyphs = vec![Vec::new()];
+    for number in 1..=8 {
+        let mut composite = words(&[-1, 0, 0, 0, 0]);
+        for index in 0..20 {
+            let more = if index < 19 { 0x0020 } else { 0 };
+            composite.extend(words(&[0x0003 | more, number - 1, 0, 0]));
+        }
+        glyphs.push(composite);
+    }
+    let font = TrueTypeFont::parse(font_with(&glyphs)).unwrap();
+    assert!(font.outline(8).is_empty());
+    assert!(font.outline(1).is_empty());
 }

@@ -18,14 +18,17 @@ pytestmark = pytest.mark.skipif(not POWERSHELL, reason="PowerShell 7 is required
 
 @pytest.mark.parametrize("variant", ["onefile", "standalone", "standalone-debug"])
 @pytest.mark.parametrize("commercial", ["", "yes"])
-def test_build_variant_flags(tmp_path, variant, commercial):
+@pytest.mark.parametrize("sign", [False, True])
+def test_build_variant_flags(tmp_path, variant, commercial, sign):
+    debug = variant == "standalone-debug"
+    if sign and (debug or not commercial):
+        pytest.skip("covered by test_sign_switch_refusals")
     project, shim = make_project(tmp_path)
     result = run_script(project, shim, variant + ".ps1", "-Compiler", "msvc",
-                        TEST_COMMERCIAL=commercial)
+                        *(["-Sign"] if sign else []), TEST_COMMERCIAL=commercial)
     assert result.returncode == 0, result.stdout + result.stderr
     assert engine_build_interpreter(project) == str(shim)
     args = arguments(project)
-    debug = variant == "standalone-debug"
     portable = variant == "onefile"
     assert ("--onefile" in args) == portable
     assert ("--standalone" in args) == (not portable)
@@ -39,13 +42,16 @@ def test_build_variant_flags(tmp_path, variant, commercial):
         "standalone-debug": "plain-open-pdf-debug.exe",
     }[variant]
     assert f"--output-filename={filename}" in args
-    assert "--file-description=Plain Open PDF" in args
+    assert "--file-description=PlainOpenPDF" in args
     assert "--output-dir=" + str(project / "build" / variant) in args
     assert ("--enable-plugin=data-hiding" in args) == bool(commercial)
     assert ("--enable-plugin=anti-debugger" in args) == bool(commercial and not debug)
-    assert ("--enable-plugin=signtool" in args) == bool(commercial and not debug)
-    # Nuitka signs only the executable, so the same builds sign the engine
-    # module with the certificate the executable is signed with.
+    # Signing is opt-in: a configured certificate alone never signs a build.
+    assert ("--enable-plugin=signtool" in args) == sign
+    assert ("Building unsigned. Pass -Sign" in result.stderr + result.stdout) == (
+        not sign and not debug)
+    # Nuitka signs only the executable, so a signed build also signs the
+    # engine module with the certificate the executable is signed with.
     signed_with = [
         a.split("=", 1)[1] for a in args
         if a.startswith("--windows-certificate-sha1=")
@@ -53,8 +59,23 @@ def test_build_variant_flags(tmp_path, variant, commercial):
     assert [engine_signing_thumbprint(project)] == (signed_with or [""])
     assert not any("traceback-encryption" in a or "--embed-data" in a for a in args)
     assert any(a.startswith("--report=") for a in args)
-    assert result.stdout.count("Building Plain Open PDF:") == 1
+    assert result.stdout.count("Building PlainOpenPDF:") == 1
     assert result.stdout.count("Output directory:") == 1
+
+
+@pytest.mark.parametrize(("variant", "commercial", "certificate", "message"), [
+    ("standalone", "", "A" * 40, "-Sign needs Nuitka Commercial"),
+    ("onefile", "", "A" * 40, "-Sign needs Nuitka Commercial"),
+    ("standalone", "yes", "A" * 39, "40 hexadecimal characters"),
+])
+def test_sign_switch_refusals(tmp_path, variant, commercial, certificate, message):
+    project, shim = make_project(tmp_path)
+    result = run_script(project, shim, variant + ".ps1", "-Compiler", "msvc", "-Sign",
+                        TEST_COMMERCIAL=commercial, WINDOWS_CERTIFICATE_SHA1=certificate)
+    assert result.returncode != 0
+    assert message in result.stderr
+    assert not (project / "build-arguments.json").exists()
+    assert engine_build_interpreter(project) is None
 
 
 @pytest.mark.parametrize("compression", ["stdlib", "package", "none"])

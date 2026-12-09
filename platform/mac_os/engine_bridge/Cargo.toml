@@ -1,0 +1,31 @@
+[package]
+name = "plain_open_pdf_mac_bridge"
+version = "0.1.0"
+edition = "2024"
+description = "C interface that lets the PlainOpenPDF macOS app use the project's PDF and OCR engines"
+license = "MIT"
+publish = false
+
+[lib]
+name = "plain_open_pdf_bridge"
+# The app links the static library; the rlib lets `cargo test` run.
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+# The engines stay under platform/windows (the owner's decision, 2026-12-09).
+plain_open_pdf_engine = { path = "../../windows/plain_open_pdf_engine" }
+plain_ocr_engine = { path = "../../windows/plain_ocr_engine" }
+
+[lints.rust]
+missing_docs = "warn"
+
+[lints.clippy]
+all = "warn"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+# A panic inside an engine is caught at the C boundary instead of ending the app.
+panic = "unwind"

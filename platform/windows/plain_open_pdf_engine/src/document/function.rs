@@ -9,6 +9,14 @@ use crate::PdfObject;
 const MAX_DEPTH: usize = 8;
 /// The most samples a sampled function may hold.
 const MAX_SAMPLES: usize = 1 << 22;
+/// The most functions, counting those inside stitching functions and
+/// arrays, that one call to `load` reads. Without it a stitching function
+/// that lists itself many times is read that many times to the power of
+/// the depth.
+const MAX_FUNCTIONS: usize = 10_000;
+/// The most samples that all the sampled functions one call to `load`
+/// reads may hold together.
+const MAX_TOTAL_SAMPLES: usize = 4 * MAX_SAMPLES;
 /// The most operations a calculator function may run for one evaluation.
 const MAX_STEPS: usize = 10_000;
 
@@ -87,9 +95,29 @@ fn numbers(reader: &mut Reader, dictionary: &crate::Dictionary, key: &str) -> Ve
 /// Read a function from its dictionary or stream, or from an array of
 /// functions. A function that cannot be read gives `None`.
 pub(super) fn load(reader: &mut Reader, object: &PdfObject, depth: usize) -> Option<Function> {
-    if depth > MAX_DEPTH {
+    let mut budget = Budget {
+        functions: MAX_FUNCTIONS,
+        samples: MAX_TOTAL_SAMPLES,
+    };
+    load_within(reader, object, depth, &mut budget)
+}
+
+/// What is left of the limits on everything one `load` reads.
+struct Budget {
+    functions: usize,
+    samples: usize,
+}
+
+fn load_within(
+    reader: &mut Reader,
+    object: &PdfObject,
+    depth: usize,
+    budget: &mut Budget,
+) -> Option<Function> {
+    if depth > MAX_DEPTH || budget.functions == 0 {
         return None;
     }
+    budget.functions -= 1;
     let number = match object {
         PdfObject::Reference(reference) => Some(reference.number),
         _ => None,
@@ -98,7 +126,7 @@ pub(super) fn load(reader: &mut Reader, object: &PdfObject, depth: usize) -> Opt
     if let PdfObject::Array(parts) = &resolved {
         let functions: Option<Vec<Function>> = parts
             .iter()
-            .map(|part| load(reader, part, depth + 1))
+            .map(|part| load_within(reader, part, depth + 1, budget))
             .collect();
         return functions.map(Function::Several);
     }
@@ -126,9 +154,10 @@ pub(super) fn load(reader: &mut Reader, object: &PdfObject, depth: usize) -> Opt
             let count = size
                 .iter()
                 .try_fold(outputs, |count, &side| count.checked_mul(side))?;
-            if count > MAX_SAMPLES {
+            if count > MAX_SAMPLES || count > budget.samples {
                 return None;
             }
+            budget.samples -= count;
             let data = reader.stream(number?).ok()??;
             let bits = bits as usize;
             let highest = ((1_u64 << bits) - 1) as f64;
@@ -188,7 +217,7 @@ pub(super) fn load(reader: &mut Reader, object: &PdfObject, depth: usize) -> Opt
             };
             let functions: Vec<Function> = parts
                 .iter()
-                .map(|part| load(reader, part, depth + 1))
+                .map(|part| load_within(reader, part, depth + 1, budget))
                 .collect::<Option<_>>()?;
             let bounds = numbers(reader, dictionary, "Bounds");
             let encode = numbers(reader, dictionary, "Encode");
@@ -500,8 +529,9 @@ fn operate(name: &[u8], stack: &mut Vec<Value>) -> Option<()> {
                 b"sub" => a - b,
                 b"mul" => a * b,
                 b"div" if b != 0.0 => a / b,
-                b"idiv" if b as i64 != 0 => ((a as i64) / (b as i64)) as f64,
-                b"mod" if b as i64 != 0 => ((a as i64) % (b as i64)) as f64,
+                // The least integer divided by -1 has no result.
+                b"idiv" if b as i64 != 0 => (a as i64).checked_div(b as i64)? as f64,
+                b"mod" if b as i64 != 0 => (a as i64).checked_rem(b as i64)? as f64,
                 b"exp" => a.powf(b),
                 // `num den atan`: the angle whose tangent is num / den,
                 // in degrees from 0 to 360.
@@ -575,7 +605,7 @@ fn operate(name: &[u8], stack: &mut Vec<Value>) -> Option<()> {
         }
         b"index" => {
             let depth = number(stack.pop())?.max(0.0) as usize;
-            let index = stack.len().checked_sub(depth + 1)?;
+            let index = stack.len().checked_sub(depth.checked_add(1)?)?;
             stack[index]
         }
         b"roll" => {

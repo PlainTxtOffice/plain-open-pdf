@@ -8,6 +8,8 @@ use crate::{Dictionary, PdfObject};
 
 /// How deeply color spaces may refer to one another.
 const MAX_DEPTH: usize = 8;
+/// The most colorants a DeviceN color space may have (ISO 32000-2 table 66).
+const MAX_COLORANTS: usize = 32;
 
 /// A color space.
 #[derive(Debug, Clone)]
@@ -74,8 +76,13 @@ impl Space {
             }
             Self::Lab { white, range } => {
                 let lightness = at(0).clamp(0.0, 100.0);
-                let a = at(1).clamp(range[0], range[1]);
-                let b = at(2).clamp(range[2], range[3]);
+                // A range may be given backwards, or hold no number at
+                // all, which `clamp` does not allow.
+                let within = |value: f64, one: f64, other: f64| {
+                    value.max(one.min(other)).min(one.max(other))
+                };
+                let a = within(at(1), range[0], range[1]);
+                let b = within(at(2), range[2], range[3]);
                 lab_to_rgb(lightness, a, b, white)
             }
             Self::Indexed { base, table } => {
@@ -261,6 +268,9 @@ pub(super) fn load(
                     None => 1,
                 }
             };
+            if count > MAX_COLORANTS {
+                return Ok(None);
+            }
             let alternate = match parts.get(1) {
                 Some(alternate) => load(reader, alternate, resources, depth + 1)?,
                 None => None,

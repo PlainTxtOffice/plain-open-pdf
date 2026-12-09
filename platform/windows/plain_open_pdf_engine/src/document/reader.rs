@@ -4,7 +4,8 @@ use super::DocumentError;
 use super::security::Decryptor;
 use crate::filter::{
     FaxParameters, FilterError, Predictor, ascii_hex_decode, ascii85_decode, ccitt_decode,
-    dct_decode, dct_decode_reduced, inflate_zlib, lzw_decode, run_length_decode, unpredict,
+    dct_decode, dct_decode_reduced, inflate_zlib, jbig2_decode, lzw_decode, run_length_decode,
+    unpredict,
 };
 use crate::parser::{IndirectObject, parse_indirect_object};
 use crate::{Dictionary, ParseError, ParseLimits, PdfObject, parse_object};
@@ -271,11 +272,62 @@ impl Reader {
                 .collect(),
             _ => Vec::new(),
         };
-        let parameters = match self.resolve_entry(dictionary, "DecodeParms")? {
+        let mut parameters = match self.resolve_entry(dictionary, "DecodeParms")? {
             PdfObject::Array(values) => values,
             value => vec![value],
         };
+        if filters.iter().any(|filter| filter == b"JBIG2Decode") {
+            // A filter with no parameters of its own still gets some.
+            if parameters.len() < filters.len() {
+                parameters.resize(filters.len(), PdfObject::Null);
+            }
+            for (filter, parameters) in filters.iter().zip(&mut parameters) {
+                if filter == b"JBIG2Decode" {
+                    *parameters = self.jbig2_parameters(dictionary, parameters)?;
+                }
+            }
+        }
         Ok((filters, parameters))
+    }
+
+    /// The decode parameters of a `JBIG2Decode` filter as the filter reads
+    /// them: the stream that `/JBIG2Globals` refers to is put in its place
+    /// as a string of that stream's decoded data, and the image's width
+    /// and height, from the stream's own dictionary, are added as
+    /// `/Columns` and `/Rows`.
+    fn jbig2_parameters(
+        &mut self,
+        dictionary: &Dictionary,
+        parameters: &PdfObject,
+    ) -> Result<PdfObject, DocumentError> {
+        let mut parameters = match self.resolve(parameters)? {
+            PdfObject::Dictionary(parameters) => parameters,
+            _ => Dictionary::new(),
+        };
+        for (key, size) in [("Columns", "Width"), ("Rows", "Height")] {
+            parameters.remove(key.as_bytes());
+            if let PdfObject::Integer(size) = self.resolve_entry(dictionary, size)? {
+                parameters.insert(key.as_bytes().to_vec(), PdfObject::Integer(size));
+            }
+        }
+        let globals = match parameters.remove(b"JBIG2Globals".as_slice()) {
+            Some(PdfObject::Reference(reference)) => {
+                // The globals stream is itself decoded, and may name
+                // globals of its own; the depth guards against a cycle.
+                if self.load_depth >= MAX_LOAD_DEPTH {
+                    return Err(DocumentError::Structure("objects depend on each other"));
+                }
+                self.load_depth += 1;
+                let globals = self.stream(reference.number);
+                self.load_depth -= 1;
+                globals?
+            }
+            _ => None,
+        };
+        if let Some(globals) = globals {
+            parameters.insert(b"JBIG2Globals".to_vec(), PdfObject::String(globals));
+        }
+        Ok(PdfObject::Dictionary(parameters))
     }
 
     fn object_stream(&mut self, number: u32) -> Result<Arc<ObjectStream>, DocumentError> {
@@ -572,7 +624,7 @@ fn decode(
             )
         }
         b"ASCIIHexDecode" | b"AHx" => ascii_hex_decode(&data),
-        b"ASCII85Decode" | b"A85" => ascii85_decode(&data),
+        b"ASCII85Decode" | b"A85" => ascii85_decode(&data, MAX_DECODED_BYTES),
         b"RunLengthDecode" | b"RL" => run_length_decode(&data, MAX_DECODED_BYTES),
         b"DCTDecode" | b"DCT" => dct_decode(&data, MAX_DECODED_BYTES),
         b"CCITTFaxDecode" | b"CCF" => {
@@ -590,6 +642,17 @@ fn decode(
                 black_is_1: flag("BlackIs1", false),
             };
             ccitt_decode(&data, fax, MAX_DECODED_BYTES)
+        }
+        b"JBIG2Decode" => {
+            // `Reader::filters` put the globals stream's data and the
+            // image's size here.
+            let globals = match parameters.and_then(|p| entry(p, "JBIG2Globals")) {
+                Some(PdfObject::String(globals)) => Some(globals.as_slice()),
+                _ => None,
+            };
+            let width = integer("Columns").and_then(|width| usize::try_from(width).ok());
+            let height = integer("Rows").and_then(|height| usize::try_from(height).ok());
+            jbig2_decode(&data, globals, width.zip(height), MAX_DECODED_BYTES)
         }
         _ => Err(FilterError::Unsupported),
     }

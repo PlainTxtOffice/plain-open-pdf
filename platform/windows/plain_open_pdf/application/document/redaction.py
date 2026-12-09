@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from plain_open_pdf.adapters.document.engine.document import (
         EngineDocument,
     )
+    from plain_open_pdf.domains.document.models import PdfRedactionReport
 
 
 class RedactionApplier(Protocol):
@@ -22,8 +23,8 @@ class RedactionApplier(Protocol):
         document: EngineDocument,
         page_index: int,
         rectangles: Sequence[tuple[float, float, float, float]],
-    ) -> bool:
-        """Return whether at least one non-empty rectangle was applied."""
+    ) -> PdfRedactionReport | None:
+        """Return the redaction's report, or None when nothing was applied."""
         ...
 
 
@@ -33,8 +34,12 @@ def redact_rectangles(
     rectangles: Sequence[tuple[float, float, float, float]],
     *,
     apply_redactions: RedactionApplier,
-) -> bool:
-    """Redact rectangles on one page and report whether anything changed.
+) -> PdfRedactionReport | None:
+    """Redact rectangles on one page and report what was removed.
+
+    Returns:
+        The redaction's report, or None when no non-empty rectangle was
+        applied.
 
     Raises:
         ValueError: The page index is outside the document.
@@ -43,6 +48,6 @@ def redact_rectangles(
     validate_page_index(page_index, page_count=document.page_count)
 
     if not rectangles:
-        return False
+        return None
 
     return apply_redactions(document, page_index, rectangles)

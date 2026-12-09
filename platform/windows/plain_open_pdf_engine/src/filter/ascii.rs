@@ -30,20 +30,29 @@ pub(crate) fn ascii_hex_decode(data: &[u8]) -> Result<Vec<u8>, FilterError> {
 }
 
 /// Decode base-85 groups: five characters from `!` through `u` make four
-/// bytes, `z` stands for four zero bytes, and `~>` ends the data.
-pub(crate) fn ascii85_decode(data: &[u8]) -> Result<Vec<u8>, FilterError> {
-    let mut output = Vec::with_capacity(data.len() / 5 * 4);
+/// bytes, `z` stands for four zero bytes, and `~>` ends the data. Data
+/// that decodes to more than `max_output` bytes is refused.
+pub(crate) fn ascii85_decode(data: &[u8], max_output: usize) -> Result<Vec<u8>, FilterError> {
+    let mut output = Vec::with_capacity((data.len() / 5 * 4).min(max_output));
     let mut group = [0u8; 5];
     let mut filled = 0;
     for &byte in data {
         match byte {
             b'~' => break,
             _ if is_whitespace(byte) => {}
-            b'z' if filled == 0 => output.extend([0; 4]),
+            b'z' if filled == 0 => {
+                if output.len() + 4 > max_output {
+                    return Err(FilterError::LimitExceeded);
+                }
+                output.extend([0; 4]);
+            }
             b'!'..=b'u' => {
                 group[filled] = byte - b'!';
                 filled += 1;
                 if filled == group.len() {
+                    if output.len() + 4 > max_output {
+                        return Err(FilterError::LimitExceeded);
+                    }
                     output.extend(group_value(group)?.to_be_bytes());
                     filled = 0;
                 }
@@ -55,6 +64,9 @@ pub(crate) fn ascii85_decode(data: &[u8]) -> Result<Vec<u8>, FilterError> {
     // the highest digit so that truncating the result rounds correctly.
     if filled > 1 {
         group[filled..].fill(84);
+        if output.len() + filled - 1 > max_output {
+            return Err(FilterError::LimitExceeded);
+        }
         output.extend(&group_value(group)?.to_be_bytes()[..filled - 1]);
     }
     Ok(output)

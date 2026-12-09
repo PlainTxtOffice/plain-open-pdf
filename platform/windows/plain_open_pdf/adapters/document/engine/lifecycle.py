@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import threading
 from contextlib import suppress
 from typing import TYPE_CHECKING
 from uuid import uuid4
@@ -59,6 +61,48 @@ def open_document(
         raise PasswordRequiredError(msg) from error
 
 
+#: Passwords of the protected PDFs that are open, by normalized path. They
+#: are kept in memory only, for background work that opens the same file.
+_OPEN_PASSWORDS: dict[str, str] = {}
+_OPEN_PASSWORDS_LOCK = threading.Lock()
+
+
+def _open_password_key(path: Path) -> str:
+    return os.path.normcase(path.expanduser().resolve(strict=False))
+
+
+def remember_open_password(path: Path, password: str | None) -> None:
+    """Record the password an open PDF was opened with, or that it has none.
+
+    - Rendering, search, and OCR run on other threads and open the file
+      again there; without its password a protected PDF cannot be read.
+    """
+    key = _open_password_key(path)
+    with _OPEN_PASSWORDS_LOCK:
+        if password is None:
+            _OPEN_PASSWORDS.pop(key, None)
+        else:
+            _OPEN_PASSWORDS[key] = password
+
+
+def forget_open_password(path: Path) -> None:
+    """Drop the password kept for a PDF that is no longer open."""
+    remember_open_password(path, None)
+
+
+def open_background_document(path: Path) -> EngineDocument:
+    """Open an already open PDF again for background work.
+
+    Raises:
+        PasswordRequiredError: The PDF is protected and is not open.
+        IncorrectPasswordError: The file's password changed on disk.
+
+    """
+    with _OPEN_PASSWORDS_LOCK:
+        password = _OPEN_PASSWORDS.get(_open_password_key(path))
+    return open_document(path, password=password)
+
+
 def close_document(document: EngineDocument | None) -> None:
     """Close a document when one is open."""
     if document is not None:
@@ -66,8 +110,15 @@ def close_document(document: EngineDocument | None) -> None:
 
 
 def _write_document(document: EngineDocument, path: Path) -> None:
-    """Write the document to `path`, keeping its encryption."""
-    path.write_bytes(document.native.save())
+    """Write the document to `path`, keeping its encryption.
+
+    - The bytes are opened again before they are written, so a file the
+      engine cannot read back never replaces a good one.
+    """
+    data = document.native.save()
+    with suppress(plain_open_pdf_engine.PasswordRequired):
+        plain_open_pdf_engine.Document(data)
+    path.write_bytes(data)
 
 
 def save_document_copy(document: EngineDocument, path: Path) -> None:
@@ -76,31 +127,43 @@ def save_document_copy(document: EngineDocument, path: Path) -> None:
     try:
         _write_document(document, temporary_path)
         temporary_path.replace(path)
-    except Exception:
+    except BaseException:
         with suppress(OSError):
             temporary_path.unlink(missing_ok=True)
         raise
 
 
 def save_document_in_place(document: EngineDocument, path: Path) -> None:
-    """Write document changes back to the opened file via a safe replace."""
+    """Write document changes back to the opened file via a safe replace.
+
+    - The document is closed only once the file is replaced. When the save
+      fails, for example because another program holds the file, it stays
+      open with its unsaved changes, so the save can be tried again.
+    - The engine keeps the whole file in memory and holds no lock on it,
+      so the file can be replaced while the document is open.
+    """
     temporary_path = _temporary_pdf_path(path)
     backup_path = _backup_pdf_path(path)
     source_backed_up = False
     try:
         _write_document(document, temporary_path)
-        document.close()
         path.replace(backup_path)
         source_backed_up = True
         temporary_path.replace(path)
-    except Exception:
+    except BaseException:
         with suppress(OSError):
             temporary_path.unlink(missing_ok=True)
         if source_backed_up and backup_path.exists() and not path.exists():
             backup_path.replace(path)
         raise
-    else:
+    document.close()
+    with suppress(OSError):
         backup_path.unlink(missing_ok=True)
+
+
+def unreadable_object_count(document: EngineDocument) -> int:
+    """Return how many damaged objects a save of the document leaves out."""
+    return document.native.unreadable_objects()
 
 
 def load_document_page(document: EngineDocument, page_index: int) -> EnginePage:

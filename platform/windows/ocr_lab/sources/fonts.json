@@ -1,0 +1,2093 @@
+{
+ "source": "https://github.com/google/fonts",
+ "listed": "2026-12-08",
+ "licences": {
+  "ofl": "SIL Open Font License 1.1",
+  "apache": "Apache License 2.0"
+ },
+ "families": [
+  {
+   "family": "robotoslab",
+   "files": [
+    {
+     "name": "RobotoSlab[wght].ttf",
+     "size": 251880,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/apache/robotoslab/RobotoSlab%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "apache"
+  },
+  {
+   "family": "specialelite",
+   "files": [
+    {
+     "name": "SpecialElite-Regular.ttf",
+     "size": 166180,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/apache/specialelite/SpecialElite-Regular.ttf"
+    }
+   ],
+   "licence": "apache"
+  },
+  {
+   "family": "alegreya",
+   "files": [
+    {
+     "name": "Alegreya-Italic[wght].ttf",
+     "size": 425852,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/alegreya/Alegreya-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "Alegreya[wght].ttf",
+     "size": 425288,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/alegreya/Alegreya%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "alegreyasans",
+   "files": [
+    {
+     "name": "AlegreyaSans-Black.ttf",
+     "size": 267756,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/alegreyasans/AlegreyaSans-Black.ttf"
+    },
+    {
+     "name": "AlegreyaSans-BlackItalic.ttf",
+     "size": 275540,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/alegreyasans/AlegreyaSans-BlackItalic.ttf"
+    },
+    {
+     "name": "AlegreyaSans-Bold.ttf",
+     "size": 266856,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/alegreyasans/AlegreyaSans-Bold.ttf"
+    },
+    {
+     "name": "AlegreyaSans-BoldItalic.ttf",
+     "size": 274552,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/alegreyasans/AlegreyaSans-BoldItalic.ttf"
+    },
+    {
+     "name": "AlegreyaSans-ExtraBold.ttf",
+     "size": 267996,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/alegreyasans/AlegreyaSans-ExtraBold.ttf"
+    },
+    {
+     "name": "AlegreyaSans-ExtraBoldItalic.ttf",
+     "size": 276772,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/alegreyasans/AlegreyaSans-ExtraBoldItalic.ttf"
+    },
+    {
+     "name": "AlegreyaSans-Italic.ttf",
+     "size": 271096,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/alegreyasans/AlegreyaSans-Italic.ttf"
+    },
+    {
+     "name": "AlegreyaSans-Light.ttf",
+     "size": 261552,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/alegreyasans/AlegreyaSans-Light.ttf"
+    },
+    {
+     "name": "AlegreyaSans-LightItalic.ttf",
+     "size": 266452,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/alegreyasans/AlegreyaSans-LightItalic.ttf"
+    },
+    {
+     "name": "AlegreyaSans-Medium.ttf",
+     "size": 264612,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/alegreyasans/AlegreyaSans-Medium.ttf"
+    },
+    {
+     "name": "AlegreyaSans-MediumItalic.ttf",
+     "size": 272856,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/alegreyasans/AlegreyaSans-MediumItalic.ttf"
+    },
+    {
+     "name": "AlegreyaSans-Regular.ttf",
+     "size": 263804,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/alegreyasans/AlegreyaSans-Regular.ttf"
+    },
+    {
+     "name": "AlegreyaSans-Thin.ttf",
+     "size": 254864,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/alegreyasans/AlegreyaSans-Thin.ttf"
+    },
+    {
+     "name": "AlegreyaSans-ThinItalic.ttf",
+     "size": 264544,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/alegreyasans/AlegreyaSans-ThinItalic.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "andika",
+   "files": [
+    {
+     "name": "Andika-Bold.ttf",
+     "size": 681008,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/andika/Andika-Bold.ttf"
+    },
+    {
+     "name": "Andika-BoldItalic.ttf",
+     "size": 709628,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/andika/Andika-BoldItalic.ttf"
+    },
+    {
+     "name": "Andika-Italic.ttf",
+     "size": 700596,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/andika/Andika-Italic.ttf"
+    },
+    {
+     "name": "Andika-Regular.ttf",
+     "size": 669828,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/andika/Andika-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "anonymouspro",
+   "files": [
+    {
+     "name": "AnonymousPro-Bold.ttf",
+     "size": 153616,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/anonymouspro/AnonymousPro-Bold.ttf"
+    },
+    {
+     "name": "AnonymousPro-BoldItalic.ttf",
+     "size": 141924,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/anonymouspro/AnonymousPro-BoldItalic.ttf"
+    },
+    {
+     "name": "AnonymousPro-Italic.ttf",
+     "size": 144424,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/anonymouspro/AnonymousPro-Italic.ttf"
+    },
+    {
+     "name": "AnonymousPro-Regular.ttf",
+     "size": 158100,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/anonymouspro/AnonymousPro-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "archivo",
+   "files": [
+    {
+     "name": "Archivo-Italic[wdth,wght].ttf",
+     "size": 741368,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/archivo/Archivo-Italic%5Bwdth%2Cwght%5D.ttf"
+    },
+    {
+     "name": "Archivo[wdth,wght].ttf",
+     "size": 658596,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/archivo/Archivo%5Bwdth%2Cwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "arimo",
+   "files": [
+    {
+     "name": "Arimo-Italic[wght].ttf",
+     "size": 543196,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/arimo/Arimo-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "Arimo[wght].ttf",
+     "size": 496268,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/arimo/Arimo%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "arvo",
+   "files": [
+    {
+     "name": "Arvo-Bold.ttf",
+     "size": 37652,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/arvo/Arvo-Bold.ttf"
+    },
+    {
+     "name": "Arvo-BoldItalic.ttf",
+     "size": 36872,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/arvo/Arvo-BoldItalic.ttf"
+    },
+    {
+     "name": "Arvo-Italic.ttf",
+     "size": 35156,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/arvo/Arvo-Italic.ttf"
+    },
+    {
+     "name": "Arvo-Regular.ttf",
+     "size": 38780,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/arvo/Arvo-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "asap",
+   "files": [
+    {
+     "name": "Asap-Italic[wdth,wght].ttf",
+     "size": 426484,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/asap/Asap-Italic%5Bwdth%2Cwght%5D.ttf"
+    },
+    {
+     "name": "Asap[wdth,wght].ttf",
+     "size": 376764,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/asap/Asap%5Bwdth%2Cwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "barlow",
+   "files": [
+    {
+     "name": "Barlow-Black.ttf",
+     "size": 111116,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-Black.ttf"
+    },
+    {
+     "name": "Barlow-BlackItalic.ttf",
+     "size": 114596,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-BlackItalic.ttf"
+    },
+    {
+     "name": "Barlow-Bold.ttf",
+     "size": 108220,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-Bold.ttf"
+    },
+    {
+     "name": "Barlow-BoldItalic.ttf",
+     "size": 111996,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-BoldItalic.ttf"
+    },
+    {
+     "name": "Barlow-ExtraBold.ttf",
+     "size": 110228,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-ExtraBold.ttf"
+    },
+    {
+     "name": "Barlow-ExtraBoldItalic.ttf",
+     "size": 113112,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-ExtraBoldItalic.ttf"
+    },
+    {
+     "name": "Barlow-ExtraLight.ttf",
+     "size": 102504,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-ExtraLight.ttf"
+    },
+    {
+     "name": "Barlow-ExtraLightItalic.ttf",
+     "size": 107988,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-ExtraLightItalic.ttf"
+    },
+    {
+     "name": "Barlow-Italic.ttf",
+     "size": 109624,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-Italic.ttf"
+    },
+    {
+     "name": "Barlow-Light.ttf",
+     "size": 103136,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-Light.ttf"
+    },
+    {
+     "name": "Barlow-LightItalic.ttf",
+     "size": 108924,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-LightItalic.ttf"
+    },
+    {
+     "name": "Barlow-Medium.ttf",
+     "size": 103536,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-Medium.ttf"
+    },
+    {
+     "name": "Barlow-MediumItalic.ttf",
+     "size": 109184,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-MediumItalic.ttf"
+    },
+    {
+     "name": "Barlow-Regular.ttf",
+     "size": 104068,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-Regular.ttf"
+    },
+    {
+     "name": "Barlow-SemiBold.ttf",
+     "size": 108348,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-SemiBold.ttf"
+    },
+    {
+     "name": "Barlow-SemiBoldItalic.ttf",
+     "size": 111820,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-SemiBoldItalic.ttf"
+    },
+    {
+     "name": "Barlow-Thin.ttf",
+     "size": 101704,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-Thin.ttf"
+    },
+    {
+     "name": "Barlow-ThinItalic.ttf",
+     "size": 107296,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlow/Barlow-ThinItalic.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "bitter",
+   "files": [
+    {
+     "name": "Bitter-Italic[wght].ttf",
+     "size": 317652,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/bitter/Bitter-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "Bitter[wght].ttf",
+     "size": 328636,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/bitter/Bitter%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "cabin",
+   "files": [
+    {
+     "name": "Cabin-Italic[wdth,wght].ttf",
+     "size": 155412,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/cabin/Cabin-Italic%5Bwdth%2Cwght%5D.ttf"
+    },
+    {
+     "name": "Cabin[wdth,wght].ttf",
+     "size": 165468,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/cabin/Cabin%5Bwdth%2Cwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "caladea",
+   "files": [
+    {
+     "name": "Caladea-Bold.ttf",
+     "size": 84492,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/caladea/Caladea-Bold.ttf"
+    },
+    {
+     "name": "Caladea-BoldItalic.ttf",
+     "size": 83356,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/caladea/Caladea-BoldItalic.ttf"
+    },
+    {
+     "name": "Caladea-Italic.ttf",
+     "size": 83780,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/caladea/Caladea-Italic.ttf"
+    },
+    {
+     "name": "Caladea-Regular.ttf",
+     "size": 81600,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/caladea/Caladea-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "cardo",
+   "files": [
+    {
+     "name": "Cardo-Bold.ttf",
+     "size": 348320,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/cardo/Cardo-Bold.ttf"
+    },
+    {
+     "name": "Cardo-Italic.ttf",
+     "size": 262388,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/cardo/Cardo-Italic.ttf"
+    },
+    {
+     "name": "Cardo-Regular.ttf",
+     "size": 400468,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/cardo/Cardo-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "carlito",
+   "files": [
+    {
+     "name": "Carlito-Bold.ttf",
+     "size": 682468,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/carlito/Carlito-Bold.ttf"
+    },
+    {
+     "name": "Carlito-BoldItalic.ttf",
+     "size": 808508,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/carlito/Carlito-BoldItalic.ttf"
+    },
+    {
+     "name": "Carlito-Italic.ttf",
+     "size": 615236,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/carlito/Carlito-Italic.ttf"
+    },
+    {
+     "name": "Carlito-Regular.ttf",
+     "size": 628032,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/carlito/Carlito-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "comicneue",
+   "files": [
+    {
+     "name": "ComicNeue-Bold.ttf",
+     "size": 55716,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/comicneue/ComicNeue-Bold.ttf"
+    },
+    {
+     "name": "ComicNeue-BoldItalic.ttf",
+     "size": 55928,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/comicneue/ComicNeue-BoldItalic.ttf"
+    },
+    {
+     "name": "ComicNeue-Italic.ttf",
+     "size": 54392,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/comicneue/ComicNeue-Italic.ttf"
+    },
+    {
+     "name": "ComicNeue-Light.ttf",
+     "size": 55816,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/comicneue/ComicNeue-Light.ttf"
+    },
+    {
+     "name": "ComicNeue-LightItalic.ttf",
+     "size": 54120,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/comicneue/ComicNeue-LightItalic.ttf"
+    },
+    {
+     "name": "ComicNeue-Regular.ttf",
+     "size": 57248,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/comicneue/ComicNeue-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "cormorantgaramond",
+   "files": [
+    {
+     "name": "CormorantGaramond-Italic[wght].ttf",
+     "size": 715644,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/cormorantgaramond/CormorantGaramond-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "CormorantGaramond[wght].ttf",
+     "size": 1195560,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/cormorantgaramond/CormorantGaramond%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "courierprime",
+   "files": [
+    {
+     "name": "CourierPrime-Bold.ttf",
+     "size": 72856,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/courierprime/CourierPrime-Bold.ttf"
+    },
+    {
+     "name": "CourierPrime-BoldItalic.ttf",
+     "size": 80872,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/courierprime/CourierPrime-BoldItalic.ttf"
+    },
+    {
+     "name": "CourierPrime-Italic.ttf",
+     "size": 79980,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/courierprime/CourierPrime-Italic.ttf"
+    },
+    {
+     "name": "CourierPrime-Regular.ttf",
+     "size": 71188,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/courierprime/CourierPrime-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "cousine",
+   "files": [
+    {
+     "name": "Cousine-Bold.ttf",
+     "size": 298048,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/cousine/Cousine-Bold.ttf"
+    },
+    {
+     "name": "Cousine-BoldItalic.ttf",
+     "size": 308292,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/cousine/Cousine-BoldItalic.ttf"
+    },
+    {
+     "name": "Cousine-Italic.ttf",
+     "size": 306880,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/cousine/Cousine-Italic.ttf"
+    },
+    {
+     "name": "Cousine-Regular.ttf",
+     "size": 296856,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/cousine/Cousine-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "crimsonpro",
+   "files": [
+    {
+     "name": "CrimsonPro-Italic[wght].ttf",
+     "size": 253176,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/crimsonpro/CrimsonPro-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "CrimsonPro[wght].ttf",
+     "size": 246324,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/crimsonpro/CrimsonPro%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "crimsontext",
+   "files": [
+    {
+     "name": "CrimsonText-Bold.ttf",
+     "size": 112796,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/crimsontext/CrimsonText-Bold.ttf"
+    },
+    {
+     "name": "CrimsonText-BoldItalic.ttf",
+     "size": 115112,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/crimsontext/CrimsonText-BoldItalic.ttf"
+    },
+    {
+     "name": "CrimsonText-Italic.ttf",
+     "size": 110216,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/crimsontext/CrimsonText-Italic.ttf"
+    },
+    {
+     "name": "CrimsonText-Regular.ttf",
+     "size": 107200,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/crimsontext/CrimsonText-Regular.ttf"
+    },
+    {
+     "name": "CrimsonText-SemiBold.ttf",
+     "size": 111176,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/crimsontext/CrimsonText-SemiBold.ttf"
+    },
+    {
+     "name": "CrimsonText-SemiBoldItalic.ttf",
+     "size": 112120,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/crimsontext/CrimsonText-SemiBoldItalic.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "cutivemono",
+   "files": [
+    {
+     "name": "CutiveMono-Regular.ttf",
+     "size": 80004,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/cutivemono/CutiveMono-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "dmsans",
+   "files": [
+    {
+     "name": "DMSans-Italic[opsz,wght].ttf",
+     "size": 285040,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/dmsans/DMSans-Italic%5Bopsz%2Cwght%5D.ttf"
+    },
+    {
+     "name": "DMSans[opsz,wght].ttf",
+     "size": 240164,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/dmsans/DMSans%5Bopsz%2Cwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "dmserifdisplay",
+   "files": [
+    {
+     "name": "DMSerifDisplay-Italic.ttf",
+     "size": 71208,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/dmserifdisplay/DMSerifDisplay-Italic.ttf"
+    },
+    {
+     "name": "DMSerifDisplay-Regular.ttf",
+     "size": 76580,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/dmserifdisplay/DMSerifDisplay-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "domine",
+   "files": [
+    {
+     "name": "Domine[wght].ttf",
+     "size": 101904,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/domine/Domine%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "ebgaramond",
+   "files": [
+    {
+     "name": "EBGaramond-Italic[wght].ttf",
+     "size": 754468,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ebgaramond/EBGaramond-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "EBGaramond[wght].ttf",
+     "size": 851176,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ebgaramond/EBGaramond%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "exo2",
+   "files": [
+    {
+     "name": "Exo2-Italic[wght].ttf",
+     "size": 302556,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/exo2/Exo2-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "Exo2[wght].ttf",
+     "size": 303940,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/exo2/Exo2%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "firamono",
+   "files": [
+    {
+     "name": "FiraMono-Bold.ttf",
+     "size": 206488,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firamono/FiraMono-Bold.ttf"
+    },
+    {
+     "name": "FiraMono-Medium.ttf",
+     "size": 173428,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firamono/FiraMono-Medium.ttf"
+    },
+    {
+     "name": "FiraMono-Regular.ttf",
+     "size": 174596,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firamono/FiraMono-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "firasans",
+   "files": [
+    {
+     "name": "FiraSans-Black.ttf",
+     "size": 507204,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firasans/FiraSans-Black.ttf"
+    },
+    {
+     "name": "FiraSans-BlackItalic.ttf",
+     "size": 527560,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firasans/FiraSans-BlackItalic.ttf"
+    },
+    {
+     "name": "FiraSans-Bold.ttf",
+     "size": 489720,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firasans/FiraSans-Bold.ttf"
+    },
+    {
+     "name": "FiraSans-BoldItalic.ttf",
+     "size": 506864,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firasans/FiraSans-BoldItalic.ttf"
+    },
+    {
+     "name": "FiraSans-ExtraBold.ttf",
+     "size": 497028,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firasans/FiraSans-ExtraBold.ttf"
+    },
+    {
+     "name": "FiraSans-ExtraBoldItalic.ttf",
+     "size": 536744,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firasans/FiraSans-ExtraBoldItalic.ttf"
+    },
+    {
+     "name": "FiraSans-ExtraLight.ttf",
+     "size": 447324,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firasans/FiraSans-ExtraLight.ttf"
+    },
+    {
+     "name": "FiraSans-ExtraLightItalic.ttf",
+     "size": 463000,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firasans/FiraSans-ExtraLightItalic.ttf"
+    },
+    {
+     "name": "FiraSans-Italic.ttf",
+     "size": 472396,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firasans/FiraSans-Italic.ttf"
+    },
+    {
+     "name": "FiraSans-Light.ttf",
+     "size": 449660,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firasans/FiraSans-Light.ttf"
+    },
+    {
+     "name": "FiraSans-LightItalic.ttf",
+     "size": 463212,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firasans/FiraSans-LightItalic.ttf"
+    },
+    {
+     "name": "FiraSans-Medium.ttf",
+     "size": 457248,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firasans/FiraSans-Medium.ttf"
+    },
+    {
+     "name": "FiraSans-MediumItalic.ttf",
+     "size": 472624,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firasans/FiraSans-MediumItalic.ttf"
+    },
+    {
+     "name": "FiraSans-Regular.ttf",
+     "size": 456996,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firasans/FiraSans-Regular.ttf"
+    },
+    {
+     "name": "FiraSans-SemiBold.ttf",
+     "size": 489028,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firasans/FiraSans-SemiBold.ttf"
+    },
+    {
+     "name": "FiraSans-SemiBoldItalic.ttf",
+     "size": 506544,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firasans/FiraSans-SemiBoldItalic.ttf"
+    },
+    {
+     "name": "FiraSans-Thin.ttf",
+     "size": 442852,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firasans/FiraSans-Thin.ttf"
+    },
+    {
+     "name": "FiraSans-ThinItalic.ttf",
+     "size": 457188,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/firasans/FiraSans-ThinItalic.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "frankruhllibre",
+   "files": [
+    {
+     "name": "FrankRuhlLibre[wght].ttf",
+     "size": 178468,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/frankruhllibre/FrankRuhlLibre%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "gelasio",
+   "files": [
+    {
+     "name": "Gelasio-Italic[wght].ttf",
+     "size": 174212,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/gelasio/Gelasio-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "Gelasio[wght].ttf",
+     "size": 168556,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/gelasio/Gelasio%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "gentiumbookplus",
+   "files": [
+    {
+     "name": "GentiumBookPlus-Bold.ttf",
+     "size": 834852,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/gentiumbookplus/GentiumBookPlus-Bold.ttf"
+    },
+    {
+     "name": "GentiumBookPlus-BoldItalic.ttf",
+     "size": 891412,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/gentiumbookplus/GentiumBookPlus-BoldItalic.ttf"
+    },
+    {
+     "name": "GentiumBookPlus-Italic.ttf",
+     "size": 882904,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/gentiumbookplus/GentiumBookPlus-Italic.ttf"
+    },
+    {
+     "name": "GentiumBookPlus-Regular.ttf",
+     "size": 818952,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/gentiumbookplus/GentiumBookPlus-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "heebo",
+   "files": [
+    {
+     "name": "Heebo[wght].ttf",
+     "size": 122012,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/heebo/Heebo%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "ibmplexmono",
+   "files": [
+    {
+     "name": "IBMPlexMono-Bold.ttf",
+     "size": 137784,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-Bold.ttf"
+    },
+    {
+     "name": "IBMPlexMono-BoldItalic.ttf",
+     "size": 144512,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-BoldItalic.ttf"
+    },
+    {
+     "name": "IBMPlexMono-ExtraLight.ttf",
+     "size": 135980,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-ExtraLight.ttf"
+    },
+    {
+     "name": "IBMPlexMono-ExtraLightItalic.ttf",
+     "size": 144672,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-ExtraLightItalic.ttf"
+    },
+    {
+     "name": "IBMPlexMono-Italic.ttf",
+     "size": 143920,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-Italic.ttf"
+    },
+    {
+     "name": "IBMPlexMono-Light.ttf",
+     "size": 135216,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-Light.ttf"
+    },
+    {
+     "name": "IBMPlexMono-LightItalic.ttf",
+     "size": 143432,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-LightItalic.ttf"
+    },
+    {
+     "name": "IBMPlexMono-Medium.ttf",
+     "size": 136704,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-Medium.ttf"
+    },
+    {
+     "name": "IBMPlexMono-MediumItalic.ttf",
+     "size": 144004,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-MediumItalic.ttf"
+    },
+    {
+     "name": "IBMPlexMono-Regular.ttf",
+     "size": 135580,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-Regular.ttf"
+    },
+    {
+     "name": "IBMPlexMono-SemiBold.ttf",
+     "size": 140216,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-SemiBold.ttf"
+    },
+    {
+     "name": "IBMPlexMono-SemiBoldItalic.ttf",
+     "size": 147368,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-SemiBoldItalic.ttf"
+    },
+    {
+     "name": "IBMPlexMono-Thin.ttf",
+     "size": 137900,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-Thin.ttf"
+    },
+    {
+     "name": "IBMPlexMono-ThinItalic.ttf",
+     "size": 146100,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexmono/IBMPlexMono-ThinItalic.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "ibmplexsans",
+   "files": [
+    {
+     "name": "IBMPlexSans-Italic[wdth,wght].ttf",
+     "size": 599624,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexsans/IBMPlexSans-Italic%5Bwdth%2Cwght%5D.ttf"
+    },
+    {
+     "name": "IBMPlexSans[wdth,wght].ttf",
+     "size": 537244,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexsans/IBMPlexSans%5Bwdth%2Cwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "ibmplexserif",
+   "files": [
+    {
+     "name": "IBMPlexSerif-Bold.ttf",
+     "size": 163800,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexserif/IBMPlexSerif-Bold.ttf"
+    },
+    {
+     "name": "IBMPlexSerif-BoldItalic.ttf",
+     "size": 173032,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexserif/IBMPlexSerif-BoldItalic.ttf"
+    },
+    {
+     "name": "IBMPlexSerif-ExtraLight.ttf",
+     "size": 163956,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexserif/IBMPlexSerif-ExtraLight.ttf"
+    },
+    {
+     "name": "IBMPlexSerif-ExtraLightItalic.ttf",
+     "size": 172260,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexserif/IBMPlexSerif-ExtraLightItalic.ttf"
+    },
+    {
+     "name": "IBMPlexSerif-Italic.ttf",
+     "size": 173004,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexserif/IBMPlexSerif-Italic.ttf"
+    },
+    {
+     "name": "IBMPlexSerif-Light.ttf",
+     "size": 162748,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexserif/IBMPlexSerif-Light.ttf"
+    },
+    {
+     "name": "IBMPlexSerif-LightItalic.ttf",
+     "size": 171364,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexserif/IBMPlexSerif-LightItalic.ttf"
+    },
+    {
+     "name": "IBMPlexSerif-Medium.ttf",
+     "size": 164104,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexserif/IBMPlexSerif-Medium.ttf"
+    },
+    {
+     "name": "IBMPlexSerif-MediumItalic.ttf",
+     "size": 173212,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexserif/IBMPlexSerif-MediumItalic.ttf"
+    },
+    {
+     "name": "IBMPlexSerif-Regular.ttf",
+     "size": 163068,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexserif/IBMPlexSerif-Regular.ttf"
+    },
+    {
+     "name": "IBMPlexSerif-SemiBold.ttf",
+     "size": 164528,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexserif/IBMPlexSerif-SemiBold.ttf"
+    },
+    {
+     "name": "IBMPlexSerif-SemiBoldItalic.ttf",
+     "size": 173748,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexserif/IBMPlexSerif-SemiBoldItalic.ttf"
+    },
+    {
+     "name": "IBMPlexSerif-Thin.ttf",
+     "size": 161232,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexserif/IBMPlexSerif-Thin.ttf"
+    },
+    {
+     "name": "IBMPlexSerif-ThinItalic.ttf",
+     "size": 168660,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexserif/IBMPlexSerif-ThinItalic.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "inconsolata",
+   "files": [
+    {
+     "name": "Inconsolata[wdth,wght].ttf",
+     "size": 347180,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/inconsolata/Inconsolata%5Bwdth%2Cwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "inter",
+   "files": [
+    {
+     "name": "Inter-Italic[opsz,wght].ttf",
+     "size": 906596,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter-Italic%5Bopsz%2Cwght%5D.ttf"
+    },
+    {
+     "name": "Inter[opsz,wght].ttf",
+     "size": 876576,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "jetbrainsmono",
+   "files": [
+    {
+     "name": "JetBrainsMono-Italic[wght].ttf",
+     "size": 191556,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "JetBrainsMono[wght].ttf",
+     "size": 187208,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "josefinsans",
+   "files": [
+    {
+     "name": "JosefinSans-Italic[wght].ttf",
+     "size": 130984,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/josefinsans/JosefinSans-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "JosefinSans[wght].ttf",
+     "size": 118588,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/josefinsans/JosefinSans%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "karla",
+   "files": [
+    {
+     "name": "Karla-Italic[wght].ttf",
+     "size": 96248,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/karla/Karla-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "Karla[wght].ttf",
+     "size": 94016,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/karla/Karla%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "lato",
+   "files": [
+    {
+     "name": "Lato-Black.ttf",
+     "size": 664748,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-Black.ttf"
+    },
+    {
+     "name": "Lato-BlackItalic.ttf",
+     "size": 698264,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-BlackItalic.ttf"
+    },
+    {
+     "name": "Lato-Bold.ttf",
+     "size": 656544,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-Bold.ttf"
+    },
+    {
+     "name": "Lato-BoldItalic.ttf",
+     "size": 698364,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-BoldItalic.ttf"
+    },
+    {
+     "name": "Lato-ExtraBold.ttf",
+     "size": 613920,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-ExtraBold.ttf"
+    },
+    {
+     "name": "Lato-ExtraBoldItalic.ttf",
+     "size": 671876,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-ExtraBoldItalic.ttf"
+    },
+    {
+     "name": "Lato-ExtraLight.ttf",
+     "size": 626624,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-ExtraLight.ttf"
+    },
+    {
+     "name": "Lato-ExtraLightItalic.ttf",
+     "size": 653640,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-ExtraLightItalic.ttf"
+    },
+    {
+     "name": "Lato-Italic.ttf",
+     "size": 722900,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-Italic.ttf"
+    },
+    {
+     "name": "Lato-Light.ttf",
+     "size": 643884,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-Light.ttf"
+    },
+    {
+     "name": "Lato-LightItalic.ttf",
+     "size": 657552,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-LightItalic.ttf"
+    },
+    {
+     "name": "Lato-Medium.ttf",
+     "size": 636396,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-Medium.ttf"
+    },
+    {
+     "name": "Lato-MediumItalic.ttf",
+     "size": 694924,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-MediumItalic.ttf"
+    },
+    {
+     "name": "Lato-Regular.ttf",
+     "size": 656568,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-Regular.ttf"
+    },
+    {
+     "name": "Lato-SemiBold.ttf",
+     "size": 668548,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-SemiBold.ttf"
+    },
+    {
+     "name": "Lato-SemiBoldItalic.ttf",
+     "size": 697364,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-SemiBoldItalic.ttf"
+    },
+    {
+     "name": "Lato-Thin.ttf",
+     "size": 584056,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-Thin.ttf"
+    },
+    {
+     "name": "Lato-ThinItalic.ttf",
+     "size": 608716,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lato/Lato-ThinItalic.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "librebaskerville",
+   "files": [
+    {
+     "name": "LibreBaskerville-Italic[wght].ttf",
+     "size": 167456,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/librebaskerville/LibreBaskerville-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "LibreBaskerville[wght].ttf",
+     "size": 171900,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/librebaskerville/LibreBaskerville%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "librefranklin",
+   "files": [
+    {
+     "name": "LibreFranklin-Italic[wght].ttf",
+     "size": 206092,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/librefranklin/LibreFranklin-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "LibreFranklin[wght].ttf",
+     "size": 187436,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/librefranklin/LibreFranklin%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "literata",
+   "files": [
+    {
+     "name": "Literata-Italic[opsz,wght].ttf",
+     "size": 902728,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/literata/Literata-Italic%5Bopsz%2Cwght%5D.ttf"
+    },
+    {
+     "name": "Literata[opsz,wght].ttf",
+     "size": 955132,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/literata/Literata%5Bopsz%2Cwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "lora",
+   "files": [
+    {
+     "name": "Lora-Italic[wght].ttf",
+     "size": 221232,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lora/Lora-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "Lora[wght].ttf",
+     "size": 212196,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/lora/Lora%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "manrope",
+   "files": [
+    {
+     "name": "Manrope[wght].ttf",
+     "size": 164700,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/manrope/Manrope%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "merriweather",
+   "files": [
+    {
+     "name": "Merriweather-Italic[opsz,wdth,wght].ttf",
+     "size": 4591168,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/merriweather/Merriweather-Italic%5Bopsz%2Cwdth%2Cwght%5D.ttf"
+    },
+    {
+     "name": "Merriweather[opsz,wdth,wght].ttf",
+     "size": 4628080,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/merriweather/Merriweather%5Bopsz%2Cwdth%2Cwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "montserrat",
+   "files": [
+    {
+     "name": "Montserrat-Italic[wght].ttf",
+     "size": 762376,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/Montserrat-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "Montserrat[wght].ttf",
+     "size": 744936,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "mulish",
+   "files": [
+    {
+     "name": "Mulish-Italic[wght].ttf",
+     "size": 219548,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/mulish/Mulish-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "Mulish[wght].ttf",
+     "size": 211988,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/mulish/Mulish%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "newsreader",
+   "files": [
+    {
+     "name": "Newsreader-Italic[opsz,wght].ttf",
+     "size": 495684,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/newsreader/Newsreader-Italic%5Bopsz%2Cwght%5D.ttf"
+    },
+    {
+     "name": "Newsreader[opsz,wght].ttf",
+     "size": 451664,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/newsreader/Newsreader%5Bopsz%2Cwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "notosans",
+   "files": [
+    {
+     "name": "NotoSans-Italic[wdth,wght].ttf",
+     "size": 2322640,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosans/NotoSans-Italic%5Bwdth%2Cwght%5D.ttf"
+    },
+    {
+     "name": "NotoSans[wdth,wght].ttf",
+     "size": 2049096,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosans/NotoSans%5Bwdth%2Cwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "notosansmono",
+   "files": [
+    {
+     "name": "NotoSansMono[wdth,wght].ttf",
+     "size": 1708408,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/notosansmono/NotoSansMono%5Bwdth%2Cwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "notoserif",
+   "files": [
+    {
+     "name": "NotoSerif-Italic[wdth,wght].ttf",
+     "size": 2448496,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/notoserif/NotoSerif-Italic%5Bwdth%2Cwght%5D.ttf"
+    },
+    {
+     "name": "NotoSerif[wdth,wght].ttf",
+     "size": 1887192,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/notoserif/NotoSerif%5Bwdth%2Cwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "nunito",
+   "files": [
+    {
+     "name": "Nunito-Italic[wght].ttf",
+     "size": 281832,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "Nunito[wght].ttf",
+     "size": 276932,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/nunito/Nunito%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "oldstandardtt",
+   "files": [
+    {
+     "name": "OldStandard-Bold.ttf",
+     "size": 267128,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/oldstandardtt/OldStandard-Bold.ttf"
+    },
+    {
+     "name": "OldStandard-Italic.ttf",
+     "size": 272692,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/oldstandardtt/OldStandard-Italic.ttf"
+    },
+    {
+     "name": "OldStandard-Regular.ttf",
+     "size": 249668,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/oldstandardtt/OldStandard-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "opensans",
+   "files": [
+    {
+     "name": "OpenSans-Italic[wdth,wght].ttf",
+     "size": 583992,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/opensans/OpenSans-Italic%5Bwdth%2Cwght%5D.ttf"
+    },
+    {
+     "name": "OpenSans[wdth,wght].ttf",
+     "size": 532636,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/opensans/OpenSans%5Bwdth%2Cwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "oswald",
+   "files": [
+    {
+     "name": "Oswald[wght].ttf",
+     "size": 172088,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/oswald/Oswald%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "overpass",
+   "files": [
+    {
+     "name": "Overpass-Italic[wght].ttf",
+     "size": 289328,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/overpass/Overpass-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "Overpass[wght].ttf",
+     "size": 318700,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/overpass/Overpass%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "overpassmono",
+   "files": [
+    {
+     "name": "OverpassMono[wght].ttf",
+     "size": 258800,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/overpassmono/OverpassMono%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "playfairdisplay",
+   "files": [
+    {
+     "name": "PlayfairDisplay-Italic[wght].ttf",
+     "size": 278688,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/playfairdisplay/PlayfairDisplay-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "PlayfairDisplay[wght].ttf",
+     "size": 300724,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/playfairdisplay/PlayfairDisplay%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "poppins",
+   "files": [
+    {
+     "name": "Poppins-Black.ttf",
+     "size": 153440,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-Black.ttf"
+    },
+    {
+     "name": "Poppins-BlackItalic.ttf",
+     "size": 174116,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-BlackItalic.ttf"
+    },
+    {
+     "name": "Poppins-Bold.ttf",
+     "size": 155996,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-Bold.ttf"
+    },
+    {
+     "name": "Poppins-BoldItalic.ttf",
+     "size": 179108,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-BoldItalic.ttf"
+    },
+    {
+     "name": "Poppins-ExtraBold.ttf",
+     "size": 154836,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-ExtraBold.ttf"
+    },
+    {
+     "name": "Poppins-ExtraBoldItalic.ttf",
+     "size": 176468,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-ExtraBoldItalic.ttf"
+    },
+    {
+     "name": "Poppins-ExtraLight.ttf",
+     "size": 163568,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-ExtraLight.ttf"
+    },
+    {
+     "name": "Poppins-ExtraLightItalic.ttf",
+     "size": 188748,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-ExtraLightItalic.ttf"
+    },
+    {
+     "name": "Poppins-Italic.ttf",
+     "size": 184544,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-Italic.ttf"
+    },
+    {
+     "name": "Poppins-Light.ttf",
+     "size": 161936,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-Light.ttf"
+    },
+    {
+     "name": "Poppins-LightItalic.ttf",
+     "size": 186976,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-LightItalic.ttf"
+    },
+    {
+     "name": "Poppins-Medium.ttf",
+     "size": 158576,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-Medium.ttf"
+    },
+    {
+     "name": "Poppins-MediumItalic.ttf",
+     "size": 183012,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-MediumItalic.ttf"
+    },
+    {
+     "name": "Poppins-Regular.ttf",
+     "size": 160316,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-Regular.ttf"
+    },
+    {
+     "name": "Poppins-SemiBold.ttf",
+     "size": 157312,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-SemiBold.ttf"
+    },
+    {
+     "name": "Poppins-SemiBoldItalic.ttf",
+     "size": 181108,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-SemiBoldItalic.ttf"
+    },
+    {
+     "name": "Poppins-Thin.ttf",
+     "size": 163672,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-Thin.ttf"
+    },
+    {
+     "name": "Poppins-ThinItalic.ttf",
+     "size": 189552,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/poppins/Poppins-ThinItalic.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "ptsans",
+   "files": [
+    {
+     "name": "PT_Sans-Web-Bold.ttf",
+     "size": 470240,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ptsans/PT_Sans-Web-Bold.ttf"
+    },
+    {
+     "name": "PT_Sans-Web-BoldItalic.ttf",
+     "size": 375204,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ptsans/PT_Sans-Web-BoldItalic.ttf"
+    },
+    {
+     "name": "PT_Sans-Web-Italic.ttf",
+     "size": 436452,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ptsans/PT_Sans-Web-Italic.ttf"
+    },
+    {
+     "name": "PT_Sans-Web-Regular.ttf",
+     "size": 442960,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ptsans/PT_Sans-Web-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "ptserif",
+   "files": [
+    {
+     "name": "PT_Serif-Web-Bold.ttf",
+     "size": 339996,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ptserif/PT_Serif-Web-Bold.ttf"
+    },
+    {
+     "name": "PT_Serif-Web-BoldItalic.ttf",
+     "size": 337580,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ptserif/PT_Serif-Web-BoldItalic.ttf"
+    },
+    {
+     "name": "PT_Serif-Web-Italic.ttf",
+     "size": 375356,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ptserif/PT_Serif-Web-Italic.ttf"
+    },
+    {
+     "name": "PT_Serif-Web-Regular.ttf",
+     "size": 359048,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/ptserif/PT_Serif-Web-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "publicsans",
+   "files": [
+    {
+     "name": "PublicSans-Italic[wght].ttf",
+     "size": 107940,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/publicsans/PublicSans-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "PublicSans[wght].ttf",
+     "size": 103316,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/publicsans/PublicSans%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "raleway",
+   "files": [
+    {
+     "name": "Raleway-Italic[wght].ttf",
+     "size": 318476,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/raleway/Raleway-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "Raleway[wght].ttf",
+     "size": 312352,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/raleway/Raleway%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "roboto",
+   "files": [
+    {
+     "name": "Roboto-Italic[wdth,wght].ttf",
+     "size": 530944,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/roboto/Roboto-Italic%5Bwdth%2Cwght%5D.ttf"
+    },
+    {
+     "name": "Roboto[wdth,wght].ttf",
+     "size": 488584,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/roboto/Roboto%5Bwdth%2Cwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "robotomono",
+   "files": [
+    {
+     "name": "RobotoMono-Italic[wght].ttf",
+     "size": 196792,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/robotomono/RobotoMono-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "RobotoMono[wght].ttf",
+     "size": 183700,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/robotomono/RobotoMono%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "rubik",
+   "files": [
+    {
+     "name": "Rubik-Italic[wght].ttf",
+     "size": 354984,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/rubik/Rubik-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "Rubik[wght].ttf",
+     "size": 359804,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/rubik/Rubik%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "signika",
+   "files": [
+    {
+     "name": "Signika[GRAD,wght].ttf",
+     "size": 637392,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/signika/Signika%5BGRAD%2Cwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "sortsmillgoudy",
+   "files": [
+    {
+     "name": "SortsMillGoudy-Italic.ttf",
+     "size": 105684,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/sortsmillgoudy/SortsMillGoudy-Italic.ttf"
+    },
+    {
+     "name": "SortsMillGoudy-Regular.ttf",
+     "size": 121372,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/sortsmillgoudy/SortsMillGoudy-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "sourcecodepro",
+   "files": [
+    {
+     "name": "SourceCodePro-Italic[wght].ttf",
+     "size": 174852,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/sourcecodepro/SourceCodePro-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "SourceCodePro[wght].ttf",
+     "size": 212340,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/sourcecodepro/SourceCodePro%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "sourcesans3",
+   "files": [
+    {
+     "name": "SourceSans3-Italic[wght].ttf",
+     "size": 395372,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/sourcesans3/SourceSans3-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "SourceSans3[wght].ttf",
+     "size": 646340,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/sourcesans3/SourceSans3%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "sourceserif4",
+   "files": [
+    {
+     "name": "SourceSerif4-Italic[opsz,wght].ttf",
+     "size": 855432,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/sourceserif4/SourceSerif4-Italic%5Bopsz%2Cwght%5D.ttf"
+    },
+    {
+     "name": "SourceSerif4[opsz,wght].ttf",
+     "size": 1209508,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/sourceserif4/SourceSerif4%5Bopsz%2Cwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "spacegrotesk",
+   "files": [
+    {
+     "name": "SpaceGrotesk[wght].ttf",
+     "size": 136676,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "spacemono",
+   "files": [
+    {
+     "name": "SpaceMono-Bold.ttf",
+     "size": 98232,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spacemono/SpaceMono-Bold.ttf"
+    },
+    {
+     "name": "SpaceMono-BoldItalic.ttf",
+     "size": 111904,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spacemono/SpaceMono-BoldItalic.ttf"
+    },
+    {
+     "name": "SpaceMono-Italic.ttf",
+     "size": 121396,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spacemono/SpaceMono-Italic.ttf"
+    },
+    {
+     "name": "SpaceMono-Regular.ttf",
+     "size": 99356,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spacemono/SpaceMono-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "spectral",
+   "files": [
+    {
+     "name": "Spectral-Bold.ttf",
+     "size": 273220,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spectral/Spectral-Bold.ttf"
+    },
+    {
+     "name": "Spectral-BoldItalic.ttf",
+     "size": 284356,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spectral/Spectral-BoldItalic.ttf"
+    },
+    {
+     "name": "Spectral-ExtraBold.ttf",
+     "size": 260528,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spectral/Spectral-ExtraBold.ttf"
+    },
+    {
+     "name": "Spectral-ExtraBoldItalic.ttf",
+     "size": 273528,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spectral/Spectral-ExtraBoldItalic.ttf"
+    },
+    {
+     "name": "Spectral-ExtraLight.ttf",
+     "size": 244808,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spectral/Spectral-ExtraLight.ttf"
+    },
+    {
+     "name": "Spectral-ExtraLightItalic.ttf",
+     "size": 267536,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spectral/Spectral-ExtraLightItalic.ttf"
+    },
+    {
+     "name": "Spectral-Italic.ttf",
+     "size": 270468,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spectral/Spectral-Italic.ttf"
+    },
+    {
+     "name": "Spectral-Light.ttf",
+     "size": 269312,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spectral/Spectral-Light.ttf"
+    },
+    {
+     "name": "Spectral-LightItalic.ttf",
+     "size": 282836,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spectral/Spectral-LightItalic.ttf"
+    },
+    {
+     "name": "Spectral-Medium.ttf",
+     "size": 272920,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spectral/Spectral-Medium.ttf"
+    },
+    {
+     "name": "Spectral-MediumItalic.ttf",
+     "size": 284312,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spectral/Spectral-MediumItalic.ttf"
+    },
+    {
+     "name": "Spectral-Regular.ttf",
+     "size": 261088,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spectral/Spectral-Regular.ttf"
+    },
+    {
+     "name": "Spectral-SemiBold.ttf",
+     "size": 273068,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spectral/Spectral-SemiBold.ttf"
+    },
+    {
+     "name": "Spectral-SemiBoldItalic.ttf",
+     "size": 284032,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/spectral/Spectral-SemiBoldItalic.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "tinos",
+   "files": [
+    {
+     "name": "Tinos-Bold.ttf",
+     "size": 597880,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/tinos/Tinos-Bold.ttf"
+    },
+    {
+     "name": "Tinos-BoldItalic.ttf",
+     "size": 578976,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/tinos/Tinos-BoldItalic.ttf"
+    },
+    {
+     "name": "Tinos-Italic.ttf",
+     "size": 565016,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/tinos/Tinos-Italic.ttf"
+    },
+    {
+     "name": "Tinos-Regular.ttf",
+     "size": 521588,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/tinos/Tinos-Regular.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "titilliumweb",
+   "files": [
+    {
+     "name": "TitilliumWeb-Black.ttf",
+     "size": 49328,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/titilliumweb/TitilliumWeb-Black.ttf"
+    },
+    {
+     "name": "TitilliumWeb-Bold.ttf",
+     "size": 59884,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/titilliumweb/TitilliumWeb-Bold.ttf"
+    },
+    {
+     "name": "TitilliumWeb-BoldItalic.ttf",
+     "size": 69772,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/titilliumweb/TitilliumWeb-BoldItalic.ttf"
+    },
+    {
+     "name": "TitilliumWeb-ExtraLight.ttf",
+     "size": 63172,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/titilliumweb/TitilliumWeb-ExtraLight.ttf"
+    },
+    {
+     "name": "TitilliumWeb-ExtraLightItalic.ttf",
+     "size": 67860,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/titilliumweb/TitilliumWeb-ExtraLightItalic.ttf"
+    },
+    {
+     "name": "TitilliumWeb-Italic.ttf",
+     "size": 72392,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/titilliumweb/TitilliumWeb-Italic.ttf"
+    },
+    {
+     "name": "TitilliumWeb-Light.ttf",
+     "size": 64004,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/titilliumweb/TitilliumWeb-Light.ttf"
+    },
+    {
+     "name": "TitilliumWeb-LightItalic.ttf",
+     "size": 71708,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/titilliumweb/TitilliumWeb-LightItalic.ttf"
+    },
+    {
+     "name": "TitilliumWeb-Regular.ttf",
+     "size": 63660,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/titilliumweb/TitilliumWeb-Regular.ttf"
+    },
+    {
+     "name": "TitilliumWeb-SemiBold.ttf",
+     "size": 63008,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/titilliumweb/TitilliumWeb-SemiBold.ttf"
+    },
+    {
+     "name": "TitilliumWeb-SemiBoldItalic.ttf",
+     "size": 71796,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/titilliumweb/TitilliumWeb-SemiBoldItalic.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "vollkorn",
+   "files": [
+    {
+     "name": "Vollkorn-Italic[wght].ttf",
+     "size": 441264,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/vollkorn/Vollkorn-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "Vollkorn[wght].ttf",
+     "size": 577864,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/vollkorn/Vollkorn%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "worksans",
+   "files": [
+    {
+     "name": "WorkSans-Italic[wght].ttf",
+     "size": 336756,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/worksans/WorkSans-Italic%5Bwght%5D.ttf"
+    },
+    {
+     "name": "WorkSans[wght].ttf",
+     "size": 361072,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/worksans/WorkSans%5Bwght%5D.ttf"
+    }
+   ],
+   "licence": "ofl"
+  },
+  {
+   "family": "zillaslab",
+   "files": [
+    {
+     "name": "ZillaSlab-Bold.ttf",
+     "size": 273044,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/zillaslab/ZillaSlab-Bold.ttf"
+    },
+    {
+     "name": "ZillaSlab-BoldItalic.ttf",
+     "size": 280236,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/zillaslab/ZillaSlab-BoldItalic.ttf"
+    },
+    {
+     "name": "ZillaSlab-Italic.ttf",
+     "size": 277732,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/zillaslab/ZillaSlab-Italic.ttf"
+    },
+    {
+     "name": "ZillaSlab-Light.ttf",
+     "size": 265056,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/zillaslab/ZillaSlab-Light.ttf"
+    },
+    {
+     "name": "ZillaSlab-LightItalic.ttf",
+     "size": 270260,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/zillaslab/ZillaSlab-LightItalic.ttf"
+    },
+    {
+     "name": "ZillaSlab-Medium.ttf",
+     "size": 268184,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/zillaslab/ZillaSlab-Medium.ttf"
+    },
+    {
+     "name": "ZillaSlab-MediumItalic.ttf",
+     "size": 276812,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/zillaslab/ZillaSlab-MediumItalic.ttf"
+    },
+    {
+     "name": "ZillaSlab-Regular.ttf",
+     "size": 270104,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/zillaslab/ZillaSlab-Regular.ttf"
+    },
+    {
+     "name": "ZillaSlab-SemiBold.ttf",
+     "size": 270088,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/zillaslab/ZillaSlab-SemiBold.ttf"
+    },
+    {
+     "name": "ZillaSlab-SemiBoldItalic.ttf",
+     "size": 277604,
+     "url": "https://raw.githubusercontent.com/google/fonts/main/ofl/zillaslab/ZillaSlab-SemiBoldItalic.ttf"
+    }
+   ],
+   "licence": "ofl"
+  }
+ ]
+}

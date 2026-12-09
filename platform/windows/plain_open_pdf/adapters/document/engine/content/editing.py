@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import plain_open_pdf_engine
+from plain_open_pdf.domains.document.models import PdfRedactionReport
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -61,22 +62,63 @@ def move_document_page(
     document.native.select_pages(order)
 
 
-def redact_page_rectangles(
+def _remove_page_rectangles(
     document: EngineDocument,
     page_index: int,
     rectangles: Sequence[tuple[float, float, float, float]],
-) -> bool:
-    """Redact page content inside the supplied page-space rectangles."""
+    *,
+    annotations: bool,
+) -> PdfRedactionReport | None:
+    """Remove content inside page-space rectangles and paint them white.
+
+    Returns:
+        What was removed or only covered, or None when every rectangle was
+        empty and the page was left alone.
+
+    """
     areas = []
     for x0, y0, x1, y1 in rectangles:
         if min(x0, x1) == max(x0, x1) or min(y0, y1) == max(y0, y1):
             continue
         areas.append(document.box_to_pdf_space(page_index, (x0, y0, x1, y1)))
     if not areas:
-        return False
+        return None
 
-    document.native.redact(page_index, areas, fill=(1.0, 1.0, 1.0))
-    return True
+    removed = document.native.redact(
+        page_index,
+        areas,
+        fill=(1.0, 1.0, 1.0),
+        annotations=annotations,
+    )
+    return PdfRedactionReport(
+        annotations=removed.get("annotations", 0),
+        kept_images=removed.get("kept_images", 0),
+        still_used=removed.get("still_used", 0),
+        kept_forms=removed.get("kept_forms", 0),
+    )
+
+
+def redact_page_rectangles(
+    document: EngineDocument,
+    page_index: int,
+    rectangles: Sequence[tuple[float, float, float, float]],
+) -> PdfRedactionReport | None:
+    """Redact page content inside the supplied page-space rectangles.
+
+    - Annotations that reach into a rectangle are removed with the content,
+      because they are drawn over the fill and can repeat what it hides.
+
+    Returns:
+        What was removed or only covered, or None when every rectangle was
+        empty and the page was left alone.
+
+    """
+    return _remove_page_rectangles(
+        document,
+        page_index,
+        rectangles,
+        annotations=True,
+    )
 
 
 def replace_text_span(
@@ -99,7 +141,14 @@ def replace_text_span(
     if x1 <= x0 or y1 <= y0:
         return False
 
-    if not redact_page_rectangles(document, span.page_index, [span.bounds]):
+    # Annotations stay: a replaced line under a link keeps its link.
+    erased = _remove_page_rectangles(
+        document,
+        span.page_index,
+        [span.bounds],
+        annotations=False,
+    )
+    if erased is None:
         return False
     if not text:
         return True

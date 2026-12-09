@@ -11,6 +11,12 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 const MAX_PIXELS: usize = 100_000_000;
 /// How deeply color spaces and masks may refer to one another.
 const MAX_DEPTH: usize = 8;
+/// How many images deep masks are read: an image, its mask, and that
+/// mask's own mask. Each one is decoded in full, and a mask that is itself
+/// masked is not allowed by the format.
+const MAX_MASK_DEPTH: usize = 2;
+/// The most colorants a DeviceN color space may have (ISO 32000-2 table 66).
+const MAX_COLORANTS: usize = 32;
 
 /// A decoded image: rows from the top, four bytes for each pixel, with
 /// colors that are not multiplied by the alpha.
@@ -131,9 +137,11 @@ fn color_space(
                 Some(names) => reader.resolve(names)?,
                 None => PdfObject::Null,
             };
-            Some(Space::Tint(
-                names.as_array().map_or(1, <[PdfObject]>::len).max(1),
-            ))
+            let count = names.as_array().map_or(1, <[PdfObject]>::len).max(1);
+            if count > MAX_COLORANTS {
+                return Ok(None);
+            }
+            Some(Space::Tint(count))
         }
         b"Pattern" => None,
         // Any other name is looked up among the resources.
@@ -219,7 +227,15 @@ pub(super) fn load(
         }
         Err(error) => return Err(error),
     };
-    decode(reader, &image, &data, resources, fill, depth, reduce)
+    decode(
+        reader,
+        &image,
+        &data,
+        resources,
+        fill,
+        (number, depth),
+        reduce,
+    )
 }
 
 /// What a JPEG image is decoded at: its size divided by 1, 2, 4, or 8,
@@ -550,18 +566,20 @@ pub(super) fn load_inline(
         Err(DocumentError::Unsupported(_) | DocumentError::Stream { .. }) => return Ok(None),
         Err(error) => return Err(error),
     };
-    decode(reader, &image, &data, resources, fill, 0, 1)
+    decode(reader, &image, &data, resources, fill, (0, 0), 1)
 }
 
 /// Turn an image's decoded samples into pixels, as its dictionary says.
-/// `reduce` is what its size was divided by, rounding up, in decoding.
+/// `place` is the image's object number, or 0 for an inline image, and how
+/// many images deep it is read as a mask. `reduce` is what its size was
+/// divided by, rounding up, in decoding.
 fn decode(
     reader: &mut Reader,
     image: &Dictionary,
     data: &[u8],
     resources: &Dictionary,
     fill: [f64; 3],
-    depth: usize,
+    (number, depth): (u32, usize),
     reduce: usize,
 ) -> Result<Option<Image>, DocumentError> {
     let (Some(width), Some(height)) = (size_entry(image, "Width"), size_entry(image, "Height"))
@@ -755,6 +773,11 @@ fn decode(
         let Some(PdfObject::Reference(mask)) = entry(image, key) else {
             return Ok::<_, DocumentError>(None);
         };
+        // An image that masks itself, or a mask whose own mask is itself
+        // masked, gets no more masks: each would be decoded in full.
+        if mask.number == number || depth >= MAX_MASK_DEPTH {
+            return Ok(None);
+        }
         let Some(mask) = load(reader, mask.number, resources, [0.0; 3], depth + 1, None)? else {
             return Ok(None);
         };

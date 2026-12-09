@@ -21,6 +21,8 @@ class MenuWindow(Protocol):
     _print_action: QAction
     _properties_action: QAction
     _close_tab_action: QAction
+    _remember_passwords_action: QAction
+    _forget_passwords_action: QAction
     _exit_action: QAction
     _actual_size_action: QAction
     _fit_width_action: QAction
@@ -62,6 +64,10 @@ class MenuWindow(Protocol):
     def _edit_document_properties(self) -> None: ...
 
     def _rename_file(self) -> None: ...
+
+    def _persist_pane_visibility_settings(self) -> None: ...
+
+    def _forget_saved_passwords(self) -> None: ...
 
     def _run_ocr_for_current_page(self) -> None: ...
 

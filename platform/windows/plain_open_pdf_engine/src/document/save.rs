@@ -45,6 +45,33 @@ fn references(object: &PdfObject, found: &mut Vec<u32>) {
     }
 }
 
+/// Count the objects the document refers to that cannot be read, which
+/// [`write`] leaves out of the file it writes. A reference to an object
+/// the file never had is not counted: it stands for null.
+pub(super) fn unreadable(reader: &mut Reader, trailer: &Dictionary) -> usize {
+    let mut roots = Dictionary::new();
+    for key in ["Root", "Info"] {
+        if let Some(value) = entry(trailer, key) {
+            roots.insert(key.as_bytes().to_vec(), value.clone());
+        }
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    let mut pending = Vec::new();
+    references(&PdfObject::Dictionary(roots), &mut pending);
+    let mut count = 0;
+    while let Some(number) = pending.pop() {
+        if !seen.insert(number) {
+            continue;
+        }
+        match reader.stored(number) {
+            Ok(Some(stored)) => references(&stored.value, &mut pending),
+            Ok(None) => {}
+            Err(_) => count += 1,
+        }
+    }
+    count
+}
+
 /// Write the document as a complete file: every object that can be reached
 /// from the trailer, uncompressed, with one cross-reference table.
 ///
@@ -67,12 +94,22 @@ pub(super) fn write(
             continue;
         }
         if let Some(value) = entry(trailer, key) {
-            kept.insert(key.as_bytes().to_vec(), value.clone());
+            // The identifier is written in the trailer itself: as an
+            // object of its own its strings would be encrypted, and it is
+            // read before anything can be decrypted.
+            let value = match key {
+                "ID" => reader.resolve(value)?,
+                _ => value.clone(),
+            };
+            kept.insert(key.as_bytes().to_vec(), value);
         }
     }
-    // An encrypted file needs an identifier; revision 6 does not derive its
-    // keys from it, so a new one can be made.
-    if encryption.is_some() && !kept.contains_key(b"ID".as_slice()) {
+    // New protection needs an identifier, and revision 6 does not derive
+    // its keys from it, so one can be made. Protection that is kept must
+    // keep the identifier it has, even none: revisions 2 to 4 derive their
+    // keys from it, and a new one would lock the file.
+    let new_protection = encryption.as_ref().is_some_and(|e| e.dictionary.is_some());
+    if new_protection && !kept.contains_key(b"ID".as_slice()) {
         let id = PdfObject::String(random_bytes(16));
         kept.insert(b"ID".to_vec(), PdfObject::Array(vec![id.clone(), id]));
     }

@@ -52,6 +52,7 @@ class _ThumbnailNavigationHost(Protocol):
     _thumbnail_rerender_timer: QTimer
     _thread_pool: QThreadPool
 
+    def _next_generation_token(self) -> int: ...
     def _clear_search_results(self) -> None: ...
     def _populate_bookmarks(self) -> None: ...
     def _refresh_document_view(self, *, scroll_to_page: bool) -> None: ...
@@ -201,7 +202,7 @@ class ThumbnailNavigationMixin:
         self._refresh_document_view(scroll_to_page=True)
 
     def _populate_thumbnails(self: _ThumbnailNavigationHost) -> None:
-        self._generations.thumbnail += 1
+        self._generations.thumbnail = self._next_generation_token()
         self._thumbnail_list.clear()
         self._thumbnail_rendered_pages.clear()
         self._thumbnail_pending_pages.clear()
@@ -466,7 +467,7 @@ class ThumbnailNavigationMixin:
 
     def _rerender_thumbnails(self: _ThumbnailNavigationHost) -> None:
         """Discard rendered thumbnails and re-render at the current size."""
-        self._generations.thumbnail += 1
+        self._generations.thumbnail = self._next_generation_token()
         self._thumbnail_rendered_pages.clear()
         self._thumbnail_pending_pages.clear()
         self._refresh_visible_thumbnails()

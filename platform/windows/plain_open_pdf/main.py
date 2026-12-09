@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import contextlib
 import ctypes
+import getpass
+import hashlib
 import logging
 import os
 import sys
@@ -14,12 +16,10 @@ from typing import TYPE_CHECKING
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
-from plain_open_pdf.adapters.ocr.tesseract import (
-    create_tesseract_ocr_backend,
-    tesseract_setup_message,
-)
+from plain_open_pdf.adapters.ocr.engine import create_engine_ocr_backend
 from plain_open_pdf.adapters.runtime.single_instance import (
     SingleInstanceCoordinator,
+    SingleInstanceServerStartError,
 )
 from plain_open_pdf.application.startup import (
     pre_rename_storage_root,
@@ -37,11 +37,31 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-_APP_NAME = "Plain Open PDF"
+_APP_NAME = "PlainOpenPDF"
+# The log file keeps the name it had before the display name lost its
+# spaces, so an update goes on writing to the same file.
+_LOG_NAME = "Plain Open PDF"
 _APP_USER_MODEL_ID = "plainopenpdf.viewer.0"
 _APP_ICON_PATH = ASSETS_DIR / "plain_open_pdf.ico"
 _APP_FONT_DIRECTORY = ASSETS_DIR / "fonts"
 _SINGLE_INSTANCE_SERVER_NAME = "plainopenpdf.viewer.primary"
+
+
+def _single_instance_server_name() -> str:
+    """Return the launch-forwarding endpoint for this user's sign-in session.
+
+    - Named pipes are shared by everyone signed in to the PC, so one fixed
+      name would let only the first user's copy start. The name carries the
+      user and the Windows session, which keeps each sign-in apart.
+    """
+    user = hashlib.sha256(getpass.getuser().casefold().encode()).hexdigest()
+    session = ctypes.c_ulong(0)
+    with contextlib.suppress(AttributeError, OSError):
+        ctypes.windll.kernel32.ProcessIdToSessionId(
+            os.getpid(),
+            ctypes.byref(session),
+        )
+    return f"{_SINGLE_INSTANCE_SERVER_NAME}.{user[:16]}.{session.value}"
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
@@ -52,7 +72,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
 
     """
     parser = argparse.ArgumentParser(
-        description="Plain Open PDF desktop viewer",
+        description="PlainOpenPDF desktop viewer",
     )
     parser.add_argument(
         "pdf_path",
@@ -81,13 +101,8 @@ def _configure_qt_font_directory() -> None:
 
 
 def _create_default_ocr_backend() -> PdfOcrBackend | None:
-    """Return the preferred OCR backend for this process, if any."""
-    return create_tesseract_ocr_backend()
-
-
-def _default_ocr_unavailable_message() -> str | None:
-    """Return startup guidance for OCR when the preferred backend is absent."""
-    return tesseract_setup_message()
+    """Return the OCR backend: the engine built into the app."""
+    return create_engine_ocr_backend()
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -108,7 +123,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     from plain_open_pdf.gui.app import MainWindow  # noqa: PLC0415
 
-    configure_logging(_APP_NAME)
+    configure_logging(_LOG_NAME)
     pre_rename_root = pre_rename_storage_root()
     if pre_rename_root is not None:
         logger.warning(
@@ -116,7 +131,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             "retries once no other running copy of the app uses it.",
             pre_rename_root,
         )
-    log_path = application_log_path(_APP_NAME)
+    log_path = application_log_path(_LOG_NAME)
     install_crash_handlers(log_path=log_path)
     _claim_windows_taskbar_identity()
     _configure_qt_font_directory()
@@ -130,16 +145,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     if _APP_ICON_PATH.exists():
         application.setWindowIcon(QIcon(str(_APP_ICON_PATH)))
 
-    single_instance = SingleInstanceCoordinator(_SINGLE_INSTANCE_SERVER_NAME)
+    single_instance = SingleInstanceCoordinator(_single_instance_server_name())
     if single_instance.notify_existing_instance(arguments.pdf_path):
         return 0
 
     window = MainWindow(
         initial_path=arguments.pdf_path,
         ocr_backend=_create_default_ocr_backend(),
-        ocr_unavailable_message=_default_ocr_unavailable_message(),
     )
-    single_instance.start_listening(window)
+    try:
+        single_instance.start_listening(window)
+    except SingleInstanceServerStartError:
+        # The app still works; later launches open their own window.
+        logger.exception("Launches will not be forwarded to this window.")
     application.aboutToQuit.connect(single_instance.close)
     window.show()
     return application.exec()

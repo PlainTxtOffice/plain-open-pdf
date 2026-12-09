@@ -39,6 +39,7 @@ main.onefile-build/
 *.zip
 *.png
 !platform/windows/assets/screenshots/*.png
+!platform/windows/assets/microsoft_store/*.png
 !platform/linux/plain_open_pdf/assets/plain_open_pdf.png
 .env
 .DS_Store
@@ -60,3 +61,9 @@ platform/windows/dev-docs/packaging/advanced_installer/*
 !platform/windows/dev-docs/packaging/advanced_installer/*.md
 platform/windows/dev-docs/packaging/advanced_installer/*.back(*).aip
 assets/icons/candidates
+
+# Track only the top-level index for each converted PDF.
+!/.agents/pdf2project/
+/.agents/pdf2project/**
+!/.agents/pdf2project/*/
+!/.agents/pdf2project/*/index.md

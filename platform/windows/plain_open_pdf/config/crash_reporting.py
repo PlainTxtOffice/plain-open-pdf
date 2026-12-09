@@ -34,7 +34,7 @@ def crash_message(error: BaseException, log_path: Path | None) -> str:
     """
     lines = [
         (
-            "Plain Open PDF hit an unexpected error and may now be in an "
+            "PlainOpenPDF hit an unexpected error and may now be in an "
             "inconsistent state."
         ),
         "",

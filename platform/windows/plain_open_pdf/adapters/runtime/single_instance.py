@@ -9,8 +9,9 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
-from PySide6.QtCore import QObject
+from PySide6.QtCore import QObject, QTimer
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
+from PySide6.QtWidgets import QApplication
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -19,6 +20,15 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 _HEADER_SIZE = 4
 _MAX_MESSAGE_SIZE = 1024 * 1024
+#: How often a launch held back by an open dialog is tried again.
+_HELD_LAUNCH_RETRY_MS = 250
+
+
+def _dialog_is_open() -> bool:
+    """Return whether the app is waiting on a modal dialog."""
+    if QApplication.instance() is None:
+        return False
+    return QApplication.activeModalWidget() is not None
 
 
 class SingleInstanceServerStartError(RuntimeError):
@@ -50,6 +60,10 @@ class SingleInstanceCoordinator(QObject):
         self._window: InstanceWindow | None = None
         self._connections: set[QLocalSocket] = set()
         self._buffers: dict[QLocalSocket, bytearray] = {}
+        self._held_paths: list[Path] = []
+        self._held_timer = QTimer(self)
+        self._held_timer.setInterval(_HELD_LAUNCH_RETRY_MS)
+        self._held_timer.timeout.connect(self._open_held_paths)
 
     def notify_existing_instance(self, pdf_path: Path | None) -> bool:
         """Forward a length-delimited launch request when a primary exists."""
@@ -59,6 +73,10 @@ class SingleInstanceCoordinator(QObject):
             socket.abort()
             return False
 
+        # The primary has its own working folder, so a relative path would
+        # name a different file there.
+        if pdf_path is not None:
+            pdf_path = pdf_path.absolute()
         payload = _encode_launch_message(pdf_path)
         frame = len(payload).to_bytes(_HEADER_SIZE, "big") + payload
         socket.write(frame)
@@ -139,8 +157,28 @@ class SingleInstanceCoordinator(QObject):
             return
         window.present()
         raw_path = message.get("pdf_path")
-        if isinstance(raw_path, str) and raw_path:
-            window.open_document_in_tab(Path(raw_path))
+        if not isinstance(raw_path, str) or not raw_path:
+            return
+        # A dialog such as "Unsaved Changes" runs its own event loop, and
+        # this message can arrive inside it. Opening a tab then would
+        # switch documents under the dialog, which would go on to save or
+        # close the wrong one. The file is opened once the dialog is gone.
+        if _dialog_is_open() or self._held_paths:
+            self._held_paths.append(Path(raw_path))
+            self._held_timer.start()
+            return
+        window.open_document_in_tab(Path(raw_path))
+
+    def _open_held_paths(self) -> None:
+        """Open the files that arrived while a dialog was open."""
+        window = self._window
+        if window is None:
+            self._held_paths.clear()
+        while self._held_paths and window is not None:
+            if _dialog_is_open():
+                return
+            window.open_document_in_tab(self._held_paths.pop(0))
+        self._held_timer.stop()
 
 
 def _encode_launch_message(pdf_path: Path | None) -> bytes:

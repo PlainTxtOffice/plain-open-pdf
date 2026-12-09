@@ -48,7 +48,8 @@ folder next to the program.
 - Redact a page region or replace the text it covers
 - Insert blank pages, reorder, rotate, or delete pages, and edit bookmarks
 - Edit document metadata and keep plain-text notes stored inside the PDF
-- Run optional Tesseract OCR on one page or the whole document
+- Make scanned pages searchable with built-in text recognition (OCR) for
+  English, on one page or the whole document, with nothing to install
 - Save in place, save a copy, rename the file, or print all or part of it
 - Remember passwords for encrypted PDFs using Windows protection
 
@@ -92,8 +93,10 @@ showed its crash dialog, include the log file it names.
 Plain Open PDF's original code is licensed under the [MIT License](LICENSE).
 
 The Windows app reads, renders, and edits PDFs with our own MIT-licensed PDF
-engine and does not use PyMuPDF or MuPDF. The dependency license terms below
-apply to any build that uses PyMuPDF.
+engine and does not use PyMuPDF or MuPDF. It recognizes text with our own
+MIT-licensed OCR engine and a model we trained ourselves; see the
+[model notes](platform/windows/plain_ocr_engine/README.md#the-built-in-model).
+The dependency license terms below apply to any build that uses PyMuPDF.
 
 Third-party dependencies retain their own licenses. In particular,
 [PyMuPDF and MuPDF](https://pymupdf.readthedocs.io/en/latest/about.html#license-and-copyright)

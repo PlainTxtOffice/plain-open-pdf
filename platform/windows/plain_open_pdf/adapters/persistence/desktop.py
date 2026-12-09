@@ -44,6 +44,10 @@ class DesktopPersistence:
         """Remove a remembered password."""
         self._passwords.forget(path)
 
+    def forget_all_passwords(self) -> int:
+        """Remove every remembered password and return how many there were."""
+        return self._passwords.forget_all()
+
     def move_password(self, *, source_path: Path, target_path: Path) -> None:
         """Move a remembered password after a document rename."""
         self._passwords.move(source_path=source_path, target_path=target_path)

@@ -2,15 +2,15 @@
 
 | Interface | Format | Script | Entrypoint and output | Download filename | Release status |
 | --- | --- | --- | --- | --- | --- |
-| GUI | Portable | `onefile.ps1` | `plain_open_pdf/main.py` → `build/onefile/plain-open-pdf-1.1.2-portable.exe` | `plain-open-pdf-1.1.2-portable.exe` | Build target; validate before publishing |
+| GUI | Portable | `onefile.ps1` | `plain_open_pdf/main.py` → `build/onefile/plain-open-pdf-1.3.0-portable.exe` | `plain-open-pdf-1.3.0-portable.exe` | Build target; validate before publishing |
 | GUI | Standalone | `standalone.ps1` | `plain_open_pdf/main.py` → `build/standalone/main.dist/plain-open-pdf.exe` | None; installer input | Build target |
-| GUI | Installer | `../advanced_installer/build_installer.ps1` | Release `main.dist` → `build/installer/plain-open-pdf-1.1.2-setup.exe` | `plain-open-pdf-1.1.2-setup.exe` | Build target; installation testing required |
+| GUI | Installer | `../advanced_installer/build_installer.ps1` | Release `main.dist` → `build/installer/plain-open-pdf-1.3.0-setup.exe` | `plain-open-pdf-1.3.0-setup.exe` | Build target; installation testing required |
 | GUI | Debug | `standalone-debug.ps1` | `plain_open_pdf/main.py` → `build/standalone-debug/main.dist/plain-open-pdf-debug.exe` | None | Local troubleshooting only |
 
 Plain Open PDF ships one desktop interface; there is no separate CLI download.
 Download names follow the version in `pyproject.toml`. Standalone executables
 use `plain-open-pdf.exe` for installation and shortcuts; the display title is
-Plain Open PDF. The debug build is `plain-open-pdf-debug.exe`: Windows knows an
+PlainOpenPDF. The debug build is `plain-open-pdf-debug.exe`: Windows knows an
 application by its executable's file name, so a debug build with the same name
 would be taken for the installed application in Open With.
 
@@ -34,7 +34,7 @@ The title, company, and copyright come from `[tool.plain-open-pdf.packaging]` in
 `pyproject.toml`. The application version comes from `[project]`. The title is
 also the executable's file description, which Windows shows as the app's name
 in Open With and Task Manager.
-The title remains Plain Open PDF. Each variant writes
+The title is PlainOpenPDF, without spaces. Each variant writes
 `build/nuitka-<variant>-report.xml` and retains `nuitka-<variant>-build.log`
 in its selected output directory, including both stdout and stderr.
 
@@ -80,16 +80,29 @@ fonts remain ordinary files, and the onefile portable marker stays detectable.
 Traceback encryption is disabled until a key-management process is chosen.
 Existing private `.key` files remain excluded from Git and release payloads.
 
-For signed Commercial release builds, configure the certificate thumbprint once
-per Windows account, using a code-signing certificate already installed there:
+Builds are unsigned unless you pass `-Sign`, because every signed file is a
+metered cloud signing. Build and test unsigned, then make the distribution
+build:
+
+```powershell
+./scripts/nuitka/standalone.ps1 -Sign
+./scripts/nuitka/onefile.ps1 -Sign
+```
+
+A build without `-Sign` prints one unsigned warning, even when a certificate
+is configured. With `-Sign`, a missing Nuitka Commercial or a missing or
+malformed certificate thumbprint stops the build instead of producing an
+unsigned file. The debug build is never signed and has no `-Sign` switch.
+
+Configure the certificate thumbprint once per Windows account, using a
+code-signing certificate already installed there:
 
 ```powershell
 [Environment]::SetEnvironmentVariable('WINDOWS_CERTIFICATE_SHA1', '<certificate thumbprint>', 'User')
 ```
 
-The scripts read the user setting directly, with an inherited process value as
-a fallback. Without a configured certificate or Commercial Nuitka, release
-builds remain unsigned and print a warning. They never enable deep DLL signing.
+The scripts read the process value first and the user setting when it is
+absent. They never enable deep DLL signing.
 
 Nuitka signs only the executable it creates. A signed release build therefore
 also signs the PDF engine module, `plain_open_pdf_engine.pyd`, with the same

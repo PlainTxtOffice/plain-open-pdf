@@ -6,10 +6,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "plain-open-pdf"
-version = "1.1.2"
+version = "1.3.0"
 description = "Lightweight desktop PDF viewer built with PySide6 and its own PDF engine"
 readme = "README.md"
-requires-python = ">=3.14"
+# One minor version: the release build's .venv and the GitHub workflows,
+# which read this line, all use it. An open range would let GitHub pick the
+# newest Python.
+requires-python = ">=3.14,<3.15"
 # The license text is the repository-root LICENSE; PEP 639 license-files
 # cannot reach outside this project folder.
 license = "MIT"
@@ -30,7 +33,7 @@ plain-open-pdf = "plain_open_pdf.main:main"
 app-data-dir = "plain-open-pdf"
 
 [tool.plain-open-pdf.packaging]
-title = "Plain Open PDF"
+title = "PlainOpenPDF"
 company-name = "Plain Text Office LLC"
 copyright = "Copyright (c) 2026 Plain Text Office LLC"
 

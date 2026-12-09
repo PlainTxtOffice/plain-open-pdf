@@ -209,6 +209,11 @@ impl Decryptor {
             }
             _ => return Err(UNSUPPORTED),
         };
+        // Version 5 goes with revisions 5 and 6, whose keys are 32 bytes;
+        // the older revisions derive keys of at most 16 from MD5.
+        if (version == 5) != (revision >= 5) {
+            return Err(UNSUPPORTED);
+        }
         let parameters = Parameters {
             revision,
             key_length: if version == 5 {
@@ -452,13 +457,13 @@ fn legacy_key(parameters: &Parameters<'_>, password: &[u8]) -> Option<Vec<u8>> {
     from_user(password).or_else(|| {
         // The owner entry holds the user password, encrypted with a key
         // made from the owner password.
-        let length = parameters.key_length;
         let mut digest = md5(&pad_password(password));
         if parameters.revision >= 3 {
             for _ in 0..50 {
                 digest = md5(&digest);
             }
         }
+        let length = parameters.key_length.min(digest.len());
         let owner_key = &digest[..length];
         let mut user_password = parameters.owner.get(..32)?.to_vec();
         if parameters.revision == 2 {
@@ -482,8 +487,8 @@ fn legacy_user_key(parameters: &Parameters<'_>, password: &[u8]) -> Vec<u8> {
     if parameters.revision >= 4 && !parameters.encrypt_metadata {
         material.extend([0xff; 4]);
     }
-    let length = parameters.key_length;
     let mut digest = md5(&material);
+    let length = parameters.key_length.min(digest.len());
     if parameters.revision >= 3 {
         for _ in 0..50 {
             digest = md5(&digest[..length]);

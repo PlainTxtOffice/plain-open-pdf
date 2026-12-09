@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from plain_open_pdf.adapters.document.engine.content.text import search_document
 from plain_open_pdf.adapters.document.engine.lifecycle import (
     close_document,
-    open_document,
+    open_background_document,
 )
 
 if TYPE_CHECKING:
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 def search_pdf_file(path: Path, query: str) -> list[PdfSearchMatch]:
     """Search one PDF file and close its temporary document handle."""
-    document = open_document(path)
+    document = open_background_document(path)
     try:
         return search_document(document, query)
     finally:
@@ -39,7 +39,7 @@ def recognize_pdf_pages(
     page_completed: Callable[[int, PdfOcrPageResult], None],
 ) -> None:
     """Recognize selected PDF pages and report each completed result."""
-    document = open_document(path)
+    document = open_background_document(path)
     try:
         for completed_pages, page_index in enumerate(page_indexes, start=1):
             result = backend.recognize_page(

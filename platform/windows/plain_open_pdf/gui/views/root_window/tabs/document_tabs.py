@@ -358,12 +358,12 @@ class DocumentTabsMixin:
         """Reflect the active tab in the top-level window title."""
         source_path = self._document.source_path
         if source_path is None:
-            self.setWindowTitle("Plain Open PDF")
+            self.setWindowTitle("PlainOpenPDF")
             return
 
         dirty_prefix = "* " if self._document.is_dirty() else ""
         self.setWindowTitle(
-            f"Plain Open PDF - {dirty_prefix}{source_path.name}",
+            f"PlainOpenPDF - {dirty_prefix}{source_path.name}",
         )
 
     @staticmethod

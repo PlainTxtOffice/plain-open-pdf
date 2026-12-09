@@ -1,0 +1,21 @@
+# SwiftLint runs as the SwiftLintBuildToolPlugin build phase; swift-format (.swift-format)
+# owns formatting. Rules that contradict swift-format, or that it already enforces, are off.
+# This is the policy of Plain Todo's Apple apps; the owner agreed to it here on 2026-12-09.
+included:
+  - PlainOpenPDF
+  - PlainOpenPDFTests
+  - PlainOpenPDFUITests
+
+disabled_rules:
+  # swift-format adds a trailing comma to every multi-line collection.
+  - trailing_comma
+  # swift-format puts the brace of a multi-line condition on its own line.
+  - opening_brace
+  # swift-format enforces 120-character lines for code. It cannot wrap text strings,
+  # and splitting user-facing sentences would make them harder to read and translate.
+  - line_length
+
+identifier_name:
+  excluded:
+    # Required by Identifiable.
+    - id

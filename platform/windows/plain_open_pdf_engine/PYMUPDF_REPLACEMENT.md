@@ -37,7 +37,7 @@ all go through it; printing and OCR only need pixels.
 | Text in Type 1 fonts | Done | Tested with fonts the tests build, not yet with fonts from real files |
 | Text in fonts that are not embedded | Partial | Drawn with the fallback font, in one typeface; the standard 14 fonts are spaced by their own metrics |
 | Text in Type 3 fonts | Done | |
-| Images: JPEG, fax, Flate, LZW, masks, inline images | Done | Progressive JPEG matches libjpeg within a few levels on real photographs; fax data from the Windows encoder decodes exactly as PyMuPDF decodes it. JBIG2 and JPEG 2000 are left out of the first version, so those images are not drawn |
+| Images: JPEG, fax, JBIG2, Flate, LZW, masks, inline images | Done | Progressive JPEG matches libjpeg within a few levels on real photographs; fax data from the Windows encoder decodes exactly as PyMuPDF decodes it. The 292 JBIG2 pages of a scan from Acrobat's Paper Capture, all generic regions, decode exactly as Xpdf decodes them; symbol dictionaries, text regions, refinement, and halftones are tested only with streams from the crate's own encoders. JPEG 2000 is left out of the first version, so those images are not drawn |
 | Shadings and patterns | Partial | Function-based, axial, and radial shadings and tiling patterns are drawn, and spot colors through their tint transforms; mesh shadings are not |
 | Annotation appearances | Done | Normal appearances, with Multiply and the other separable blend modes, so highlights show their text; on annotations PyMuPDF makes the page differs by 0.4 levels on average |
 | Pixel format | Done | `render_page` gives "RGBA", "RGB", or "L" rows with no padding, so the stride is the width times the bytes a pixel |
@@ -101,8 +101,9 @@ A test checks that nothing in `plain_open_pdf/` imports `pymupdf` or `fitz`.
 
 - Several threads each open their own handle on one file. The engine allows
   that: documents are independent.
-- OCR runs Tesseract on a page image at twice the page size. It needs only
-  pixels from the engine and writes nothing into the PDF.
+- OCR ran Tesseract on a page image at twice the page size. From app version
+  1.3.0 the project's own OCR engine, `plain_ocr_engine/`, reads a 300 dpi
+  gray image of the page instead. Neither writes anything into the PDF.
 - Printing draws page images at the printer's resolution. There is no vector
   path.
 - PyMuPDF reports the words of a rotated page where they are on the
@@ -115,8 +116,8 @@ A test checks that nothing in `plain_open_pdf/` imports `pymupdf` or `fitz`.
   destination 250 points below the page's top to be shown there.
 - Not verified: the background rendering, search, and OCR handles open the
   file without a password, so they may fail on a protected PDF.
-- Not verified: the OCR setup message names an `ocr` extra that
-  `pyproject.toml` does not declare.
+- Settled: the OCR setup message and the `ocr` extra it named went away with
+  Tesseract support in app version 1.3.0.
 
 ## Order of work
 

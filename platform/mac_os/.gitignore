@@ -1,0 +1,26 @@
+# macOS metadata
+.DS_Store
+._*
+
+# Xcode build products and generated output
+build/
+DerivedData/
+*.xcarchive
+*.dSYM
+*.dSYM.zip
+*.xcresult
+
+# Xcode per-user settings (keep shared projects, workspaces, and schemes)
+xcuserdata/
+*.xcuserstate
+
+# Swift Package Manager build output and local workspace state
+.build/
+.swiftpm/
+
+# The engine bridge framework is built by scripts/build_bridge.sh, not
+# committed.
+/Frameworks/
+
+# The root .gitignore ignores images; asset catalog images are committed.
+!**/*.xcassets/**/*.png

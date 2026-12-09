@@ -53,7 +53,7 @@ def _app() -> QApplication:
 
 def test_mailto_carries_subject_and_summary_only() -> None:
     summary = feedback.format_system_summary(
-        app_name="Plain Open PDF",
+        app_name="PlainOpenPDF",
         version="1.0.1",
         windows_release="11",
         windows_build="10.0.26300",
@@ -61,7 +61,7 @@ def test_mailto_carries_subject_and_summary_only() -> None:
     )
 
     url = feedback.feedback_mailto(
-        "Plain Open PDF",
+        "PlainOpenPDF",
         feedback.FeedbackKind.BUG_REPORT,
         summary,
     )
@@ -70,9 +70,9 @@ def test_mailto_carries_subject_and_summary_only() -> None:
     query = parse_qs(parts.query)
     assert parts.scheme == "mailto"
     assert parts.path == feedback.FEEDBACK_ADDRESS
-    assert query["subject"] == ["Plain Open PDF bug report (Windows)"]
+    assert query["subject"] == ["PlainOpenPDF bug report (Windows)"]
     assert query["body"] == [
-        "\r\n\r\nPlain Open PDF 1.0.1\r\nWindows 11 (10.0.26300)\r\nAMD64, Qt 6.12.0",
+        "\r\n\r\nPlainOpenPDF 1.0.1\r\nWindows 11 (10.0.26300)\r\nAMD64, Qt 6.12.0",
     ]
     assert set(query) == {"subject", "body"}
 
@@ -96,23 +96,23 @@ def test_version_comes_from_installed_metadata() -> None:
 
 def test_bug_button_drafts_email_and_closes(opened_urls: list[str]) -> None:
     _app()
-    dialog = feedback.FeedbackDialog("Plain Open PDF", "plain-open-pdf")
+    dialog = feedback.FeedbackDialog("PlainOpenPDF", "plain-open-pdf")
 
     dialog.findChild(QPushButton, "feedbackReportBugButton").click()
 
     assert len(opened_urls) == 1
     query = parse_qs(urlsplit(opened_urls[0]).query)
-    assert query["subject"] == ["Plain Open PDF bug report (Windows)"]
+    assert query["subject"] == ["PlainOpenPDF bug report (Windows)"]
     version = metadata.version("plain-open-pdf")
     assert query["body"][0].startswith(
-        f"\r\n\r\nPlain Open PDF {version}\r\nWindows ",
+        f"\r\n\r\nPlainOpenPDF {version}\r\nWindows ",
     )
     assert dialog.result() == feedback.FeedbackDialog.DialogCode.Accepted
 
 
 def test_contact_button_opens_contact_form(opened_urls: list[str]) -> None:
     _app()
-    dialog = feedback.FeedbackDialog("Plain Open PDF", "plain-open-pdf")
+    dialog = feedback.FeedbackDialog("PlainOpenPDF", "plain-open-pdf")
 
     dialog.findChild(QPushButton, "feedbackContactFormButton").click()
 
@@ -125,7 +125,7 @@ def test_missing_email_app_keeps_dialog_open_with_alternative(
 ) -> None:
     _app()
     monkeypatch.setattr(QDesktopServices, "openUrl", lambda _url: False)
-    dialog = feedback.FeedbackDialog("Plain Open PDF", "plain-open-pdf")
+    dialog = feedback.FeedbackDialog("PlainOpenPDF", "plain-open-pdf")
 
     dialog.findChild(QPushButton, "feedbackRequestFeatureButton").click()
 
@@ -137,7 +137,7 @@ def test_missing_email_app_keeps_dialog_open_with_alternative(
 def test_failed_contact_form_suggests_email(monkeypatch) -> None:
     _app()
     monkeypatch.setattr(QDesktopServices, "openUrl", lambda _url: False)
-    dialog = feedback.FeedbackDialog("Plain Open PDF", "plain-open-pdf")
+    dialog = feedback.FeedbackDialog("PlainOpenPDF", "plain-open-pdf")
 
     dialog.findChild(QPushButton, "feedbackContactFormButton").click()
 
@@ -166,9 +166,48 @@ def test_help_menu_send_feedback_opens_dialog(monkeypatch) -> None:
     ]
     action = window.findChild(QAction, "sendFeedbackAction")
 
-    assert labels == ["Send &Feedback...", "-", "About Plain Open PDF"]
+    assert labels == [
+        "Send &Feedback...",
+        "-",
+        "Privacy Policy",
+        "Terms of Service",
+        "-",
+        "About PlainOpenPDF",
+    ]
     assert action is help_actions[0]
 
     action.trigger()
 
-    assert shown == [(window, "Plain Open PDF", "plain-open-pdf")]
+    assert shown == [(window, "PlainOpenPDF", "plain-open-pdf")]
+
+
+def test_help_menu_opens_the_privacy_policy_and_terms_pages(
+    monkeypatch,
+) -> None:
+    from PySide6.QtWidgets import QApplication, QMenu
+
+    from plain_open_pdf.gui.app import MainWindow
+
+    QApplication.instance() or QApplication([])
+    opened: list[str] = []
+    monkeypatch.setattr(
+        QDesktopServices,
+        "openUrl",
+        lambda url: opened.append(url.toString()) or True,
+    )
+    window = MainWindow()
+    help_menu = next(
+        menu
+        for menu in window.menuBar().findChildren(QMenu)
+        if menu.title() == "Help"
+    )
+    actions = {action.text(): action for action in help_menu.actions()}
+
+    actions["Privacy Policy"].trigger()
+    actions["Terms of Service"].trigger()
+
+    # The pages are opened on the website; the app holds no policy text.
+    assert opened == [
+        "https://plaintxtoffice.com/apps/plain-open-pdf/privacy/",
+        "https://plaintxtoffice.com/apps/plain-open-pdf/terms/",
+    ]

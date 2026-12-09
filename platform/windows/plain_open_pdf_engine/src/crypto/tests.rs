@@ -1,7 +1,7 @@
 //! Published test vectors, plus digests of a multi-block message computed
 //! with an independent implementation.
 
-use super::{cbc_decrypt, cbc_encrypt, md5, rc4, sha256, sha384, sha512};
+use super::{cbc_decrypt, cbc_encrypt, md5, random_bytes, rc4, sha256, sha384, sha512};
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
@@ -111,4 +111,14 @@ fn cbc_chains_blocks_and_rejects_bad_sizes() {
     assert_eq!(cbc_decrypt(&key, iv, &encrypted[..17]), None);
     assert_eq!(cbc_encrypt(&key[..15], iv, &plain), None);
     assert_eq!(cbc_decrypt(&[0; 24], iv, &encrypted), None);
+}
+
+#[test]
+fn random_bytes_have_the_requested_length_and_do_not_repeat() {
+    assert_eq!(random_bytes(0), b"");
+    assert_eq!(random_bytes(5).len(), 5);
+    assert_eq!(random_bytes(100).len(), 100);
+    // Two 256-bit draws are equal with a probability of 2^-256.
+    assert_ne!(random_bytes(32), random_bytes(32));
+    assert_ne!(random_bytes(32), [0; 32]);
 }

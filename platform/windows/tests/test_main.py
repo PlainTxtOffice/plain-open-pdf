@@ -98,29 +98,7 @@ def test_single_instance_coordinator_returns_false_without_primary_instance() ->
         coordinator.close()
 
 
-def test_create_default_ocr_backend_uses_tesseract_factory(
-    monkeypatch,
-) -> None:
-    backend_marker = object()
+def test_default_ocr_backend_is_the_built_in_engine() -> None:
+    from plain_open_pdf.adapters.ocr.engine import EngineOcrBackend
 
-    monkeypatch.setattr(
-        main_module,
-        "create_tesseract_ocr_backend",
-        lambda: backend_marker,
-    )
-
-    assert main_module._create_default_ocr_backend() is backend_marker
-
-
-def test_default_ocr_unavailable_message_uses_tesseract_helper(
-    monkeypatch,
-) -> None:
-    guidance = "Install Tesseract first"
-
-    monkeypatch.setattr(
-        main_module,
-        "tesseract_setup_message",
-        lambda: guidance,
-    )
-
-    assert main_module._default_ocr_unavailable_message() == guidance
+    assert isinstance(main_module._create_default_ocr_backend(), EngineOcrBackend)

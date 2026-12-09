@@ -61,6 +61,12 @@ fn entry(values: &[usize], operator: u8) -> Vec<u8> {
 /// "B", which passes hints and a hint mask and calls a global subroutine.
 /// The font's own encoding gives them codes 65, 97, and 66.
 fn font() -> Vec<u8> {
+    font_with(None)
+}
+
+/// `font`, or with glyph "sq" and the local subroutine it calls replaced
+/// by the given charstring and subroutine.
+fn font_with(replaced: Option<(Vec<u8>, Vec<u8>)>) -> Vec<u8> {
     const RMOVETO: u8 = 21;
     const HLINETO: u8 = 6;
     const VLINETO: u8 = 7;
@@ -91,8 +97,19 @@ fn font() -> Vec<u8> {
         vec![ENDCHAR],
     ]
     .concat();
-    let char_strings = index(&[vec![ENDCHAR], square, curved, hinted]);
-    let local = index(&[[operation(&[100, 0, 0, 100, -100, 0], 8), vec![11]].concat()]);
+    let mut local_routine = [operation(&[100, 0, 0, 100, -100, 0], 8), vec![11]].concat();
+    let mut curved = curved;
+    let wide = replaced.is_some();
+    if let Some((charstring, routine)) = replaced {
+        (curved, local_routine) = (charstring, routine);
+    }
+    let char_strings = [vec![ENDCHAR], square, curved, hinted];
+    let char_strings = if wide {
+        wide_index(&char_strings)
+    } else {
+        index(&char_strings)
+    };
+    let local = index(&[local_routine]);
     let global = index(&[[operation(&[10], VLINETO), vec![11]].concat()]);
     // String 34 is "A" and 35 is "B"; 391 is the font's first own string.
     let charset: Vec<u8> = [
@@ -326,4 +343,99 @@ fn glyphs_placed_far_off_the_page_leave_the_rest_drawn() {
         assert_eq!(image.pixel(35, 165), BLACK, "{far}");
         common::assert_regions_match(&mut document, 0, 1.0);
     }
+}
+
+/// An INDEX of items with four-byte offsets, for more than 255 bytes.
+fn wide_index(items: &[Vec<u8>]) -> Vec<u8> {
+    let mut bytes = (items.len() as u16).to_be_bytes().to_vec();
+    if items.is_empty() {
+        return bytes;
+    }
+    bytes.push(4);
+    let mut offset = 1_u32;
+    bytes.extend(offset.to_be_bytes());
+    for item in items {
+        offset += item.len() as u32;
+        bytes.extend(offset.to_be_bytes());
+    }
+    bytes.extend(items.concat());
+    bytes
+}
+
+#[test]
+fn glyphs_with_far_too_many_segments_are_left_empty() {
+    // A subroutine of 48 line segments, called 1,500 times: the operator
+    // count stays small while the outline passes 70,000 segments.
+    let routine = [operation(&[1; 96], 5), vec![11]].concat();
+    let mut charstring = operation(&[0, 0], 21);
+    for _ in 0..1_500 {
+        charstring.extend(operation(&[-107], 10));
+    }
+    charstring.push(14);
+    let font = CffFont::parse(font_with(Some((charstring, routine.clone())))).unwrap();
+    assert!(font.outline(2).is_empty());
+    // A handful of calls draws as usual.
+    let mut charstring = operation(&[0, 0], 21);
+    for _ in 0..3 {
+        charstring.extend(operation(&[-107], 10));
+    }
+    charstring.push(14);
+    let font = CffFont::parse(font_with(Some((charstring, routine)))).unwrap();
+    assert_eq!(font.outline(2).len(), 1 + 3 * 48 + 1);
+}
+
+#[test]
+fn many_font_dictionaries_sharing_a_large_subroutine_index_end_quickly() {
+    // A CID-keyed font whose 65,535 font dictionaries all name one private
+    // dictionary, whose local subroutine INDEX holds 65,535 entries. Reading
+    // the index once for each dictionary takes gigabytes.
+    let names = index(&[b"Test".to_vec()]);
+    let strings = vec![0, 0];
+    let global = vec![0, 0];
+    let charset = vec![0, 0, 5];
+    let char_strings = index(&[vec![14], vec![14]]);
+    let select = vec![0, 0, 0];
+    let private = entry(&[6], 19);
+    let routines = wide_index(&vec![vec![11]; 65_535]);
+    // The top dictionary: ROS, then four entries of fixed size.
+    let top_size = 5 + 6 + 6 + 7 + 7;
+    let start = 4 + names.len() + (5 + top_size) + strings.len() + global.len();
+    let charset_at = start;
+    let char_strings_at = charset_at + charset.len();
+    let select_at = char_strings_at + char_strings.len();
+    let fonts_at = select_at + select.len();
+    let font_size = 11;
+    let fonts_size = 2 + 1 + 4 * 65_536 + font_size * 65_535;
+    let private_at = fonts_at + fonts_size;
+    // Operators 12 30, 12 36, and 12 37 take two bytes.
+    let mut dictionary = [number(0), number(0), number(0), vec![12, 30]].concat();
+    dictionary.extend(entry(&[charset_at], 15));
+    dictionary.extend(entry(&[char_strings_at], 17));
+    dictionary.extend(entry(&[fonts_at], 12));
+    dictionary.push(36);
+    dictionary.extend(entry(&[select_at], 12));
+    dictionary.push(37);
+    assert_eq!(dictionary.len(), top_size);
+    let font_dictionary = entry(&[private.len(), private_at], 18);
+    assert_eq!(font_dictionary.len(), font_size);
+    let fonts = wide_index(&vec![font_dictionary; 65_535]);
+    assert_eq!(fonts.len(), fonts_size);
+    let data = [
+        vec![1, 0, 4, 4],
+        names,
+        index(&[dictionary]),
+        strings,
+        global,
+        charset,
+        char_strings,
+        select,
+        fonts,
+        private,
+        routines,
+    ]
+    .concat();
+    let font = CffFont::parse(data).unwrap();
+    assert!(font.is_cid_keyed());
+    assert_eq!(font.glyph_count(), 2);
+    let _ = font.outline(1);
 }

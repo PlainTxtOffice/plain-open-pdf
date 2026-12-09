@@ -4,7 +4,7 @@
 use super::reader::{Reader, entry};
 use super::{DocumentError, Page, Rectangle};
 use crate::{Dictionary, PdfObject};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// How a viewer shows the page a destination leads to
 /// (ISO 32000-2 section 12.3.2.2).
@@ -188,7 +188,8 @@ impl<'a> Destinations<'a> {
             PdfObject::String(name) => {
                 let names = self.reader.resolve_entry(&self.catalog, "Names").ok()?;
                 let tree = entry(names.as_dictionary()?, "Dests")?.clone();
-                let named = name_tree_value(self.reader, &tree, &name, 0)?;
+                let mut seen = BTreeSet::new();
+                let named = name_tree_value(self.reader, &tree, &name, 0, &mut seen)?;
                 self.reader.resolve(&named).ok()?
             }
             other => other,
@@ -209,13 +210,22 @@ impl<'a> Destinations<'a> {
 
 /// Find a key in a name tree: nodes hold `/Names` pairs or `/Kids`, and
 /// `/Limits` gives the least and greatest key below a node.
+///
+/// `seen` holds the nodes already read, so that a node listed more than
+/// once, or a tree that leads back into itself, is read only once.
 fn name_tree_value(
     reader: &mut Reader,
     node: &PdfObject,
     key: &[u8],
     depth: usize,
+    seen: &mut BTreeSet<u32>,
 ) -> Option<PdfObject> {
     if depth > MAX_TREE_DEPTH {
+        return None;
+    }
+    if let PdfObject::Reference(reference) = node
+        && !seen.insert(reference.number)
+    {
         return None;
     }
     let PdfObject::Dictionary(node) = reader.resolve(node).ok()? else {
@@ -236,7 +246,7 @@ fn name_tree_value(
     }
     if let Ok(PdfObject::Array(kids)) = reader.resolve_entry(&node, "Kids") {
         for kid in &kids {
-            if let Some(value) = name_tree_value(reader, kid, key, depth + 1) {
+            if let Some(value) = name_tree_value(reader, kid, key, depth + 1, seen) {
                 return Some(value);
             }
         }
@@ -246,14 +256,21 @@ fn name_tree_value(
 
 /// Every key and value of a name tree, in the tree's own order.
 ///
-/// Nodes nested too deeply are left out, which also ends a cyclic tree.
+/// Nodes nested too deeply are left out, and a node is read only once,
+/// which ends a cyclic tree and one that lists a node many times.
 pub(super) fn name_tree_entries(
     reader: &mut Reader,
     root: &PdfObject,
 ) -> Vec<(Vec<u8>, PdfObject)> {
     let mut entries = Vec::new();
     let mut pending = vec![(root.clone(), 0)];
+    let mut seen = BTreeSet::new();
     while let Some((node, depth)) = pending.pop() {
+        if let PdfObject::Reference(reference) = &node
+            && !seen.insert(reference.number)
+        {
+            continue;
+        }
         let Ok(PdfObject::Dictionary(node)) = reader.resolve(&node) else {
             continue;
         };

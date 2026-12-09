@@ -224,3 +224,33 @@ fn permissions_round_trip_through_their_bits() {
     };
     assert_eq!(print_only.bits() & 0xFFF, 0x0C4);
 }
+
+#[test]
+fn kept_encryption_keeps_a_file_without_an_identifier_as_it_is() {
+    // Older revisions derive their keys from the identifier, so a file
+    // without one must not gain one when its protection is kept. AES-256
+    // does not use it, so such a file can be made here and still opens.
+    let mut plain = Document::open_with_password(unhex(ENCRYPTED[0].1), b"user").unwrap();
+    let protected = plain
+        .save_encrypted("user", "owner", plain_open_pdf_engine::Permissions::ALL)
+        .unwrap();
+    // Take the identifier out of the trailer, which follows the table.
+    let start = protected
+        .windows(3)
+        .rposition(|part| part == b"/ID")
+        .expect("the saved file has an identifier");
+    let length = protected[start..].iter().position(|&byte| byte == b']');
+    let end = start + length.expect("the identifier is an array") + 1;
+    let mut without = protected[..start].to_vec();
+    without.extend(&protected[end..]);
+
+    let mut document = Document::open_with_password(without, b"user").unwrap();
+    document
+        .set_information("Subject", Some("Changed"))
+        .unwrap();
+    let saved = document.save().unwrap();
+    assert!(!saved.windows(3).any(|part| part == b"/ID"));
+    let mut reopened = Document::open_with_password(saved, b"user").unwrap();
+    let information = reopened.information().unwrap();
+    assert_eq!(information.subject.as_deref(), Some("Changed"));
+}

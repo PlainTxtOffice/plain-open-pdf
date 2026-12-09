@@ -19,7 +19,10 @@ from plain_open_pdf.domains.document.errors import (
     IncorrectPasswordError,
     PasswordRequiredError,
 )
-from plain_open_pdf.domains.document.models import PdfOcrPageResult
+from plain_open_pdf.domains.document.models import (
+    PdfOcrPageResult,
+    PdfRedactionReport,
+)
 from plain_open_pdf.application.document.session import PdfDocument
 
 
@@ -178,12 +181,12 @@ def test_redact_text_rectangles_removes_selected_words_from_page(
 
     first_word_rect = service.page_words(0)[0][:4]
 
-    changed = service.redact_text_rectangles(
+    report = service.redact_text_rectangles(
         page_index=0,
         rectangles=[first_word_rect],
     )
 
-    assert changed is True
+    assert report == PdfRedactionReport()
     assert "alpha" not in service.page_text(0)
     assert "beta" in service.page_text(0)
     assert service.is_dirty() is True
@@ -1022,6 +1025,37 @@ def test_failed_full_rewrite_save_reopens_when_document_was_closed(
     assert service.page_text(0) != ""
 
 
+def test_save_keeps_unsaved_edits_when_the_file_is_held(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    pdf_path = tmp_path / "held-save.pdf"
+    create_sample_pdf(pdf_path)
+    service = PdfDocument()
+    service.open_document(pdf_path)
+    service.rotate_clockwise()
+    replace = Path.replace
+
+    def _held_replace(self: Path, target: Path) -> Path:
+        if self == pdf_path:
+            raise PermissionError(13, "The file is in use", str(self))
+        return replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", _held_replace)
+    with pytest.raises(PermissionError):
+        service.save()
+
+    assert service.is_dirty() is True
+    assert service.current_page().rotation == 90
+
+    # A second save, once the file is free, writes the edit.
+    monkeypatch.setattr(Path, "replace", replace)
+    service.save()
+    assert service.is_dirty() is False
+    service.close_document()
+    assert open_pdf(pdf_path).pages[0].rotation == 90
+
+
 def test_update_metadata_rejects_invalid_xmp_xml(tmp_path: Path) -> None:
     pdf_path = tmp_path / "metadata-invalid-xmp.pdf"
     create_sample_pdf(pdf_path)
@@ -1126,3 +1160,122 @@ def test_inserting_a_page_marks_the_document_dirty(tmp_path: Path) -> None:
 
     assert service.is_dirty() is True
     assert service.state.current_page_index == 0
+
+
+def test_background_work_reads_a_protected_pdf_while_it_is_open(
+    tmp_path: Path,
+) -> None:
+    from engine_pdfs import PdfBuilder
+    from plain_open_pdf.adapters.document.engine.processing import (
+        search_pdf_file,
+    )
+    from plain_open_pdf.gui.views.rendering.render_handle_cache import (
+        RENDER_HANDLE_CACHE,
+    )
+
+    pdf_path = tmp_path / "protected.pdf"
+    copy_path = tmp_path / "protected-copy.pdf"
+    builder = PdfBuilder()
+    builder.new_page()
+    builder.insert_text(0, (72, 72), "alpha beta gamma")
+    builder.save(pdf_path, user_password="user-pass", owner_password="owner")
+
+    service = PdfDocument()
+    with pytest.raises(PasswordRequiredError):
+        search_pdf_file(pdf_path, "beta")
+
+    service.open_document_with_password(pdf_path, password="user-pass")
+    try:
+        # Search, OCR, and rendering open the file again on other threads.
+        assert len(search_pdf_file(pdf_path, "beta")) == 1
+        handle = RENDER_HANDLE_CACHE.acquire(pdf_path, 1)
+        assert handle.page_count == 1
+
+        # A copy saved under another name stays readable the same way.
+        service.save_as(copy_path)
+        assert len(search_pdf_file(copy_path, "beta")) == 1
+        with pytest.raises(PasswordRequiredError):
+            search_pdf_file(pdf_path, "beta")
+    finally:
+        RENDER_HANDLE_CACHE.close_all()
+        service.close_document()
+
+    # Once the document is closed, its password is no longer kept.
+    with pytest.raises(PasswordRequiredError):
+        search_pdf_file(copy_path, "beta")
+
+
+def test_bookmark_after_one_that_leads_nowhere_can_be_renamed_and_deleted(
+    tmp_path: Path,
+) -> None:
+    from test_page_redaction import _pdf
+
+    pdf_path = tmp_path / "dead-bookmark.pdf"
+    pdf_path.write_bytes(
+        _pdf(
+            {
+                1: b"<< /Type /Catalog /Pages 2 0 R /Outlines 5 0 R >>",
+                2: b"<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+                3: b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>",
+                5: b"<< /Type /Outlines /First 6 0 R /Last 7 0 R /Count 2 >>",
+                6: b"<< /Title (Dead) /Parent 5 0 R /Next 7 0 R >>",
+                7: b"<< /Title (Keep) /Parent 5 0 R /Prev 6 0 R"
+                b" /Dest [3 0 R /Fit] >>",
+            },
+        ),
+    )
+    service = PdfDocument()
+    service.open_document(pdf_path)
+
+    # Only the entry that leads to a page is listed, at its own position.
+    items = service.outline_items()
+    assert [(item.toc_index, item.title) for item in items] == [(1, "Keep")]
+
+    service.rename_bookmark(1, "Renamed")
+    assert [item.title for item in service.outline_items()] == ["Renamed"]
+
+    with pytest.raises(ValueError, match="out of range"):
+        service.delete_bookmark(2)
+    service.delete_bookmark(service.outline_items()[0].toc_index)
+    assert service.outline_items() == []
+
+
+def test_save_reports_damaged_objects_it_leaves_out(tmp_path: Path) -> None:
+    from test_page_redaction import _pdf
+
+    pdf_path = tmp_path / "damaged.pdf"
+    copy_path = tmp_path / "damaged-copy.pdf"
+    pdf_path.write_bytes(
+        _pdf(
+            {
+                1: b"<< /Type /Catalog /Pages 2 0 R /Extra 4 0 R >>",
+                2: b"<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+                3: b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>",
+                4: b"<< /Broken (unterminated",
+            },
+        ),
+    )
+    service = PdfDocument()
+    service.open_document(pdf_path)
+    assert service.objects_left_out_by_save == 0
+
+    service.save_as(copy_path)
+
+    assert service.objects_left_out_by_save == 1
+    assert open_pdf(copy_path).page_count == 1
+
+
+def test_redaction_count_starts_again_for_each_document(tmp_path: Path) -> None:
+    pdf_path = tmp_path / "counted.pdf"
+    create_sample_pdf(pdf_path)
+    service = PdfDocument()
+    service.open_document(pdf_path)
+    word = service.page_words(0)[0][:4]
+
+    assert service.redaction_count == 0
+    service.redact_text_rectangles(page_index=0, rectangles=[word])
+    service.redact_text_rectangles(page_index=0, rectangles=[word])
+    assert service.redaction_count == 2
+
+    service.open_document(pdf_path)
+    assert service.redaction_count == 0

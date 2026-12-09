@@ -8,6 +8,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
     QInputDialog,
     QLabel,
+    QMessageBox,
     QWidget,
 )
 
@@ -19,9 +20,49 @@ if TYPE_CHECKING:
 
     from plain_open_pdf.application.document.session import PdfDocument
     from plain_open_pdf.domains.document.models import (
+        PdfRedactionReport,
         PdfTextSpan,
     )
     from plain_open_pdf.gui.models.window_state import SyncGuards
+
+
+def redaction_warning(report: PdfRedactionReport) -> str:
+    """Return a warning for content a redaction covered but left in the file.
+
+    Returns:
+        The warning text, or an empty string when nothing was left behind.
+
+    """
+    lines = []
+    if report.kept_images:
+        lines.append(
+            f"- {report.kept_images} image(s) partly inside the selection "
+            "could not be edited. They are covered on the page, but the "
+            "whole image is still in the file.",
+        )
+    if report.still_used:
+        lines.append(
+            f"- {report.still_used} image(s) or graphic(s) removed from "
+            "this page are also shown on another page, so they are still "
+            "in the file.",
+        )
+    if report.kept_forms:
+        lines.append(
+            f"- {report.kept_forms} group(s) of content on this page are "
+            "nested too deeply to edit. Anything they show under the "
+            "selection is covered, but is still in the file.",
+        )
+    if not lines:
+        return ""
+    heading = (
+        "The selection is covered, but not everything under it was removed "
+        "from the PDF:"
+    )
+    advice = (
+        "Someone with the saved file could recover these. To remove an "
+        "image completely, select all of it, on every page that shows it."
+    )
+    return "\n".join([heading, "", *lines, "", advice])
 
 
 class _TextEditingHost(Protocol):
@@ -123,7 +164,7 @@ class TextEditingMixin:
         vertical_value = self._document_scroll_area.verticalScrollBar().value()
 
         try:
-            changed = self._document.redact_text_rectangles(
+            report = self._document.redact_text_rectangles(
                 page_index=target_page_index,
                 rectangles=selected_rectangles,
             )
@@ -133,7 +174,7 @@ class TextEditingMixin:
             )
             return
 
-        if not changed:
+        if report is None:
             self._show_error(
                 "The selected text could not be removed.",
             )
@@ -156,7 +197,23 @@ class TextEditingMixin:
             ),
         )
         self._refresh_actions()
-        self.statusBar().showMessage("Removed content.", 5000)
+        if self._document.redaction_count == 1:
+            # Said once for each document: these hold text of their own,
+            # which removing content from a page does not change.
+            self.statusBar().showMessage(
+                "Removed content. Bookmarks and File > Properties are not "
+                "changed; check them for the same text.",
+                15000,
+            )
+        else:
+            self.statusBar().showMessage("Removed content.", 5000)
+        warning = redaction_warning(report)
+        if warning:
+            QMessageBox.warning(
+                cast("QWidget", self),
+                "PlainOpenPDF",
+                warning,
+            )
 
     def _replace_selected_text(
         self: _TextEditingHost,

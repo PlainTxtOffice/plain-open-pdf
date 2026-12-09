@@ -12,6 +12,13 @@ use std::sync::Arc;
 const MAX_CALL_DEPTH: usize = 10;
 /// The most operators one glyph may run, to bound work on hostile fonts.
 const MAX_OPERATORS: usize = 200_000;
+/// The most path segments one glyph may have. An operator takes several
+/// numbers and can draw many segments at once, so the operator limit alone
+/// does not bound the outline's size.
+const MAX_SEGMENTS: usize = 50_000;
+/// The most font dictionaries of a CID-keyed font that are read. A glyph
+/// picks its dictionary with one byte, so no more than 256 can be used.
+const MAX_FONT_DICTIONARIES: usize = 256;
 /// The most numbers the charstring stack holds.
 const MAX_STACK: usize = 96;
 
@@ -368,7 +375,8 @@ pub struct CffFont {
     global_subroutines: Index,
     /// The local subroutines of each font dictionary; a font that is not
     /// CID-keyed has one.
-    local_subroutines: Vec<Index>,
+    /// Dictionaries with the same private dictionary share one index.
+    local_subroutines: Vec<Arc<Index>>,
     /// For a CID-keyed font, the font dictionary of each glyph.
     dictionary_of_glyph: Vec<u8>,
     /// For each glyph, its string number, or its CID in a CID-keyed font.
@@ -440,12 +448,33 @@ impl CffFont {
         let mut dictionary_of_glyph = Vec::new();
         if cid_keyed {
             let (fonts, _) = index(&data, number(&top, 1236)?)?;
-            for font in &fonts {
-                local_subroutines.push(subroutines(&dictionary(data.get(font.0..font.1)?)));
+            // Font dictionaries often share a private dictionary, whose
+            // subroutines are then read once.
+            let mut read: BTreeMap<Vec<u8>, Arc<Index>> = BTreeMap::new();
+            for font in fonts.iter().take(MAX_FONT_DICTIONARIES) {
+                let bytes = data.get(font.0..font.1)?;
+                let entries = dictionary(bytes);
+                let private = entries.get(&18).map(|private| {
+                    private
+                        .iter()
+                        .flat_map(|value| value.to_le_bytes())
+                        .collect::<Vec<u8>>()
+                });
+                let found = match private.as_ref().and_then(|key| read.get(key)) {
+                    Some(found) => Arc::clone(found),
+                    None => {
+                        let found = Arc::new(subroutines(&entries));
+                        if let Some(key) = private {
+                            read.insert(key, Arc::clone(&found));
+                        }
+                        found
+                    }
+                };
+                local_subroutines.push(found);
             }
             dictionary_of_glyph = font_dictionaries(&data, number(&top, 1237)?, glyphs)?;
         } else {
-            local_subroutines.push(subroutines(&top));
+            local_subroutines.push(Arc::new(subroutines(&top)));
         }
 
         let charset = match number(&top, 15).unwrap_or(0) {
@@ -589,7 +618,7 @@ impl CffFont {
             .unwrap_or(0);
         self.local_subroutines
             .get(usize::from(which))
-            .map_or(&[], Vec::as_slice)
+            .map_or(&[], |index| index.as_slice())
     }
 }
 
@@ -802,6 +831,9 @@ impl CharString<'_> {
                             return Some(true);
                         }
                         _ => self.operator(byte, escape),
+                    }
+                    if self.segments.len() > MAX_SEGMENTS {
+                        return None;
                     }
                     self.stack.clear();
                 }

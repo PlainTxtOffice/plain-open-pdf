@@ -96,6 +96,181 @@ fn text_width(text: &str, font: &str, size: f64) -> PyResult<f64> {
     Ok(standard_font(font)?.text_width(text, size))
 }
 
+/// Turn an OCR engine error into the module's error.
+fn ocr_error(error: plain_ocr_engine::OcrError) -> PyErr {
+    PdfError::new_err(error.to_string())
+}
+
+/// Cut a text line out of a grayscale page image for the recognizer.
+///
+/// `gray` holds `width` by `height` bytes, rows from the top, 0 for black.
+/// The line's ink lies inside the box from (left, top) to (right, bottom),
+/// in pixels, the last two just past it. Returns (width, pixels): the line
+/// 32 pixels high with a small margin, its width scaled alike and its
+/// contrast stretched. The OCR engine cuts lines this way itself, so
+/// training on these images matches what it reads.
+#[pyfunction]
+#[allow(clippy::too_many_arguments)]
+fn ocr_normalized_line<'py>(
+    py: Python<'py>,
+    width: usize,
+    height: usize,
+    gray: Vec<u8>,
+    left: usize,
+    top: usize,
+    right: usize,
+    bottom: usize,
+) -> PyResult<(usize, Bound<'py, PyBytes>)> {
+    let image = plain_ocr_engine::GrayImage::new(width, height, gray).map_err(ocr_error)?;
+    let bounds = plain_ocr_engine::PixelBox {
+        left,
+        top,
+        right,
+        bottom,
+    };
+    let line = py
+        .detach(|| plain_ocr_engine::normalized_line(&image, bounds))
+        .map_err(ocr_error)?;
+    Ok((line.width(), PyBytes::new(py, line.data())))
+}
+
+/// A character read from a line: the character, the first pixel column it
+/// covers, the column after the last, and the confidence from 0 to 1.
+type OcrSymbol = (char, usize, usize, f32);
+
+/// A box on a page image, in pixels: left, top, right, and bottom, the
+/// last two just past it.
+type OcrBox = (usize, usize, usize, usize);
+
+/// A word read from a page: its text, its box, and the confidence from 0
+/// to 1.
+type OcrWord = (String, OcrBox, f32);
+
+/// A line read from a page: its block, its box, and its words.
+type OcrLine = (usize, OcrBox, Vec<OcrWord>);
+
+/// A word read from a document's page, in the shape `page_words` gives:
+/// left, bottom, right, and top in the page's own space, the text, and
+/// the numbers of its block, line, and word; then the confidence from 0
+/// to 1.
+type OcrPageWord = (f64, f64, f64, f64, String, usize, usize, usize, f32);
+
+/// The most pixels a page is rendered at for reading: about a US Letter
+/// page at 400 pixels per inch.
+const MAX_OCR_PIXELS: f64 = 15_000_000.0;
+
+/// The identifier of the OCR model built into this module, such as
+/// "english-1". Results read with one model should not be kept as another's.
+#[pyfunction]
+fn ocr_model_id() -> PyResult<String> {
+    let recognizer = plain_ocr_engine::Recognizer::embedded().map_err(ocr_error)?;
+    Ok(recognizer.model_id().to_owned())
+}
+
+fn ocr_box(bounds: plain_ocr_engine::PixelBox) -> OcrBox {
+    (bounds.left, bounds.top, bounds.right, bounds.bottom)
+}
+
+/// How far the lines of text on a grayscale page image slope, in degrees:
+/// positive when they rise to the right, and 0 when the page is straight
+/// or has too little text to tell.
+#[pyfunction]
+fn ocr_estimate_skew(py: Python<'_>, width: usize, height: usize, gray: Vec<u8>) -> PyResult<f64> {
+    let image = plain_ocr_engine::GrayImage::new(width, height, gray).map_err(ocr_error)?;
+    Ok(py.detach(|| plain_ocr_engine::estimate_skew(&image)))
+}
+
+/// The OCR engine's line recognizer, loaded from a model file's bytes.
+#[pyclass(frozen)]
+struct OcrRecognizer {
+    inner: plain_ocr_engine::Recognizer,
+}
+
+#[pymethods]
+impl OcrRecognizer {
+    /// Load a model from the bytes of a model file.
+    #[new]
+    fn new(model: &[u8]) -> PyResult<Self> {
+        let inner = plain_ocr_engine::Recognizer::from_bytes(model).map_err(ocr_error)?;
+        Ok(Self { inner })
+    }
+
+    /// The model's identifier, such as "english-1".
+    #[getter]
+    fn model_id(&self) -> &str {
+        self.inner.model_id()
+    }
+
+    /// The characters the model can read, as one string.
+    #[getter]
+    fn characters(&self) -> String {
+        self.inner.characters().iter().collect()
+    }
+
+    /// The height in pixels a line image must have.
+    #[getter]
+    fn line_height(&self) -> usize {
+        self.inner.line_height()
+    }
+
+    /// Read one line image of `width` by `line_height` gray bytes, dark
+    /// text on light. Returns (text, symbols), each symbol being
+    /// (character, start, end, confidence): the pixel columns it covers
+    /// and how sure the network was, from 0 to 1.
+    fn recognize_line(
+        &self,
+        py: Python<'_>,
+        width: usize,
+        gray: Vec<u8>,
+    ) -> PyResult<(String, Vec<OcrSymbol>)> {
+        let height = self.inner.line_height();
+        let line = plain_ocr_engine::GrayImage::new(width, height, gray).map_err(ocr_error)?;
+        let read = py
+            .detach(|| self.inner.recognize_line(&line))
+            .map_err(ocr_error)?;
+        let symbols = read
+            .symbols
+            .iter()
+            .map(|symbol| {
+                (
+                    symbol.character,
+                    symbol.start,
+                    symbol.end,
+                    symbol.confidence,
+                )
+            })
+            .collect();
+        Ok((read.text, symbols))
+    }
+
+    /// Read a page image of `width` by `height` gray bytes, rows from the
+    /// top, dark text on light. Returns the lines in reading order, each
+    /// as (block, box, words) with every word as (text, box, confidence).
+    /// Boxes are (left, top, right, bottom) in pixels of the image.
+    fn recognize_page(
+        &self,
+        py: Python<'_>,
+        width: usize,
+        height: usize,
+        gray: Vec<u8>,
+    ) -> PyResult<Vec<OcrLine>> {
+        let image = plain_ocr_engine::GrayImage::new(width, height, gray).map_err(ocr_error)?;
+        let page = py.detach(|| self.inner.recognize(&image));
+        Ok(page
+            .lines
+            .into_iter()
+            .map(|line| {
+                let words = line
+                    .words
+                    .into_iter()
+                    .map(|word| (word.text, ocr_box(word.bounds), word.confidence))
+                    .collect();
+                (line.block, ocr_box(line.bounds), words)
+            })
+            .collect())
+    }
+}
+
 /// The names of the permissions an encrypted document can grant, in the
 /// order `permission_flags` gives them.
 const PERMISSION_NAMES: [&str; 8] = [
@@ -802,6 +977,67 @@ impl Document {
         Some(page.view_size())
     }
 
+    /// Read the words on a page's image with the built-in OCR model: for a
+    /// scanned page, which has pictures of text and no text of its own.
+    ///
+    /// The page is rendered at `dpi` pixels per inch, or fewer when it is
+    /// very large. Each word comes as (left, bottom, right, top, text,
+    /// block, line, word, confidence), the first eight as `page_words`
+    /// gives them: positions in the page's own space, before rotation,
+    /// whichever way up the page is displayed. Words come in reading order.
+    #[pyo3(signature = (page_index, dpi=300.0))]
+    fn recognize_page(
+        &self,
+        py: Python<'_>,
+        page_index: usize,
+        dpi: f64,
+    ) -> PyResult<Vec<OcrPageWord>> {
+        let page = *self
+            .lock()
+            .pages()
+            .get(page_index)
+            .ok_or_else(|| PyIndexError::new_err(format!("no page {page_index}")))?;
+        if !(dpi.is_finite() && dpi > 0.0) {
+            return Err(PyValueError::new_err("dpi is a positive number"));
+        }
+        let (width, height) = page.view_size();
+        let area = (width * height).max(1.0);
+        let scale = (dpi / 72.0).min((MAX_OCR_PIXELS / area).sqrt());
+        let recognizer = plain_ocr_engine::Recognizer::embedded().map_err(ocr_error)?;
+        let read = py.detach(|| {
+            // The document is held only while the page is drawn, not while
+            // it is read.
+            let image = self.lock().render_page(page_index, scale)?;
+            let gray =
+                plain_ocr_engine::GrayImage::new(image.width(), image.height(), image.gray());
+            Ok::<_, engine::DocumentError>(gray.map(|gray| recognizer.recognize(&gray)))
+        });
+        let read = read.map_err(to_python_error)?.map_err(ocr_error)?;
+        let mut words = Vec::new();
+        for (line_number, line) in read.lines.iter().enumerate() {
+            for (word_number, word) in line.words.iter().enumerate() {
+                // From pixels of the displayed page to its points, then to
+                // the page's own space, which a rotation turns about.
+                let corner =
+                    |x: usize, y: usize| page.from_view(x as f64 / scale, y as f64 / scale);
+                let (x0, y0) = corner(word.bounds.left, word.bounds.top);
+                let (x1, y1) = corner(word.bounds.right, word.bounds.bottom);
+                words.push((
+                    x0.min(x1),
+                    y0.min(y1),
+                    x0.max(x1),
+                    y0.max(y1),
+                    word.text.clone(),
+                    line.block,
+                    line_number,
+                    word_number,
+                    word.confidence,
+                ));
+            }
+        }
+        Ok(words)
+    }
+
     /// Find text on the page, ignoring case. Each place found is a list of
     /// rectangles (left, bottom, right, top), one for each line it touches.
     fn search_page(&self, page_index: usize, needle: &str) -> PyResult<Vec<Vec<Rectangle>>> {
@@ -917,15 +1153,22 @@ impl Document {
     /// keep their places; paths, images, and forms wholly inside an area go;
     /// the pixels inside an area of an image partly inside one are made
     /// white. Returns how many of each were removed: a dictionary with
-    /// "glyphs", "images", "graphics", and "kept_images", the images partly
+    /// "glyphs", "images", "graphics", "kept_images", the images partly
     /// inside an area that were left as they were because they are inline
-    /// or cannot be decoded.
-    #[pyo3(signature = (page_index, areas, fill=Some((1.0, 1.0, 1.0))))]
+    /// or cannot be decoded, "still_used", the images and forms taken
+    /// off the page that stay in the file because something else still
+    /// draws them, "annotations", the annotations taken off the page
+    /// because they reach into an area, and "kept_forms", the forms left
+    /// unread because they are nested too deeply or too many. Pass `annotations=False` to leave
+    /// annotations as they are, when changing what a page shows and not
+    /// hiding it.
+    #[pyo3(signature = (page_index, areas, fill=Some((1.0, 1.0, 1.0)), annotations=true))]
     fn redact(
         &self,
         page_index: usize,
         areas: Vec<Rectangle>,
         fill: Option<(f64, f64, f64)>,
+        annotations: bool,
     ) -> PyResult<BTreeMap<&'static str, usize>> {
         let areas: Vec<engine::Rectangle> = areas
             .into_iter()
@@ -937,13 +1180,20 @@ impl Document {
             })
             .collect();
         let fill = fill.map(|(red, green, blue)| [red, green, blue]);
-        let result = self.lock().redact(page_index, &areas, fill);
+        let result = if annotations {
+            self.lock().redact(page_index, &areas, fill)
+        } else {
+            self.lock().erase(page_index, &areas, fill)
+        };
         let result = result.map_err(to_python_error)?;
         Ok(BTreeMap::from([
             ("glyphs", result.glyphs),
             ("images", result.images),
             ("graphics", result.graphics),
             ("kept_images", result.kept_images),
+            ("still_used", result.still_used),
+            ("annotations", result.annotations),
+            ("kept_forms", result.kept_forms),
         ]))
     }
 
@@ -1053,6 +1303,12 @@ impl Document {
     fn set_xmp_metadata(&self, text: Option<&str>) -> PyResult<()> {
         let result = self.lock().set_xmp_metadata(text.map(str::as_bytes));
         result.map_err(to_python_error)
+    }
+
+    /// How many objects the document refers to cannot be read; saving
+    /// leaves them out.
+    fn unreadable_objects(&self, py: Python<'_>) -> usize {
+        py.detach(|| self.lock().unreadable_objects())
     }
 
     /// The document as `save` writes it, but without any encryption.
@@ -1165,7 +1421,12 @@ impl Document {
 mod python_module {
     #[pymodule_export]
     use super::{
-        Attachment, Document, Link, OutlineItem, Page, PasswordRequired, PdfError, View,
-        WrongPassword, text_width,
+        Attachment, Document, Link, OcrRecognizer, OutlineItem, Page, PasswordRequired, PdfError,
+        View, WrongPassword, ocr_estimate_skew, ocr_model_id, ocr_normalized_line, text_width,
     };
+    // What a panic inside the engine is raised as. It derives from
+    // `BaseException`, so callers that mean to survive a document the
+    // engine cannot cope with name it when they catch errors.
+    #[pymodule_export]
+    use pyo3::panic::PanicException;
 }

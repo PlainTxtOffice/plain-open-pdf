@@ -15,6 +15,10 @@ use std::sync::Arc;
 const MAX_ANCESTORS: usize = 32;
 /// How deeply form XObjects may nest before their text is left out.
 const MAX_FORM_DEPTH: usize = 8;
+/// The most form XObjects read for one page. The depth limit alone lets a
+/// form that draws itself many times be read that many times to the power
+/// of the depth; past this total, further forms are left out.
+const MAX_FORMS: usize = 20_000;
 /// Most glyphs read from one page, to bound memory on hostile input.
 const MAX_GLYPHS: usize = 2_000_000;
 /// Glyph width, in thousandths of the font size, when a font gives none.
@@ -568,6 +572,8 @@ enum PathShape {
 struct Interpreter<'a> {
     reader: &'a mut Reader,
     glyphs: Vec<TextGlyph>,
+    /// How many forms have been read.
+    forms: usize,
 }
 
 /// Read the glyphs of a page from its decoded content stream.
@@ -580,6 +586,7 @@ pub(super) fn glyphs(
     let mut interpreter = Interpreter {
         reader,
         glyphs: Vec::new(),
+        forms: 0,
     };
     let state = State {
         ctm: IDENTITY,
@@ -764,6 +771,10 @@ impl Interpreter<'_> {
         if entry(&form, "Subtype").and_then(PdfObject::as_name) != Some(b"Form") {
             return Ok(());
         }
+        if self.forms >= MAX_FORMS {
+            return Ok(());
+        }
+        self.forms += 1;
         let Some(content) = self.reader.stream(reference.number)? else {
             return Ok(());
         };

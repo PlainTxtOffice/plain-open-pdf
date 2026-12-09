@@ -517,3 +517,133 @@ fn damaged_jpeg_images_never_panic() {
         }
     }
 }
+
+/// `PROGRESSIVE_JPEG`'s tables and frame, then `count` copies of its first
+/// scan, each of which refines the same blocks again.
+fn many_scan_jpeg(count: usize) -> Vec<u8> {
+    let whole = PROGRESSIVE_JPEG;
+    let frame = &whole[..whole.find("ffdd").unwrap()];
+    let mut data = unhex(frame);
+    for _ in 0..count {
+        data.extend(unhex("ffda0008010100000001f37f"));
+    }
+    data.extend([0xFF, 0xD9]);
+    data
+}
+
+#[test]
+fn a_jpeg_with_endlessly_many_scans_is_refused_but_a_normal_count_decodes() {
+    let entries =
+        "/Width 16 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /DCTDecode";
+    let reference = plain_open_pdf_engine::ObjectReference {
+        number: 5,
+        generation: 0,
+    };
+    let data = many_scan_jpeg(100);
+    let mut drawn = document(16, 8, "", &[(entries, &data)]);
+    assert!(drawn.stream(reference).is_ok());
+    let data = many_scan_jpeg(3_000);
+    let mut drawn = document(16, 8, "", &[(entries, &data)]);
+    assert!(drawn.stream(reference).is_err());
+    drawn.render_page(0, 1.0).unwrap();
+}
+
+#[test]
+fn a_progressive_jpeg_whose_coefficients_would_fill_memory_is_refused() {
+    // Three components of 9,000 by 9,000 samples fit the limit on samples,
+    // but their coefficients, four bytes each, take almost a gigabyte.
+    let mut data = unhex("ffd8");
+    data.extend(unhex("ffc2001108"));
+    data.extend(9_000_u16.to_be_bytes());
+    data.extend(9_000_u16.to_be_bytes());
+    data.extend(unhex("03011100021100031100"));
+    data.extend(unhex("ffd9"));
+    let entries =
+        "/Width 9000 /Height 9000 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode";
+    let reference = plain_open_pdf_engine::ObjectReference {
+        number: 5,
+        generation: 0,
+    };
+    let mut drawn = document(2, 2, "", &[(entries, &data)]);
+    assert!(drawn.stream(reference).is_err());
+    drawn.render_page(0, 1.0).unwrap();
+}
+
+/// Pack a string of `0` and `1` characters into bytes.
+fn pack_bits(bits: &str) -> Vec<u8> {
+    bits.as_bytes()
+        .chunks(8)
+        .map(|chunk| {
+            let mut byte = 0_u8;
+            for (index, &bit) in chunk.iter().enumerate() {
+                byte |= u8::from(bit == b'1') << (7 - index);
+            }
+            byte
+        })
+        .collect()
+}
+
+#[test]
+fn fax_rows_with_very_many_changes_decode_in_linear_time() {
+    // The first row is 50,000 horizontal codes, each a white pixel then a
+    // black one, so it has 100,000 color changes. The second row passes
+    // over them two at a time, which looks for the next change 50,000
+    // times; starting each search at the first change makes that quadratic.
+    let columns = 100_000;
+    let mut bits = "001000111010".repeat(columns / 2);
+    bits.push_str(&"0001".repeat(columns / 2));
+    let data = pack_bits(&bits);
+    let entries = format!(
+        "/Width {columns} /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 1 \
+         /Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns {columns} /Rows 2 >>"
+    );
+    let mut drawn = document(16, 8, "", &[(&entries, &data)]);
+    let reference = plain_open_pdf_engine::ObjectReference {
+        number: 5,
+        generation: 0,
+    };
+    let rows = drawn.stream(reference).unwrap().unwrap();
+    assert_eq!(rows.len(), 2 * columns.div_ceil(8));
+    // The first row alternates white and black pixels, black being zero.
+    assert_eq!(rows[0], 0b1010_1010);
+}
+
+#[test]
+fn images_that_mask_themselves_or_each_other_still_draw() {
+    let pixels = [100_u8; 16];
+    let own = "/Width 4 /Height 4 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask 5 0 R";
+    let mut drawn = document(4, 4, "", &[(own, &pixels)]);
+    let image = drawn.render_page(0, 1.0).unwrap();
+    // The mask that is the image itself is left out, so the image is opaque.
+    assert_eq!(image.pixel(2, 2).unwrap(), [100, 100, 100, 255]);
+
+    // A chain of images, each the soft mask of the one before, which ends
+    // by masking the first one again, is read three images deep.
+    let chain: Vec<String> = (0..9)
+        .map(|index| {
+            format!(
+                "/Width 4 /Height 4 /ColorSpace /DeviceGray /BitsPerComponent 8 /SMask {} 0 R",
+                5 + (index + 1) % 9
+            )
+        })
+        .collect();
+    let images: Vec<(&str, &[u8])> = chain
+        .iter()
+        .map(|entries| (entries.as_str(), pixels.as_slice()))
+        .collect();
+    let mut drawn = document(4, 4, "", &images);
+    drawn.render_page(0, 1.0).unwrap();
+}
+
+#[test]
+fn a_devicen_image_with_more_colorants_than_the_format_allows_is_left_out() {
+    let names = "/A ".repeat(40);
+    let entries = format!(
+        "/Width 2 /Height 2 /ColorSpace [/DeviceN [{names}] /DeviceGray << /FunctionType 2 /Domain [0 1] /N 1 >>] \
+         /BitsPerComponent 8"
+    );
+    let data = vec![255_u8; 2 * 2 * 40];
+    let mut drawn = document(2, 2, "", &[(&entries, &data)]);
+    let image = drawn.render_page(0, 1.0).unwrap();
+    assert_eq!(image.pixel(1, 1).unwrap()[..3], WHITE);
+}

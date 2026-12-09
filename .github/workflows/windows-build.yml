@@ -64,7 +64,8 @@ jobs:
         if: steps.script.outputs.exists == 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: "3.14"
+          # The version is set once, by requires-python in the project.
+          python-version-file: platform/windows/pyproject.toml
 
       - name: Create virtual environment
         if: steps.script.outputs.exists == 'true'

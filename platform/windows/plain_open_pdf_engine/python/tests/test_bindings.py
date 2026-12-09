@@ -141,7 +141,15 @@ def test_redacts_an_area() -> None:
     # A font without widths that is not a standard one gets half its size
     # for each glyph: 5 points, so "World" starts at 130.
     result = document.redact(0, [(128, 695, 160, 710)])
-    assert result == {"glyphs": 5, "images": 0, "graphics": 0, "kept_images": 0}
+    assert result == {
+        "glyphs": 5,
+        "images": 0,
+        "graphics": 0,
+        "kept_images": 0,
+        "still_used": 0,
+        "annotations": 0,
+        "kept_forms": 0,
+    }
     assert document.page_text(0).strip() == "Hello"
     assert b"1 1 1 rg" in document.page_content(0)
     assert document.redact(0, [(0, 0, 10, 10)], fill=None)["glyphs"] == 0
@@ -371,3 +379,46 @@ def test_a_same_size_change_with_the_same_time_is_read(sample: bytes, tmp_path) 
     os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
     assert engine.Document.open(path).information()["title"] == "Sampla"
     assert held.information()["title"] == "Sample"
+
+
+def test_ocr_line_is_cut_and_read() -> None:
+    from pathlib import Path
+
+    # A 100 by 40 page with dark upright strokes where a line of text would
+    # be, each 2 pixels wide and 6 apart.
+    page = bytearray([230]) * 4000
+    for row in range(12, 28):
+        for column in range(20, 80, 6):
+            page[row * 100 + column : row * 100 + column + 2] = bytes([40]) * 2
+    width, line = engine.ocr_normalized_line(100, 40, bytes(page), 20, 12, 76, 28)
+    # The box is 56 by 16; with its margin, 59.2 by 19.2, scaled to 32 high.
+    assert width == 99
+    assert len(line) == width * 32
+    assert min(line) == 0 and max(line) == 255
+
+    model = Path(__file__).parents[3] / "plain_ocr_engine/tests/golden"
+    recognizer = engine.OcrRecognizer((model / "random-1.pocr").read_bytes())
+    assert recognizer.model_id == "random-1"
+    assert recognizer.line_height == 32
+    assert recognizer.characters.startswith(" !")
+    text, symbols = recognizer.recognize_line(width, line)
+    assert len(text) == len(symbols)
+    for character, start, end, confidence in symbols:
+        assert character in recognizer.characters
+        assert 0 <= start < end <= width + 3
+        assert 0.0 < confidence <= 1.0
+
+    # A page with one line of strokes: the line is found where it is.
+    lines = recognizer.recognize_page(100, 40, bytes(page))
+    assert len(lines) <= 1
+    for block, (left, top, right, bottom), words in lines:
+        assert block == 0
+        assert (left, top) == (20, 12)
+        assert (right, bottom) == (76, 28)
+        assert all(word[0] for word in words)
+    assert recognizer.recognize_page(100, 40, bytes([255]) * 4000) == []
+
+    with pytest.raises(engine.PdfError):
+        engine.OcrRecognizer(b"not a model")
+    with pytest.raises(engine.PdfError):
+        engine.ocr_normalized_line(100, 40, bytes(page), 20, 12, 20, 28)

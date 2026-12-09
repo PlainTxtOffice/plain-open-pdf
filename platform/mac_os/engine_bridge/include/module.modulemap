@@ -1,0 +1,4 @@
+module PlainOpenPDFBridge {
+    header "plain_open_pdf_bridge.h"
+    export *
+}

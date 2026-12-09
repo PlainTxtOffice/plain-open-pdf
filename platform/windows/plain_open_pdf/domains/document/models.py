@@ -31,6 +31,33 @@ class PdfOcrPageResult:
 
 
 @dataclass(slots=True, frozen=True)
+class PdfRedactionReport:
+    """What one redaction removed, and what it could only cover.
+
+    Attributes:
+        annotations: Annotations removed because they reached into an area.
+        kept_images: Images partly inside an area that could not be edited
+            and stay whole in the file under the fill.
+        still_used: Images and graphics removed from the page that stay in
+            the file because another page still shows them.
+        kept_forms: Groups of content the engine did not read, because the
+            page nests them too deeply or draws too many, which stay whole
+            in the file under the fill.
+
+    """
+
+    annotations: int = 0
+    kept_images: int = 0
+    still_used: int = 0
+    kept_forms: int = 0
+
+    @property
+    def left_in_file(self) -> int:
+        """Return how many covered items the saved file still holds."""
+        return self.kept_images + self.still_used + self.kept_forms
+
+
+@dataclass(slots=True, frozen=True)
 class PdfTextSpan:
     """One run of text sharing a font, size, and colour on a page.
 

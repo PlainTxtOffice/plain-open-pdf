@@ -180,6 +180,8 @@ class MainWindow(
         _print_action: QAction
         _properties_action: QAction
         _close_tab_action: QAction
+        _remember_passwords_action: QAction
+        _forget_passwords_action: QAction
         _exit_action: QAction
         _history_back_shortcut_action: QAction
         _history_forward_shortcut_action: QAction
@@ -349,7 +351,7 @@ class MainWindow(
 
     def _configure_window_shell(self) -> None:
         """Configure the top-level window frame."""
-        self.setWindowTitle("Plain Open PDF")
+        self.setWindowTitle("PlainOpenPDF")
         self.resize(1100, 800)
 
     def _render_device_pixel_ratio(self) -> float:
@@ -697,6 +699,12 @@ class MainWindow(
 
         self._ocr_cache.save_results(source_path, self._document.ocr_results())
 
+    def _move_document_ocr_cache(self, *, source_path: Path) -> None:
+        """Keep OCR results under the document's new path, not its old one."""
+        self._ocr_cache.discard_results(source_path)
+        if self._document.ocr_results():
+            self._persist_document_ocr_cache()
+
     def _prompt_for_document_password(
         self,
         *,
@@ -828,6 +836,23 @@ class MainWindow(
         self._persist_document_ocr_cache()
         self.statusBar().showMessage(f"Saved {source_path}", 5000)
         logger.info("Saved PDF.")
+        self._warn_about_objects_left_out()
+
+    def _warn_about_objects_left_out(self) -> None:
+        """Say when a save had to leave damaged parts of the PDF out."""
+        count = self._document.objects_left_out_by_save
+        if not count:
+            return
+        logger.warning("Saved without %d unreadable objects.", count)
+        part_word = "part" if count == 1 else "parts"
+        QMessageBox.warning(
+            self,
+            "PlainOpenPDF",
+            f"The PDF was saved, but {count} damaged {part_word} of it "
+            "could not be read and are not in the saved file.\n\n"
+            "Pages that showed correctly here are not affected. Keep a "
+            "copy of the original if you may need what was damaged.",
+        )
 
     def _save_as(self) -> None:
         if not self._document.has_document():
@@ -863,6 +888,7 @@ class MainWindow(
         self._persist_document_ocr_cache()
         self.statusBar().showMessage(f"Saved as {chosen_path}", 5000)
         logger.info("Saved PDF as a new file.")
+        self._warn_about_objects_left_out()
 
     def _edit_document_properties(self) -> None:
         """Prompt for and update the active PDF's editable metadata."""
@@ -1074,7 +1100,7 @@ class MainWindow(
 
     def _show_error(self, message: str) -> None:
         logger.error("%s", message)
-        QMessageBox.critical(self, "Plain Open PDF", message)
+        QMessageBox.critical(self, "PlainOpenPDF", message)
 
     def _show_about_dialog(self) -> None:
         show_about_plain_open_pdf_dialog(self)

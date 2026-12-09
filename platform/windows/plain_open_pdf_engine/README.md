@@ -41,8 +41,22 @@ Opening a document covers:
   Group 4 data from the Windows TIFF encoder decode exactly as PyMuPDF
   decodes them; Group 3 two-dimensional data is not yet tested against
   another decoder.
-- `JPXDecode` and `JBIG2Decode` report `Unsupported`; they are left out of
-  the first complete version.
+- `JBIG2Decode` (ITU-T T.88), with its optional `/JBIG2Globals` stream,
+  decoded to one bit for each pixel: generic regions, arithmetic coded with
+  each of the four templates or fax coded; symbol dictionaries and text
+  regions, arithmetic or Huffman coded; generic refinement regions; and
+  pattern dictionaries with halftone regions. Streams built by the crate's
+  own test encoders decode as Ghostscript, Xpdf, and Poppler decode them,
+  wherever those support the feature, and the 292 pages of a scan from
+  Acrobat's Paper Capture, all generic regions, decode exactly as Xpdf
+  decodes them. The other kinds of region are not yet tested on documents
+  from other encoders. An image whose dictionary gives a size other than
+  its data's is cut or filled out with white to the dictionary's size. The
+  color extensions
+  and the generic region templates with twelve adaptive pixels (T.88
+  amendments 2 and 3) report `Unsupported`.
+- `JPXDecode` reports `Unsupported`; it is left out of the first complete
+  version.
 - Page attributes inherited through the page tree. A page with no usable media
   box is US Letter, and the crop box is clipped to the media box.
 - Repair: when the cross-reference data is missing, damaged, or leads to no
@@ -375,7 +389,11 @@ even when the first integer fits. Integers use `i64`; real numbers use finite
 `u32` object number and `u16` generation. These are implementation limits, not
 claims of complete PDF conformance.
 
-The crate has no third-party dependencies.
+The crate's only third-party dependency is
+[getrandom](https://crates.io/crates/getrandom), licensed under MIT or
+Apache-2.0. It reads the operating system's random source for encryption keys,
+salts, and initialization vectors. On Windows it brings in one more crate,
+`cfg-if`, under the same licenses.
 
 ## Build and validate
 
@@ -388,6 +406,9 @@ cargo test --offline
 cargo fmt --check
 cargo clippy --offline --all-targets -- -D warnings
 ```
+
+On a new machine, run `cargo fetch` once to download getrandom; the `--offline`
+commands then work without network access.
 
 Cargo writes generated outputs to the ignored `target/` directory. Commit
 `Cargo.lock` to keep development builds reproducible. The crate is not enabled
@@ -446,7 +467,7 @@ document.set_page_rotation(0, 90)
 document.insert_blank_page(0, 612, 792)
 document.break_page(1, 300)  # what is below 300 points moves to a new page
 removed = document.redact(0, [(100, 700, 200, 720)])  # white fill by default
-print(removed)  # {"glyphs": ..., "images": ..., "graphics": ..., "kept_images": ...}
+print(removed)  # counts by "glyphs", "images", "graphics", "annotations", ...
 size = 11
 while engine.text_width("New text", "helv", size) > 80:  # PyMuPDF's names work too
     size -= 0.5
