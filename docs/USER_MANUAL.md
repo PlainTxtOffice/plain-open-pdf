@@ -37,7 +37,7 @@ can change before they are released.
 
 | Requirement | Verified Value | Notes |
 | --- | --- | --- |
-| Operating system | Windows x64 (64-bit) | Linux (in development) is built for Ubuntu 24.04 x86-64 and needs a graphical desktop; it is meant to run under X11 or XWayland. macOS (in development) needs macOS 27.2 or later on a Mac with Apple silicon, the only version it has been tested on so far, and has no public download yet. |
+| Operating system | Windows x64 (64-bit) | Linux (in development) is built for Ubuntu 24.04 x86-64 and needs a graphical desktop; it is meant to run under X11 or XWayland. macOS (in development) needs macOS 27.0 or later on a Mac with Apple silicon, the oldest version it has been tested on so far, and has no public download yet. |
 | Python | Not needed for the Windows downloads | The installer and the portable executable include everything Plain Open PDF needs to run. |
 | OCR engine | Built in on Windows and macOS; Tesseract, optional, on Linux | On Windows, from version 1.3.0, text recognition is part of the app, reads English, and needs nothing installed. On macOS (in development), text recognition is part of the app too, with the same engine. On Linux (in development), the OCR actions stay disabled unless a Tesseract backend is found on the system. Plain Open PDF looks there for the path in the `TESSERACT_CMD` environment variable, then for `tesseract` on `PATH`. |
 <!-- Verified from: platform/linux/README.md; platform/linux/plain_open_pdf/adapters/ocr/tesseract.py [_find_tesseract_executable]; README.md; GitHub release v1.0.1 notes; platform/windows/scripts/nuitka/onefile.ps1; platform/windows/scripts/advanced_installer/README.md; platform/windows/plain_open_pdf/adapters/ocr/engine.py [create_engine_ocr_backend]; platform/windows/plain_open_pdf/main.py [_create_default_ocr_backend]; platform/windows/plain_ocr_engine/README.md; platform/windows/pyproject.toml -->
@@ -133,7 +133,7 @@ and macOS notes in this manual describe the apps as they are being built.
 ### macOS (in development)
 
 PlainOpenPDF for macOS is written for the Mac and uses the same PDF and text
-recognition engine as the Windows app. It needs macOS 27.2 or later on a Mac
+recognition engine as the Windows app. It needs macOS 27.0 or later on a Mac
 with Apple silicon; older versions have not been tested yet. Its source can be
 built with Xcode; see `platform/mac_os/README.md` in the repository.
 

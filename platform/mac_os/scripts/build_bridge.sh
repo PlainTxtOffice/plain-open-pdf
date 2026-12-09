@@ -21,7 +21,7 @@ export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/Library/Caches/plain-open-pdf
 
 # The app's minimum macOS version; keep it equal to MACOSX_DEPLOYMENT_TARGET
 # in the Xcode project. scripts/ci.sh sets a lower one to test an older Mac.
-export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-27.2}"
+export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-27.0}"
 
 cd "$bridge"
 cargo build --release --locked --target "$target"

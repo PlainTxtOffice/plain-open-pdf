@@ -26,8 +26,8 @@ open PlainOpenPDF.xcodeproj
 `build_bridge.sh` compiles the Rust bridge in `engine_bridge/` and writes
 `Frameworks/PlainOpenPDFBridge.xcframework`, which the app links. Run it again
 after changing the bridge or the engines under `platform/windows/`. Then build
-and run the `PlainOpenPDF` scheme in Xcode. The minimum system is macOS 27.2,
-the only version the app has been tested on so far.
+and run the `PlainOpenPDF` scheme in Xcode. The minimum system is macOS 27.0,
+the oldest version its tests have passed on.
 
 ## Checks
 
