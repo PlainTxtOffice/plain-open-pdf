@@ -13,7 +13,7 @@ from plain_open_pdf.gui.models.window_state import OcrState, SearchState
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from PySide6.QtGui import QAction
+    from PySide6.QtGui import QAction, QWheelEvent
     from PySide6.QtWidgets import QLineEdit, QWidget
 
     from plain_open_pdf.application.document.session import PdfDocument
@@ -21,6 +21,27 @@ if TYPE_CHECKING:
         RenderGenerations,
         SyncGuards,
     )
+
+
+class DocumentTabBar(QTabBar):
+    """Document tabs that switch on the mouse wheel only when asked to.
+
+    - Qt's tab bar switches tabs on every wheel movement, with or without
+      Ctrl, so a zoom gesture that strays onto the tabs changed the
+      document. The wheel is ignored here unless the option is on.
+    """
+
+    def __init__(self) -> None:
+        """Create the tab bar with wheel switching off."""
+        super().__init__()
+        self.wheel_switches_tabs = False
+
+    def wheelEvent(self, event: QWheelEvent) -> None:  # noqa: N802
+        """Switch tabs on the wheel when the option is on, else do nothing."""
+        if self.wheel_switches_tabs:
+            super().wheelEvent(event)
+            return
+        event.accept()
 
 
 class _DocumentTabsHost(Protocol):
@@ -37,7 +58,9 @@ class _DocumentTabsHost(Protocol):
     _search_input: QLineEdit
     _single_page_view_enabled: bool
     _single_page_view_action: QAction
-    _document_tabs: QTabBar
+    _document_tabs: DocumentTabBar
+
+    def _persist_pane_visibility_settings(self) -> None: ...
     _document_tabs_toolbar: QToolBar
 
     def _new_document_reader(self) -> PdfDocument: ...
@@ -124,7 +147,7 @@ class DocumentTabsMixin:
 
     def _build_document_tabs(self: _DocumentTabsHost) -> None:
         """Build the document tabs row shown beneath the main tool bar."""
-        document_tabs = QTabBar()
+        document_tabs = DocumentTabBar()
         document_tabs.setDocumentMode(True)
         document_tabs.setDrawBase(False)
         document_tabs.setExpanding(False)
@@ -144,6 +167,15 @@ class DocumentTabsMixin:
         window = cast("QMainWindow", self)
         window.addToolBarBreak(Qt.ToolBarArea.TopToolBarArea)
         window.addToolBar(Qt.ToolBarArea.TopToolBarArea, tabs_toolbar)
+
+    def _set_switch_tabs_with_wheel(
+        self: _DocumentTabsHost,
+        *,
+        enabled: bool,
+    ) -> None:
+        """Turn tab switching by mouse wheel on or off, and remember it."""
+        self._document_tabs.wheel_switches_tabs = enabled
+        self._persist_pane_visibility_settings()
 
     def _initialize_document_tabs(self: _DocumentTabsHost) -> None:
         """Seed the shell with one empty tab session."""

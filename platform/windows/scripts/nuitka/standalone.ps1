@@ -128,7 +128,7 @@ function Get-SigningThumbprint {
 function Get-NuitkaArguments {
     param($Configuration, [string]$ConsoleMode, [string[]]$CompilerArguments, [int]$Jobs,
           [string]$Lto, [switch]$LowMemory, [switch]$ShowBackendCommands, [switch]$Commercial, [switch]$DebugBuild,
-          [string]$Thumbprint)
+          [string]$Thumbprint, [string]$ProtectionPlugin, [string]$Salt)
     $arguments = @(
         '-m', 'nuitka', '--enable-plugin=pyside6', "--windows-console-mode=$ConsoleMode",
         '--assume-yes-for-downloads', "--jobs=$Jobs", "--lto=$Lto",
@@ -150,9 +150,10 @@ function Get-NuitkaArguments {
     if ($LowMemory) { $arguments += '--low-memory' }
     if ($ShowBackendCommands) { $arguments += '--show-scons' }
     if ($Commercial) {
-        $arguments += @(
-            '--enable-plugin=data-hiding'
-        )
+        $arguments += "--enable-plugin=$ProtectionPlugin"
+        # The protection plug-in also encrypts tracebacks unless told not to.
+        if ($ProtectionPlugin -eq 'protection') { $arguments += '--no-encrypt-tracebacks' }
+        if ($Salt) { $arguments += "--data-hiding-salt-value=$Salt" }
     }
     if ($Commercial -and -not $DebugBuild) {
         $arguments += '--enable-plugin=anti-debugger'
@@ -214,7 +215,7 @@ function Stop-RunningOutput {
 }
 
 function Invoke-Nuitka {
-    param($Configuration, [string[]]$NuitkaArguments, [string]$ProjectRoot)
+    param($Configuration, [string[]]$NuitkaArguments, [string]$ProjectRoot, [string]$Salt)
     $null = New-Item -ItemType Directory -Path $Configuration.Output -Force
     [IO.Directory]::CreateDirectory((Split-Path $Configuration.Report)) | Out-Null
     $logPath = Join-Path $Configuration.Output "nuitka-$($Configuration.Variant)-build.log"
@@ -223,8 +224,9 @@ function Invoke-Nuitka {
     try {
         $pythonPath = $Configuration.Python
         # Native stderr becomes ErrorRecord objects; display their text normally.
+        # Nuitka prints its options, so keep the salt out of the output and log.
         & $pythonPath @NuitkaArguments 2>&1 |
-            ForEach-Object { $_.ToString() } |
+            ForEach-Object { if ($Salt) { $_.ToString().Replace($Salt, '***') } else { $_.ToString() } } |
             Tee-Object -FilePath $logPath | Out-Host
         $nuitkaExitCode = $LASTEXITCODE
         if ($nuitkaExitCode -ne 0) { throw "Nuitka failed with exit code $nuitkaExitCode. See $logPath." }
@@ -299,9 +301,32 @@ function Test-CommercialNuitka {
     param([string]$PythonPath)
     $plugins = & $PythonPath -m nuitka --plugin-list 2>&1
     if ($LASTEXITCODE -ne 0) { throw 'Cannot list Nuitka plugins. Install Nuitka in the selected interpreter.' }
-    $commercial = [bool]($plugins -match '\bdata-hiding\b')
-    if (-not $commercial) { Write-Warning 'Nuitka Commercial was not detected; program constants are not encrypted.' }
-    return $commercial
+    # Nuitka Commercial lists data-hiding up to 4.3. From 4.4.2 that plug-in is
+    # gone and its options belong to protection. Match the name at the start of
+    # a line: other plug-ins' lines end with "(commercial, protection)".
+    $pluginText = $plugins -join "`n"
+    $protectionPlugin = ''
+    foreach ($name in 'data-hiding', 'protection') {
+        if (-not $protectionPlugin -and $pluginText -match ('(?m)^\s*{0}(?:\s|$)' -f $name)) {
+            $protectionPlugin = $name
+        }
+    }
+    if (-not $protectionPlugin) { Write-Warning 'Nuitka Commercial was not detected; program constants are not encrypted.' }
+    return $protectionPlugin
+}
+
+function Get-ProtectionSalt {
+    param([string]$ProtectionPlugin, [switch]$Sign)
+    if (-not $ProtectionPlugin) { return '' }
+    $salt = $env:NUITKA_DATA_HIDING_SALT
+    if (-not $salt) { $salt = [Environment]::GetEnvironmentVariable('NUITKA_DATA_HIDING_SALT', 'User') }
+    if ($salt) {
+        if ($salt -notmatch '^[0-9A-Za-z]{16,}$') { throw 'NUITKA_DATA_HIDING_SALT must be at least 16 letters and digits.' }
+        return $salt
+    }
+    if ($Sign) { throw '-Sign needs NUITKA_DATA_HIDING_SALT, your own salt for constant protection. See scripts/nuitka/README.md.' }
+    Write-Warning "NUITKA_DATA_HIDING_SALT is not set: constants are protected with Nuitka's default salt."
+    return ''
 }
 
 $ErrorActionPreference = 'Stop'
@@ -314,10 +339,12 @@ Write-Host "Building $($config.Title): $variant"
 if ($UseCurrentDefaultPaths) {
     throw 'Plain Open PDF has no bundled defaults file, so -UseCurrentDefaultPaths is unsupported; live settings are never bundled.'
 }
-$Commercial = Test-CommercialNuitka $config.Python
+$protectionPlugin = Test-CommercialNuitka $config.Python
+$Commercial = [bool]$protectionPlugin
 # Build the PDF engine into the build interpreter, where Nuitka finds it.
 $engineArguments = @{ PythonExecutable = $config.Python }
 if ($Sign -and $Console) { throw 'Debug builds are never signed.' }
+$salt = Get-ProtectionSalt $protectionPlugin -Sign:$Sign
 $thumbprint = if ($Sign) { Get-SigningThumbprint -Commercial:$Commercial } else { '' }
 # Nuitka signs only the executable, so a signed release also signs the engine
 # module it bundles.
@@ -327,9 +354,10 @@ Show-PersistedData $config -ResetRuntimeDefaults:$ResetRuntimeDefaults
 $consoleMode = if ($Console) { 'force' } else { 'disable' }
 $compilerArguments = Get-CompilerArguments $config $Compiler $MsvcVersion
 $nuitkaArguments = @(Get-NuitkaArguments $config $consoleMode $compilerArguments $Jobs $Lto `
-    -LowMemory:$LowMemory -ShowBackendCommands:$ShowBackendCommands -Commercial:$Commercial -DebugBuild:$Console -Thumbprint $thumbprint)
+    -LowMemory:$LowMemory -ShowBackendCommands:$ShowBackendCommands -Commercial:$Commercial -DebugBuild:$Console -Thumbprint $thumbprint `
+    -ProtectionPlugin $protectionPlugin -Salt $salt)
 $nuitkaArguments += @('--standalone', 'plain_open_pdf/main.py')
-Invoke-Nuitka $config $nuitkaArguments $projectRoot
+Invoke-Nuitka $config $nuitkaArguments $projectRoot $salt
 $distPath = Join-Path $config.Output 'main.dist'
 Invoke-PrivacyScan $config $projectRoot $distPath
 $validateScript = Join-Path $PSScriptRoot 'validate_release.ps1'

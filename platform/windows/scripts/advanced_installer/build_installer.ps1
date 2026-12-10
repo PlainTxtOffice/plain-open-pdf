@@ -42,11 +42,15 @@ print(json.dumps(dict(slug=project["name"], version=project["version"],
         $metadata.title.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0) {
         throw 'Invalid project name, packaging title, or company-name.'
     }
-    $publisherSlug = ($metadata.company.ToLowerInvariant() -replace '[^a-z0-9]+', '-').Trim('-')
-    if ($publisherSlug -notmatch '^[a-z0-9]+(?:-[a-z0-9]+)*$') {
-        throw 'The publisher must produce a nonempty lowercase installation slug.'
+    # Install under Program Files\Plain Text Office\<PascalCase app name>:
+    # the company name without "LLC", then the title without spaces.
+    $publisherFolder = ($metadata.company -replace '\s+LLC$', '').Trim()
+    $appFolder = $metadata.title -replace '\s', ''
+    if (-not $publisherFolder -or -not $appFolder -or
+        $publisherFolder.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0) {
+        throw 'The company name and title must produce an installation folder.'
     }
-    $metadata | Add-Member -NotePropertyName PublisherSlug -NotePropertyValue $publisherSlug
+    $metadata | Add-Member -NotePropertyName InstallFolder -NotePropertyValue ($publisherFolder + '\' + $appFolder)
     return $metadata
 }
 
@@ -138,10 +142,10 @@ function Assert-InstallerProject {
         throw 'AIP output must be ExeInside.'
     }
     $prefix = if ($Architecture -eq 'x64') { '[ProgramFiles64Folder]' } else { '[ProgramFilesFolder]' }
-    # Keep the established display-name paths on upgrades. Only new AIPs use slugs.
+    # Installs go to Plain Text Office\<PascalCase name>. The shortcut folder keeps
+    # its established display name; only new AIPs use the slug.
     $folders = @{
-        SET_APPDIR = @(($prefix + '[Manufacturer]\[ProductName]'),
-            ($prefix + $Metadata.PublisherSlug + '\' + $Metadata.slug))
+        SET_APPDIR = @(($prefix + $Metadata.InstallFolder))
         SET_SHORTCUTDIR = @('[ProgramMenuFolder][ProductName]',
             ('[ProgramMenuFolder]' + $Metadata.slug))
     }
@@ -281,7 +285,7 @@ if (-not (Test-Path -LiteralPath $projectFile)) {
         @('/SetProperty', "Manufacturer=$($metadata.company)"),
         @('/SetProperty', 'ALLUSERS=1'),
         @('/SetPackageType', $architecture, '-buildname', $buildName),
-        @('/SetAppdir', '-buildname', $buildName, '-path', ($programFiles + $metadata.PublisherSlug + '\' + $metadata.slug)),
+        @('/SetAppdir', '-buildname', $buildName, '-path', ($programFiles + $metadata.InstallFolder)),
         @('/SetShortcutdir', '-buildname', $buildName, '-path', ('[ProgramMenuFolder]' + $metadata.slug)),
         @('/NewSync', 'APPDIR', $SourceDirectory, '-existingfiles', 'keep'),
         @('/RefreshSync', 'APPDIR'),
@@ -339,3 +343,7 @@ Write-Host "Signature: $signature"
 if ($Sign -and $signature -ne 'Valid') {
     throw 'The installer is not signed. Enable signing on the AIP Digital Signature page; see the README.'
 }
+# Keep the current and the previous version of each build output; see
+# scripts/clean_builds.ps1.
+$cleanup = Join-Path $PSScriptRoot '..\clean_builds.ps1'
+if (Test-Path -LiteralPath $cleanup) { & $cleanup }

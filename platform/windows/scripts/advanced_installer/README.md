@@ -65,7 +65,7 @@ relative to the AIP so the checkout can move.
 ## Installation and upgrades
 
 The installer installs Plain Open PDF per machine under
-`[ProgramFiles64Folder][Manufacturer]\[ProductName]` for x64, or the
+`[ProgramFiles64Folder]Plain Text Office\PlainOpenPDF` for x64, or the
 corresponding 32-bit Program Files folder for x86. It requires elevation and
 creates one Start menu shortcut. Running the application does not require
 elevation. Application data stays in `%LOCALAPPDATA%/plain-open-pdf`; uninstall
@@ -80,14 +80,13 @@ product. Increment the version for every distributed update. Do not regenerate
 the AIP or use this synchronization workflow for patches or overlapping
 upgrades.
 
-The persistent AIP installs to display-name paths built from `[ProductName]`, so
-the installation and Start menu folders are now named Plain Open PDF; the major
-upgrade removes the folders of an installed Open PDF first. Only newly
-initialized test or first-release projects use
-`[ProgramFiles64Folder]plain-text-office-llc\plain-open-pdf` and
-`[ProgramMenuFolder]plain-open-pdf` (with the 32-bit Program Files prefix for
-x86). Creating an isolated test project never replaces the persistent release
-AIP.
+The installation folder is `Plain Text Office\PlainOpenPDF`: the company name
+without "LLC", then the app name in PascalCase. Versions up to 2026-12-09
+installed to `Plain Text Office LLC\PlainOpenPDF`; the major upgrade removes
+that folder first. The persistent AIP keeps its Start menu folder built from
+`[ProductName]`. Only newly initialized test or first-release projects use
+`[ProgramMenuFolder]plain-open-pdf` instead. Creating an isolated test project
+never replaces the persistent release AIP.
 
 Setup and Installed Apps both use `assets/plain_open_pdf.ico`, the same source
 as Nuitka. Both references are refreshed through Advanced Installer's supported

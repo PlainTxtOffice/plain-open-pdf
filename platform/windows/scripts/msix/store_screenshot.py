@@ -25,13 +25,21 @@ import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QSize, QSizeF, Qt, QThreadPool
-from PySide6.QtGui import QGuiApplication, QPageSize, QPdfWriter, QTextDocument
+from PySide6.QtCore import QMarginsF, QRectF, QSize, QSizeF, Qt, QThreadPool
+from PySide6.QtGui import (
+    QGuiApplication,
+    QImage,
+    QPageSize,
+    QPainter,
+    QPdfWriter,
+    QTextDocument,
+)
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 import plain_open_pdf.gui.views.root_window.window as window_module
 import plain_open_pdf_engine
+from plain_open_pdf.adapters.ocr.engine import create_engine_ocr_backend
 from plain_open_pdf.gui.app import MainWindow
 from plain_open_pdf.gui.views.rendering.page_surface import PageSurfaceLabel
 
@@ -41,6 +49,12 @@ if TYPE_CHECKING:
 _SAMPLES = Path(__file__).parent / "store_samples"
 _REPORT = "Annual Report 2026.pdf"
 _OTHER_DOCUMENTS = ("Planting Calendar.pdf", "Volunteer Handbook.pdf")
+#: The sample that the `ocr` scene turns into a scanned page.
+_SCAN_SOURCE = "volunteer-handbook.html"
+_SCAN = "Scanned Handbook.pdf"
+#: A scan's resolution in dots per inch, and how far its page is turned.
+_SCAN_DPI = 300
+_SCAN_TURN_DEGREES = 0.6
 _WINDOW_SIZE = QSize(1280, 800)
 #: A4 in points. The samples give their lengths in px, so one px is a point.
 _PAGE_SIZE = QSizeF(595, 842)
@@ -278,6 +292,79 @@ def _pages(window: MainWindow) -> None:
     )
 
 
+def _write_scan(path: Path) -> None:
+    """Write the first page of a sample as a scan: one gray image, no text.
+
+    - The page is drawn slightly turned on off-white paper, as a scanner
+      gives it, so the PDF has no text until the app recognizes it.
+    """
+    document = QTextDocument()
+    document.setDefaultStyleSheet(
+        (_SAMPLES / "style.css").read_text(encoding="utf-8"),
+    )
+    document.setHtml((_SAMPLES / _SCAN_SOURCE).read_text(encoding="utf-8"))
+    document.setPageSize(_PAGE_SIZE)
+    frame_format = document.rootFrame().frameFormat()
+    frame_format.setMargin(_PAGE_MARGIN)
+    document.rootFrame().setFrameFormat(frame_format)
+    scale = _SCAN_DPI / 72
+    width = round(_PAGE_SIZE.width() * scale)
+    height = round(_PAGE_SIZE.height() * scale)
+    image = QImage(width, height, QImage.Format.Format_RGB32)
+    image.fill(0xFFF6F4EE)
+    painter = QPainter(image)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+    painter.translate(width / 2, height / 2)
+    painter.rotate(_SCAN_TURN_DEGREES)
+    painter.translate(-width / 2, -height / 2)
+    painter.scale(scale, scale)
+    document.drawContents(
+        painter,
+        QRectF(0, 0, _PAGE_SIZE.width(), _PAGE_SIZE.height()),
+    )
+    painter.end()
+    image = image.convertToFormat(QImage.Format.Format_Grayscale8)
+    writer = QPdfWriter(str(path))
+    writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
+    writer.setPageMargins(QMarginsF(0, 0, 0, 0))
+    writer.setResolution(_SCAN_DPI)
+    writer.setTitle("Scanned Handbook")
+    page_painter = QPainter(writer)
+    page_painter.drawImage(QRectF(0, 0, writer.width(), writer.height()), image)
+    page_painter.end()
+    del writer  # Finishes the file before the engine opens it.
+
+
+def _ocr(window: MainWindow) -> None:
+    """Recognize the text of a scanned page and show it in the text pane.
+
+    - The scan opens in a second tab with the app's own OCR engine, as
+      `Recognize Text on This Page` uses it.
+    - Unavailable when the engine returns no text.
+    """
+    report_path = window._document.source_path
+    if report_path is None:
+        msg = "The report is not open."
+        raise ValueError(msg)
+    scan_path = report_path.with_name(_SCAN)
+    _write_scan(scan_path)
+    window._ocr_backend = create_engine_ocr_backend()
+    window._open_path_in_tab(scan_path)
+    window._text_pane_action.setChecked(True)
+    _show_page(window, 1)
+    window._run_ocr_for_current_page()
+    for _ in range(600):
+        QTest.qWait(100)
+        if not window._ocr.active:
+            break
+    _settle(window)
+    if not window._document.ocr_results():
+        msg = "text recognition returned no text"
+        raise _SceneUnavailableError(msg)
+    _show_page(window, 1)
+
+
 def _notes(window: MainWindow) -> None:
     """Type plain-text notes into the notes pane."""
     window._notes_pane_action.setChecked(True)
@@ -292,6 +379,7 @@ _SCENES: dict[str, Callable[[MainWindow], None]] = {
     "redact": _redact,
     "pages": _pages,
     "notes": _notes,
+    "ocr": _ocr,
 }
 
 

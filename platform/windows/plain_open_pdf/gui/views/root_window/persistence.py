@@ -37,6 +37,7 @@ class _PersistenceHost(Protocol):
     _bookmarks_left_side_action: QAction
     _thumbnails_left_side_action: QAction
     _remember_passwords_action: QAction
+    _switch_tabs_with_wheel_action: QAction
 
     def statusBar(self) -> QStatusBar: ...  # noqa: N802
     def _apply_text_selection_mode(self) -> None: ...
@@ -57,6 +58,9 @@ class PersistenceMixin:
             self._notes_pane_action.setChecked(settings.notes_visible)
             self._remember_passwords_action.setChecked(
                 settings.remember_passwords,
+            )
+            self._switch_tabs_with_wheel_action.setChecked(
+                settings.switch_tabs_with_wheel,
             )
             self._is_text_selection_mode = True
             self._browse_mouse_mode_action.setChecked(True)
@@ -84,6 +88,9 @@ class PersistenceMixin:
             text_selection_mode=self._is_text_selection_mode,
             thumbnails_on_left=self._thumbnails_on_left,
             remember_passwords=self._remember_passwords_action.isChecked(),
+            switch_tabs_with_wheel=(
+                self._switch_tabs_with_wheel_action.isChecked()
+            ),
         )
         self._persistence.save_preferences(settings.as_dict())
 

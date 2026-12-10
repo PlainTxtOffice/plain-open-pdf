@@ -9,6 +9,7 @@ from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parents[1]
 POWERSHELL = shutil.which("pwsh")
+SALT = "Salt0123456789abcdef"
 
 COMPILER = '''import json, os, subprocess, sys
 from pathlib import Path
@@ -18,8 +19,17 @@ if args[:2] == ["-m", "nuitka"]:
     if "--plugin-list" in args:
         if os.environ.get("TEST_PLUGIN_ERROR"):
             sys.exit(9)
-        print("data-hiding Commercial" if os.environ.get("TEST_COMMERCIAL") else "pyside6")
+        listing = {
+            "": "pyside6",
+            "yes": "data-hiding Commercial: Hide constants (commercial, protection)",
+            "protection": "protection Commercial: Protect binaries from inspection. (commercial, protection)",
+            # Old lists end other plug-ins' lines with the word protection.
+            "decoy": "anti-debugger Commercial: Debugger checks (commercial, protection)",
+        }
+        print(listing[os.environ.get("TEST_COMMERCIAL", "")])
         sys.exit(0)
+    # Nuitka prints its command-line options, salt included.
+    print("Nuitka options:", *args)
     Path(os.environ["TEST_BUILD_ARGS"]).write_text(json.dumps(args), encoding="utf-8")
     if os.environ.get("TEST_BUILD_ERROR"):
         sys.exit(12)
@@ -88,6 +98,7 @@ def run_script(project, shim, name, *args, **environment):
         TEST_ENGINE_BUILD=str(project / "engine-build.txt"),
         TEST_ENGINE_SIGN=str(project / "engine-sign.txt"),
         WINDOWS_CERTIFICATE_SHA1="A" * 40,
+        NUITKA_DATA_HIDING_SALT=SALT,
     )
     env.update(environment)
     return subprocess.run(
@@ -124,3 +135,15 @@ def engine_signing_thumbprint(project):
 def arguments(project):
     """Read arguments captured at the external compiler boundary."""
     return json.loads((project / "build-arguments.json").read_text("utf-8"))
+
+
+def user_environment_has(name):
+    """Report whether the User environment defines a variable (Windows)."""
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+            winreg.QueryValueEx(key, name)
+    except (ImportError, OSError):
+        return False
+    return True

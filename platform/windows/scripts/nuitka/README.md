@@ -71,9 +71,27 @@ executable from a terminal when startup output must remain visible after exit.
 ## Commercial detection and signing
 
 The scripts inspect the selected interpreter's Nuitka plugin list once. When
-`data-hiding` is available, all variants protect constants. Release variants
-also enable the anti-debugger; the debug variant omits it and signing. Free
-Nuitka builds use no Commercial flags and warn that constants are not encrypted.
+`data-hiding` (Nuitka up to 4.3) or `protection` (Nuitka 4.4.2 on, where
+`data-hiding` is gone) is available, all variants protect constants with
+whichever plug-in the list names, and `data-hiding` wins when both appear.
+Release variants also enable the anti-debugger; the debug variant omits it and
+signing. Free Nuitka builds use no Commercial flags and warn that constants are
+not encrypted.
+
+Constant protection uses your own salt when `NUITKA_DATA_HIDING_SALT` is set
+(in the session or as a user environment variable): at least 16 letters and
+digits. The salt is a secret. The scripts replace it with `***` in the build
+output and the build log, but a Nuitka crash report can still contain it, so
+never share one unread. A build with `-Sign` stops without the salt; other
+builds warn and use Nuitka's default. Set it once with:
+
+```powershell
+[Environment]::SetEnvironmentVariable('NUITKA_DATA_HIDING_SALT', [guid]::NewGuid().ToString('N'), 'User')
+```
+
+With the `protection` plug-in the scripts also pass `--no-encrypt-tracebacks`,
+so tracebacks stay readable as before. Nuitka then writes the generated key to
+`main.dist.key` beside the output folder: a secret, never shipped or committed.
 
 No bundled file currently needs embedding. The icon and optional local DejaVu
 fonts remain ordinary files, and the onefile portable marker stays detectable.
@@ -115,6 +133,16 @@ executable.
 
 The Windows build reads PDFs with the project's own MIT-licensed engine and
 bundles no PyMuPDF or MuPDF files; see the repository README's license section.
+
+## Build cleanup
+
+`scripts/clean_builds.ps1` keeps the current and the previous version of
+each installer, portable executable, Store package and `release-<version>`
+folder under `build/` and deletes older ones. The onefile, installer and
+MSIX scripts run it after a successful build. It also lists anything in
+`build/` that no build script makes, and deletes those only with
+`-RemoveLeftovers`. `-WhatIf` shows what it would delete, and `-Keep`
+changes how many versions stay.
 
 ## Privacy and release checks
 

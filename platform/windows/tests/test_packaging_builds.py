@@ -1,23 +1,26 @@
 """Check build variants, preflights, and privacy at the compiler boundary."""
 
+import os
 import tomllib
 
 import pytest
 
 from packaging_support import (
     POWERSHELL,
+    SALT,
     arguments,
     engine_build_interpreter,
     engine_signing_thumbprint,
     make_project,
     run_script,
+    user_environment_has,
 )
 
 pytestmark = pytest.mark.skipif(not POWERSHELL, reason="PowerShell 7 is required")
 
 
 @pytest.mark.parametrize("variant", ["onefile", "standalone", "standalone-debug"])
-@pytest.mark.parametrize("commercial", ["", "yes"])
+@pytest.mark.parametrize("commercial", ["", "yes", "protection"])
 @pytest.mark.parametrize("sign", [False, True])
 def test_build_variant_flags(tmp_path, variant, commercial, sign):
     debug = variant == "standalone-debug"
@@ -44,7 +47,16 @@ def test_build_variant_flags(tmp_path, variant, commercial, sign):
     assert f"--output-filename={filename}" in args
     assert "--file-description=PlainOpenPDF" in args
     assert "--output-dir=" + str(project / "build" / variant) in args
-    assert ("--enable-plugin=data-hiding" in args) == bool(commercial)
+    plugin = "protection" if commercial == "protection" else "data-hiding"
+    other = "data-hiding" if plugin == "protection" else "protection"
+    assert (f"--enable-plugin={plugin}" in args) == bool(commercial)
+    assert f"--enable-plugin={other}" not in args
+    # Only the protection plug-in knows this option; data-hiding rejects it.
+    assert ("--no-encrypt-tracebacks" in args) == (commercial == "protection")
+    assert (f"--data-hiding-salt-value={SALT}" in args) == bool(commercial)
+    assert "Nuitka options:" in result.stdout
+    assert SALT not in result.stdout + result.stderr
+    assert (project / "build" / variant / f"nuitka-{variant}-build.log").read_text("utf-8").count(SALT) == 0
     assert ("--enable-plugin=anti-debugger" in args) == bool(commercial and not debug)
     # Signing is opt-in: a configured certificate alone never signs a build.
     assert ("--enable-plugin=signtool" in args) == sign
@@ -61,6 +73,48 @@ def test_build_variant_flags(tmp_path, variant, commercial, sign):
     assert any(a.startswith("--report=") for a in args)
     assert result.stdout.count("Building PlainOpenPDF:") == 1
     assert result.stdout.count("Output directory:") == 1
+
+
+def test_plugin_name_must_start_a_line(tmp_path):
+    project, shim = make_project(tmp_path)
+    result = run_script(project, shim, "standalone.ps1", "-Compiler", "msvc",
+                        TEST_COMMERCIAL="decoy")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Nuitka Commercial was not detected" in result.stderr + result.stdout
+    args = arguments(project)
+    assert not any("protection" in a or "data-hiding" in a for a in args)
+
+
+@pytest.mark.parametrize("variant", ["onefile", "standalone", "standalone-debug"])
+@pytest.mark.parametrize("commercial", ["yes", "protection"])
+def test_salt_must_be_letters_and_digits(tmp_path, variant, commercial):
+    project, shim = make_project(tmp_path)
+    result = run_script(project, shim, variant + ".ps1", "-Compiler", "msvc",
+                        TEST_COMMERCIAL=commercial, NUITKA_DATA_HIDING_SALT="too short!")
+    assert result.returncode != 0
+    assert "at least 16 letters and digits" in result.stderr
+    assert not (project / "build-arguments.json").exists()
+    assert engine_build_interpreter(project) is None
+
+
+@pytest.mark.parametrize("variant", ["onefile", "standalone"])
+def test_missing_salt_warns_and_stops_a_signed_build(tmp_path, variant):
+    if user_environment_has("NUITKA_DATA_HIDING_SALT"):
+        pytest.skip("this machine has a salt, so a build without one cannot be simulated")
+    project, shim = make_project(tmp_path)
+    result = run_script(project, shim, variant + ".ps1", "-Compiler", "msvc",
+                        TEST_COMMERCIAL="protection", NUITKA_DATA_HIDING_SALT="")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "NUITKA_DATA_HIDING_SALT is not set" in result.stderr + result.stdout
+    assert not any(a.startswith("--data-hiding-salt-value") for a in arguments(project))
+    (project / "build-arguments.json").unlink()
+    (project / "engine-build.txt").unlink()
+    result = run_script(project, shim, variant + ".ps1", "-Compiler", "msvc", "-Sign",
+                        TEST_COMMERCIAL="protection", NUITKA_DATA_HIDING_SALT="")
+    assert result.returncode != 0
+    assert "-Sign needs NUITKA_DATA_HIDING_SALT" in result.stderr
+    assert not (project / "build-arguments.json").exists()
+    assert engine_build_interpreter(project) is None
 
 
 @pytest.mark.parametrize(("variant", "commercial", "certificate", "message"), [

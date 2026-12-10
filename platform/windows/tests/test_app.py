@@ -3178,6 +3178,67 @@ def test_bookmark_context_menu_can_delete_bookmark(
     assert window._bookmark_tree.topLevelItem(0).text(0) == "Keep me"
 
 
+def _wheel_over_document_tabs(
+    window: MainWindow,
+    *,
+    delta: int,
+    modifiers: Qt.KeyboardModifier,
+) -> None:
+    tabs = window._document_tabs
+    position = QPointF(tabs.tabRect(tabs.currentIndex()).center())
+    event = QWheelEvent(
+        position,
+        QPointF(tabs.mapToGlobal(position.toPoint())),
+        QPoint(0, 0),
+        QPoint(0, delta),
+        Qt.MouseButton.NoButton,
+        modifiers,
+        Qt.ScrollPhase.NoScrollPhase,
+        False,  # noqa: FBT003
+    )
+    QApplication.sendEvent(tabs, event)
+
+
+def test_mouse_wheel_switches_tabs_only_when_the_option_is_on(
+    tmp_path: Path,
+) -> None:
+    _app()
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    for name in ("wheel-a.pdf", "wheel-b.pdf"):
+        source_path = tmp_path / name
+        _create_sample_pdf(source_path)
+        window.open_document_in_tab(source_path)
+
+    tabs = window._document_tabs
+    assert tabs.count() == 2
+    assert tabs.currentIndex() == 1
+    assert window._switch_tabs_with_wheel_action.isChecked() is False
+
+    for modifiers in (
+        Qt.KeyboardModifier.NoModifier,
+        Qt.KeyboardModifier.ControlModifier,
+    ):
+        _wheel_over_document_tabs(window, delta=120, modifiers=modifiers)
+        assert tabs.currentIndex() == 1
+
+    window._switch_tabs_with_wheel_action.setChecked(True)
+
+    _wheel_over_document_tabs(
+        window,
+        delta=120,
+        modifiers=Qt.KeyboardModifier.NoModifier,
+    )
+    assert tabs.currentIndex() == 0
+
+    window.close()
+
+    second_window = MainWindow()
+
+    assert second_window._switch_tabs_with_wheel_action.isChecked() is True
+    assert second_window._document_tabs.wheel_switches_tabs is True
+
+
 def test_pane_visibility_persists_between_windows() -> None:
     _app()
     first_window = MainWindow()
@@ -3199,6 +3260,7 @@ def test_pane_visibility_persists_between_windows() -> None:
         "text_selection_mode": True,
         "thumbnails_on_left": False,
         "remember_passwords": False,
+        "switch_tabs_with_wheel": False,
     }
 
     second_window = MainWindow()

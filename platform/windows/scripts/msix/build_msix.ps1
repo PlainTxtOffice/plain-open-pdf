@@ -156,3 +156,7 @@ if (Test-Path $msix) { Remove-Item $msix -Force }
 & $makeappx pack /d $layout /p $msix /o
 if ($LASTEXITCODE -ne 0) { throw 'makeappx pack failed.' }
 Write-Host "Packed $msix"
+# Keep the current and the previous version of each build output; see
+# scripts/clean_builds.ps1.
+$cleanup = Join-Path $PSScriptRoot '..\clean_builds.ps1'
+if (Test-Path -LiteralPath $cleanup) { & $cleanup }

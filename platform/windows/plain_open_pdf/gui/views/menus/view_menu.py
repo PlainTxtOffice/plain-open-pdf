@@ -34,6 +34,26 @@ def populate_view_menu(view_menu: QMenu, window: MenuWindow) -> None:
     add_side_pane_actions(window)
     view_menu.addAction(window._bookmarks_left_side_action)
     view_menu.addAction(window._thumbnails_left_side_action)
+    view_menu.addSeparator()
+    add_tab_actions(window)
+    view_menu.addAction(window._switch_tabs_with_wheel_action)
+
+
+def add_tab_actions(window: MenuWindow) -> None:
+    """Create the option that lets the mouse wheel switch document tabs."""
+    action_parent = cast("QObject", window)
+
+    window._switch_tabs_with_wheel_action = QAction(
+        "Switch Tabs With Mouse Wheel",
+        action_parent,
+    )
+    window._switch_tabs_with_wheel_action.setCheckable(True)
+    window._switch_tabs_with_wheel_action.setChecked(False)
+    window._switch_tabs_with_wheel_action.toggled.connect(
+        lambda is_enabled: window._set_switch_tabs_with_wheel(
+            enabled=is_enabled,
+        ),
+    )
 
 
 def add_mouse_mode_actions(window: MenuWindow) -> None:

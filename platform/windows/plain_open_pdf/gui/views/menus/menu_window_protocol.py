@@ -37,6 +37,7 @@ class MenuWindow(Protocol):
     _thumbnails_pane_action: QAction
     _text_pane_action: QAction
     _notes_pane_action: QAction
+    _switch_tabs_with_wheel_action: QAction
     _bookmarks_left_side_action: QAction
     _thumbnails_left_side_action: QAction
     _browse_mouse_mode_action: QAction
@@ -90,6 +91,8 @@ class MenuWindow(Protocol):
         *,
         is_visible: bool,
     ) -> None: ...
+
+    def _set_switch_tabs_with_wheel(self, *, enabled: bool) -> None: ...
 
     def _set_notes_pane_visible(
         self,

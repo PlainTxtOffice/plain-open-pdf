@@ -2,7 +2,7 @@
 last_updated: 2026-12-09
 version: 6.3.0
 product_versions:
-  windows: "1.3.2"
+  windows: "1.3.3"
   linux: "0.1.0"
   mac_os: "0.1.0"
   ios: "0.1.0"
@@ -342,6 +342,9 @@ pages of the Plain Text Office website in the default browser.
    zoom, notes, and search state.
 1. Use `File > Close Tab`, `Ctrl+W`, or the close button on the tab itself to
    close the active tab.
+1. On Windows from version 1.3.3, the mouse wheel over the tab bar no longer
+   switches tabs unless `View > Switch Tabs With Mouse Wheel` is ticked. In
+   earlier versions the wheel always switched tabs, with or without `Ctrl`.
 <!-- Verified from: platform/windows/plain_open_pdf/gui/views/root_window/window.py [_choose_pdf]; platform/windows/plain_open_pdf/gui/views/root_window/tabs/document_tabs.py [_open_path_in_tab]; platform/windows/plain_open_pdf/gui/views/root_window/tabs/document_tabs.py [_close_current_tab]; platform/windows/plain_open_pdf/gui/views/menus/file_menu.py [populate_file_menu]; platform/windows/tests/test_app.py [test_opening_second_document_creates_new_tab_and_preserves_first_state]; platform/windows/tests/test_app.py [test_opening_existing_document_path_reuses_existing_tab]; platform/windows/tests/test_app.py [test_drag_reordering_tabs_preserves_session_state] -->
 
 ### Search and Zoom Controls
@@ -519,6 +522,7 @@ survives renaming or moving the file. Neither app writes a password file.
 | `text_selection_mode` | `bool` | `true` | Legacy-compatible setting that keeps Read Mode text selection enabled. |
 | `thumbnails_on_left` | `bool` | `false` | Restores which side pane is placed on the left side of the window. |
 | `remember_passwords` | `bool` | `false` | On Windows, from version 1.2.0, saves the password typed for a protected PDF. Set with `File > Remember Passwords`. |
+| `switch_tabs_with_wheel` | `bool` | `false` | On Windows, from version 1.3.3, lets the mouse wheel over the tab bar switch tabs. Set with `View > Switch Tabs With Mouse Wheel`. |
 | `passwords` | `object` | `{}` | Stores remembered document-password entries keyed by normalized document path. |
 <!-- Verified from: platform/windows/plain_open_pdf/gui/models/window_state.py [PaneSettings]; platform/windows/plain_open_pdf/adapters/persistence/passwords.py [DocumentPasswordStore] -->
 

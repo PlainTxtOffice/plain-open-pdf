@@ -39,7 +39,6 @@ from PySide6.QtWidgets import (
     QSplitter,
     QStatusBar,
     QStyle,
-    QTabBar,
     QTextEdit,
     QToolBar,
     QToolButton,
@@ -109,6 +108,7 @@ from plain_open_pdf.gui.views.root_window.panes.thumbnails import (
 )
 from plain_open_pdf.gui.views.root_window.persistence import PersistenceMixin
 from plain_open_pdf.gui.views.root_window.tabs.document_tabs import (
+    DocumentTabBar,
     DocumentTabsMixin,
 )
 from plain_open_pdf.gui.views.search.search_highlighting import (
@@ -205,6 +205,7 @@ class MainWindow(
         _thumbnails_pane_action: QAction
         _text_pane_action: QAction
         _notes_pane_action: QAction
+        _switch_tabs_with_wheel_action: QAction
         _bookmarks_left_side_action: QAction
         _thumbnails_left_side_action: QAction
         _browse_mouse_mode_action: QAction
@@ -216,7 +217,7 @@ class MainWindow(
         _search_bar: QWidget
         _search_status_label: QLabel
         _search_debounce_timer: QTimer
-        _document_tabs: QTabBar
+        _document_tabs: DocumentTabBar
         _document_tabs_toolbar: QToolBar
 
     def __init__(

@@ -67,6 +67,8 @@ class PaneSettings:
     thumbnails_on_left: bool = False
     #: Whether a password typed for a protected PDF is saved for next time.
     remember_passwords: bool = False
+    #: Whether the mouse wheel over the document tabs switches tabs.
+    switch_tabs_with_wheel: bool = False
 
     @classmethod
     def from_dict(cls, raw: object) -> PaneSettings:
