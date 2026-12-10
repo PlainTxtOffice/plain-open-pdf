@@ -243,8 +243,8 @@ class PageLinkNavigationMixin:
         if target_path.suffix.casefold() in _RUNNABLE_SUFFIXES:
             logger.warning("Refused a PDF link to a program or script.")
             self._show_error(
-                "This link points to a program or script, which Plain Open "
-                f"PDF does not open:\n{shown_path}",
+                "This link points to a program or script, which PlainOpenPDF "
+                f"does not open:\n{shown_path}",
             )
             return
         response = QMessageBox.question(
