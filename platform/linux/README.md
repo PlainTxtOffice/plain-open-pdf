@@ -18,11 +18,11 @@ them for Linux.
 ## Download and run
 
 The **Linux build** GitHub Actions workflow targets **Ubuntu 24.04 x86-64** with
-Python 3.14. Once the changes are published, run it from the Actions tab. It
-also runs after Linux changes reach `main` and on pull requests. Successful runs
-provide the `plain-open-pdf-linux-x86_64` artifact containing a `.tar.gz`
-archive. Hosted build and runtime verification remain pending until the first
-run.
+Python 3.14. It runs after Linux or engine changes reach `main`, on pull
+requests, and from the Actions tab. Successful runs provide the
+`plain-open-pdf-linux-x86_64` artifact containing a `.tar.gz` archive. The
+workflow first passed on 2026-12-10: it built the archive, extracted it, and
+opened a PDF with it. There is no release download yet.
 
 Extract the archive and run `./plain-open-pdf` from the extracted folder. Keep
 the entire folder together: its Qt plugins and shared libraries are required.

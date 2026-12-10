@@ -4,9 +4,10 @@ This is the checklist of everything the Plain Open PDF desktop app asked PyMuPDF
 to do, with where the engine stands on each. The Windows app switched to the
 engine on 2026-11-15 and no longer depends on PyMuPDF; the rows still Partial or
 Missing are the gaps it accepted. It comes from an audit of
-`platform/windows/plain_open_pdf/` on 2026-11-14; the Linux and macOS ports use
-the same PyMuPDF calls, so it covers all three. Update the status column as the
-engine changes.
+`platform/windows/plain_open_pdf/` on 2026-11-14; the Linux port made the same
+PyMuPDF calls until it moved to the engine on 2026-12-10, so the list covers
+it too. The native macOS app never used PyMuPDF. Update the status column as
+the engine changes.
 
 Status: **Done**, **Partial** (works, with the gap named), or **Missing**.
 
@@ -123,4 +124,7 @@ A test checks that nothing in `plain_open_pdf/` imports `pymupdf` or `fitz`.
 
 1. Done on Windows: the adapter layer in
    `plain_open_pdf/adapters/document/engine/` and the switch.
-1. Next: the Linux and macOS implementations, which still use PyMuPDF.
+1. Done on Linux on 2026-12-10: the same adapter layer in
+   `platform/linux/plain_open_pdf/adapters/document/engine/`. The earlier
+   Python port for macOS was replaced by the native Swift app, which uses the
+   engine through `platform/mac_os/engine_bridge/`. No platform uses PyMuPDF.

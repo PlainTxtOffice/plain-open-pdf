@@ -98,9 +98,9 @@ installer project is intentionally excluded. The Linux and macOS sources are
 included, with their workflows.
 
 Validate workflow syntax with `actionlint` and review each platform's commands.
-Local checks do not establish native runtime or packaging support. The first
-hosted Linux and macOS runs remain pending; run them on GitHub after
-publication.
+Local checks do not establish native runtime or packaging support; the hosted
+runs do. The Linux workflow first passed on GitHub on 2026-12-10, including
+the packaged archive's smoke test.
 
 ## References
 

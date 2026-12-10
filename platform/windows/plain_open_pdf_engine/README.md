@@ -1,7 +1,7 @@
 # Plain Open PDF Engine
 
-An independent Rust library for Plain Open PDF, licensed under MIT. The Windows
-app uses it in place of PyMuPDF; the Linux and macOS implementations still use
+An independent Rust library for Plain Open PDF, licensed under MIT. The
+Windows, Linux, and macOS apps and the tablet apps all use it; none uses
 PyMuPDF. This crate opens PDFs, including password-protected ones, and reads
 their pages, document information, outline, links, embedded files, and stream
 data. It extracts text with positions, searches, renders vector graphics,
