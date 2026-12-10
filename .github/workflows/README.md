@@ -16,10 +16,9 @@ platform machines.
 | Linux | `linux-build.yml` | Ubuntu 24.04 x86-64 | Engine module build, Python checks, desktop keyring and GUI tests; Nuitka standalone archive |
 | macOS | `macos-build.yml` | `xcode-27` (macOS 27.0, Apple silicon) | Engine bridge Rust checks, Swift format check, app unit tests; a test summary |
 
-The Linux workflow and sources stay local. Linux moved from PyMuPDF to the
-Plain Open PDF engine on 2026-12-10; they stay unpublished until it has been
-tested on Linux and the owner adds them to `.github-push`. The macOS
-sources and workflow are published. Android and iOS workflows
+The Linux sources and workflow are published, from 2026-12-10, when Linux
+moved from PyMuPDF to the Plain Open PDF engine; there is no Linux download
+yet. The macOS sources and workflow are published. Android and iOS workflows
 are not present in this repository.
 
 ## Triggers and artifacts
@@ -95,9 +94,8 @@ app was built for, and the test counts.
 
 The `github-repo-upload` selection includes the Windows workflows and the
 Windows sources, build scripts, and dependency configuration. The Windows
-installer project is intentionally excluded, and so are the Linux workflow
-and sources until Linux has been tested on Linux. The macOS sources are
-included, with the macOS workflow.
+installer project is intentionally excluded. The Linux and macOS sources are
+included, with their workflows.
 
 Validate workflow syntax with `actionlint` and review each platform's commands.
 Local checks do not establish native runtime or packaging support. The first

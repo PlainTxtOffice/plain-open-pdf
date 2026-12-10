@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Plain Open PDF
+Comment=Read and lightly edit PDF documents
+Exec=plain-open-pdf %f
+Icon=com.plaintxtoffice.PlainOpenPDF
+Terminal=false
+Categories=Office;Viewer;
+MimeType=application/pdf;
+StartupNotify=true

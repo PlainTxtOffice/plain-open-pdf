@@ -126,7 +126,8 @@ its SHA-256 checksum with `SHA256SUMS.txt` from the same release.
 The Linux and macOS versions are in development and have not been released,
 so there are no downloads or installation steps for them yet. Both use the
 Plain Open PDF engine. The Linux version has the features of Windows version
-1.4.0 and will be published once it has been built and tested on Linux. Until
+1.4.0; its source code is on GitHub, and a download will follow once it has
+been built and tested on Ubuntu. Until
 they are released, the Linux and macOS notes in this manual describe the apps
 as they are being built.
 <!-- Verified from: README.md; .github-push; platform/linux/README.md; platform/linux/pyproject.toml [project.version, project.dependencies]; platform/linux/tests/test_gui_imports.py [test_app_does_not_import_pymupdf]; platform/mac_os/README.md -->
