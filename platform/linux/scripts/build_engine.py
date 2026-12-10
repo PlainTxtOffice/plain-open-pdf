@@ -58,6 +58,19 @@ def cargo_arguments(*, offline: bool = False) -> list[str]:
     return arguments
 
 
+def install_module(built: Path, installed: Path) -> None:
+    """Put the built library in place without touching a copy in use.
+
+    - The new file is written beside the old one and then swapped in, so a
+      process that already imported the module, such as `build.py`, keeps
+      its own copy. Overwriting the file in place changed the code under a
+      running process and crashed the first hosted build.
+    """
+    staged = installed.with_name(f"{installed.name}.new")
+    shutil.copyfile(built, staged)
+    os.replace(staged, installed)
+
+
 def build_engine(*, offline: bool = False) -> Path:
     """Compile the module, install it, and check that it imports."""
     if shutil.which("cargo") is None:
@@ -70,7 +83,7 @@ def build_engine(*, offline: bool = False) -> Path:
     subprocess.run(cargo_arguments(offline=offline), env=environment, check=True)
     built = TARGET_DIR / "release" / built_library_name()
     installed = Path(sysconfig.get_paths()["platlib"]) / installed_module_name()
-    shutil.copyfile(built, installed)
+    install_module(built, installed)
     subprocess.run(
         [sys.executable, "-c",
          f"import {MODULE}; print('Installed', {MODULE}.__file__)"],

@@ -72,6 +72,28 @@ def test_engine_is_built_from_the_shared_crates_into_this_project(build_module):
     assert "--offline" in engine.cargo_arguments(offline=True)
 
 
+def test_installing_the_engine_leaves_a_loaded_copy_alone(build_module, tmp_path):
+    engine = sys.modules["build_engine"]
+    built = tmp_path / "built.so"
+    installed = tmp_path / "site-packages" / "plain_open_pdf_engine.abi3.so"
+    installed.parent.mkdir()
+    built.write_bytes(b"new module")
+    installed.write_bytes(b"old module")
+
+    # A process that has the module loaded holds the old file open.
+    with installed.open("rb") as in_use:
+        try:
+            engine.install_module(built, installed)
+        except PermissionError:
+            pytest.skip("Windows cannot replace a file that is open")
+        assert in_use.read() == b"old module"
+
+    assert installed.read_bytes() == b"new module"
+    assert [path.name for path in installed.parent.iterdir()] == [
+        "plain_open_pdf_engine.abi3.so",
+    ]
+
+
 def test_engine_module_is_named_for_each_platform(build_module):
     engine = sys.modules["build_engine"]
 
