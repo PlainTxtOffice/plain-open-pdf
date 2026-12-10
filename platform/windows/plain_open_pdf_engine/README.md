@@ -55,8 +55,16 @@ Opening a document covers:
   color extensions
   and the generic region templates with twelve adaptive pixels (T.88
   amendments 2 and 3) report `Unsupported`.
-- `JPXDecode` reports `Unsupported`; it is left out of the first complete
-  version.
+- `JPXDecode` (JPEG 2000, ITU-T T.800), as a JP2 file or a bare codestream,
+  decoded to one byte for each color sample: both wavelets, tiles, layers,
+  the five packet orders, components stored smaller, palettes, and samples
+  of up to 16 bits. Opacity channels are dropped. Files from OpenJPEG and
+  from FFmpeg's encoder decode as OpenJPEG decodes them: exactly where the
+  file loses nothing, within one level for the 9-7 wavelet. That covers the
+  code-block styles, regions of interest, `POC` marker segments, precinct
+  sizes, tile-parts, and offsets, and four full pages of a scan from the
+  Internet Archive. Packet headers kept in `PPM` or `PPT` marker segments
+  and the high-throughput block coder (part 15) report `Unsupported`.
 - Page attributes inherited through the page tree. A page with no usable media
   box is US Letter, and the crop box is clipped to the media box.
 - Repair: when the cross-reference data is missing, damaged, or leads to no

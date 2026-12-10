@@ -78,6 +78,21 @@ class PdfTextSpan:
 
 
 @dataclass(slots=True, frozen=True)
+class ContinuousPageResult:
+    """What saving a PDF as one continuous page produced.
+
+    - `pages` is how many pages the copy has: more than one only when
+      the document is too long for a single page.
+    - `blank_left_out` counts original pages left out for showing
+      nothing.
+    """
+
+    pages: int
+    joined: int
+    blank_left_out: int
+
+
+@dataclass(slots=True, frozen=True)
 class PdfOutlineItem:
     """Represents one PDF outline entry."""
 

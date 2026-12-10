@@ -383,7 +383,7 @@ const ESTIMATES: [(u32, u8, u8, bool); 47] = [
 ///
 /// Each context is one byte: the row of `ESTIMATES` it is at, shifted
 /// left once, with the more probable symbol in the lowest bit.
-struct Arithmetic<'a> {
+pub(super) struct Arithmetic<'a> {
     data: &'a [u8],
     position: usize,
     /// The code register, C.
@@ -398,7 +398,7 @@ struct Arithmetic<'a> {
 }
 
 impl<'a> Arithmetic<'a> {
-    fn new(data: &'a [u8]) -> Self {
+    pub(super) fn new(data: &'a [u8]) -> Self {
         let mut decoder = Self {
             data,
             position: 0,
@@ -447,8 +447,13 @@ impl<'a> Arithmetic<'a> {
         Ok(())
     }
 
+    /// Whether bytes were wanted well past the end of the data.
+    pub(super) fn ran_out(&self) -> bool {
+        self.past_end > MAX_BYTES_PAST_END
+    }
+
     /// Decode one bit in a context (DECODE).
-    fn decode(&mut self, context: &mut u8) -> u32 {
+    pub(super) fn decode(&mut self, context: &mut u8) -> u32 {
         let row = usize::from(*context >> 1).min(ESTIMATES.len() - 1);
         let likely = u32::from(*context & 1);
         let (estimate, after_likely, after_unlikely, switch) = ESTIMATES[row];

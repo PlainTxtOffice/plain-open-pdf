@@ -25,9 +25,9 @@ mod raster;
 mod writer;
 
 pub use document::{
-    Attachment, Document, DocumentError, Information, Link, LinkTarget, OutlineItem, Page,
-    Permissions, PixelRegion, Rectangle, Redaction, TextGlyph, TextSpan, TextWord, View,
-    decode_text_string, encode_text_string,
+    Attachment, Document, DocumentError, Information, JoinOptions, JoinReport, Link, LinkTarget,
+    MAX_PAGE_SIDE, OutlineItem, Page, Permissions, PixelRegion, Rectangle, Redaction, TextGlyph,
+    TextSpan, TextWord, View, decode_text_string, encode_text_string,
 };
 pub use font::{
     CffFont, Segment, SimpleEncoding, StandardFont, ToUnicodeMap, TrueTypeFont, Type1Font,

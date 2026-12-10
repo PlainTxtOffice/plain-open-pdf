@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "plain-open-pdf"
-version = "1.3.3"
+version = "1.4.0"
 description = "Lightweight desktop PDF viewer built with PySide6 and its own PDF engine"
 readme = "README.md"
 # One minor version: the release build's .venv and the GitHub workflows,

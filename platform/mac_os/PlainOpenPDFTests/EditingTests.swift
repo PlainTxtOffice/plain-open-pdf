@@ -144,6 +144,85 @@ struct EditingTests {
         #expect(try final.attachments().isEmpty)
     }
 
+    /// The menus read this value, so typing notes must change it: reading
+    /// the session alone left File > Save unavailable.
+    @Test func typingNotesTellsTheMenusThereIsSomethingToSave() async throws {
+        let (session, url) = try await session()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let opened = DocumentMenuState(session)
+        #expect(opened.ready)
+        #expect(!opened.hasUnsavedChanges)
+
+        session.notesText = "Check page two."
+        let edited = DocumentMenuState(session)
+        #expect(edited.hasUnsavedChanges)
+        #expect(edited != opened)
+
+        #expect(await session.save())
+        #expect(DocumentMenuState(session) == opened)
+        #expect(!DocumentMenuState(nil).ready)
+    }
+
+    /// The window reads whether the notes differ from the saved ones. A save
+    /// that changed only the saved notes must tell it, or the window keeps
+    /// asking about unsaved changes when it closes.
+    @Test func savingNotesTellsTheWindowNothingIsUnsaved() async throws {
+        let (session, url) = try await session()
+        defer { try? FileManager.default.removeItem(at: url) }
+        session.notesText = "Check page two."
+        #expect(session.hasUnsavedChanges)
+
+        let told = Told()
+        withObservationTracking {
+            _ = session.savedNotesText
+        } onChange: {
+            told.value = true
+        }
+        #expect(await session.save())
+        #expect(told.value)
+        #expect(!session.hasUnsavedChanges)
+    }
+
+    private final class Told: @unchecked Sendable {
+        var value = false
+    }
+
+    @Test func savesACopyWithThePagesJoinedIntoOne() async throws {
+        let (session, url) = try await session()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let copy = url.deletingLastPathComponent().appendingPathComponent(SavePanel.continuousPageName(for: url))
+        defer { try? FileManager.default.removeItem(at: copy) }
+        #expect(copy.lastPathComponent.hasSuffix(" - continuous.pdf"))
+
+        #expect(await session.saveContinuousPage(to: copy, trimmingBlankSpace: false))
+        // The open document keeps its three pages and has nothing to save.
+        #expect(session.pages.count == 3)
+        #expect(!session.isDirty)
+
+        let joined = try EngineDocument.open(data: Data(contentsOf: copy))
+        #expect(try joined.pages().count == 1)
+        let text = try joined.text(page: 0)
+        for word in ["one", "two", "three"] {
+            #expect(text.contains(word), "\(word)")
+        }
+
+        // Over the original it is refused, and the original keeps its pages.
+        #expect(!(await session.saveContinuousPage(to: url, trimmingBlankSpace: true)))
+        #expect(session.notice != nil)
+        #expect(try EngineDocument.open(data: Data(contentsOf: url)).pages().count == 3)
+    }
+
+    @Test func trimmingMakesTheJoinedPageShorter() throws {
+        let full = try SamplePDF.make(pages: 3, text: "one")
+        let trimmed = try SamplePDF.make(pages: 3, text: "one")
+        let whole = try full.joinPages(trimmingBlankSpace: false)
+        let cut = try trimmed.joinPages(trimmingBlankSpace: true)
+        #expect(whole == JoinedPages(pages: 1, joined: 3, blankLeftOut: 0))
+        #expect(cut.pages == 1)
+        #expect(cut.joined + cut.blankLeftOut == 3)
+        #expect(try trimmed.pages()[0].height < full.pages()[0].height)
+    }
+
     @Test func aFailedSaveKeepsTheChanges() async throws {
         let (session, url) = try await session()
         defer { try? FileManager.default.removeItem(at: url) }

@@ -49,6 +49,7 @@ pub fn estimate_skew(image: &GrayImage) -> f64 {
         factor,
         pieces,
         typical,
+        ..
     }) = letters(image)
     else {
         return 0.0;

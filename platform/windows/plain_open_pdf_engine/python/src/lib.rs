@@ -1241,6 +1241,28 @@ impl Document {
         result.map_err(to_python_error)
     }
 
+    /// Join the pages into one tall page, in order from top to bottom,
+    /// each as it is displayed. With `trim_blank_space`, the blank space
+    /// above and below what each page shows is left out, as are pages that
+    /// show nothing, and `gap` points are put between the pages. A document
+    /// too long for one page of 200 inches becomes several tall pages.
+    /// Returns (pages now, original pages joined, blank pages left out).
+    #[pyo3(signature = (trim_blank_space=false, gap=12.0))]
+    fn join_pages(
+        &self,
+        py: Python<'_>,
+        trim_blank_space: bool,
+        gap: f64,
+    ) -> PyResult<(usize, usize, usize)> {
+        let options = engine::JoinOptions {
+            trim_blank_space,
+            gap,
+        };
+        let report = py.detach(|| self.lock().join_pages(options));
+        let report = report.map_err(to_python_error)?;
+        Ok((report.pages, report.joined, report.blank_left_out))
+    }
+
     /// Set a document information entry such as "Title", or remove it by
     /// passing None.
     #[pyo3(signature = (key, value=None))]

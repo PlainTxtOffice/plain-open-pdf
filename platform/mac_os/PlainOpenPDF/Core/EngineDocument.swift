@@ -233,6 +233,20 @@ nonisolated final class EngineDocument: Sendable {
         }
     }
 
+    /// Joins the pages into one tall page, in order from top to bottom.
+    /// With `trimmingBlankSpace`, the blank space above and below what each
+    /// page shows is left out, as are pages that show nothing. A document
+    /// too long for one page of 200 inches becomes several tall pages.
+    func joinPages(trimmingBlankSpace: Bool, gap: Double = 12) throws -> JoinedPages {
+        var counts = [Int](repeating: 0, count: 3)
+        try EngineBridge.check { error in
+            counts.withUnsafeMutableBufferPointer { values in
+                pop_document_join_pages(handle, trimmingBlankSpace ? 1 : 0, gap, values.baseAddress, error)
+            }
+        }
+        return JoinedPages(pages: counts[0], joined: counts[1], blankLeftOut: counts[2])
+    }
+
     /// Removes what a page shows inside areas. With `removingAnnotations`,
     /// annotations that reach into an area go too, as redaction needs.
     func redact(

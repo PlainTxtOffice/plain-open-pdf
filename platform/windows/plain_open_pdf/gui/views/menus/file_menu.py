@@ -22,6 +22,7 @@ def populate_file_menu(file_menu: QMenu, window: MenuWindow) -> None:
     file_menu.addAction(window._open_action)
     file_menu.addAction(window._save_action)
     file_menu.addAction(window._save_as_action)
+    file_menu.addAction(window._save_continuous_page_action)
     file_menu.addSeparator()
     file_menu.addAction(window._rename_file_action)
     file_menu.addAction(window._print_action)

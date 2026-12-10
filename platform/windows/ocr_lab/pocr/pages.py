@@ -149,7 +149,7 @@ def _side_errors(
     return errors
 
 
-def _tesseract_text(program: Path, page: np.ndarray) -> str:
+def tesseract_text(program: Path, page: np.ndarray) -> str:
     """Return what Tesseract reads on a page image, as a yardstick.
 
     Tesseract is run as a program on a temporary image file; it is never
@@ -229,7 +229,7 @@ def measure(
     }
     if tesseract is not None:
         start = time.monotonic()
-        theirs = _tesseract_text(tesseract, page)
+        theirs = tesseract_text(tesseract, page)
         result["tesseract_seconds"] = time.monotonic() - start
         result["tesseract_wrong"] = edits(theirs, truth_text)
     return result

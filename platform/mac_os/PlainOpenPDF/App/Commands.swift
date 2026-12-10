@@ -4,6 +4,64 @@ import SwiftUI
 extension FocusedValues {
     /// The document of the window in front.
     @Entry var documentSession: DocumentSession?
+    /// What the menus need to know about that document.
+    @Entry var documentMenuState: DocumentMenuState?
+}
+
+/// What the menus need to know about the document in front.
+///
+/// A menu works out which items are available when the focused value it
+/// reads changes, not when something inside the session does. Reading the
+/// session alone left Save unavailable after notes were typed. The window
+/// publishes this value again whenever one of its facts changes.
+nonisolated struct DocumentMenuState: Equatable, Sendable {
+    var ready = false
+    var busy = false
+    var hasUnsavedChanges = false
+    var canEdit = false
+    var hasTextSelection = false
+    var hasSelection = false
+    var pageCount = 0
+    var currentPage = 0
+    var recognizing = false
+    var canGoBack = false
+    var canGoForward = false
+
+    init() {}
+
+    @MainActor
+    init(_ session: DocumentSession?) {
+        guard let session else { return }
+        ready = session.phase == .ready
+        busy = session.busy
+        hasUnsavedChanges = session.hasUnsavedChanges
+        canEdit = session.canEdit
+        hasTextSelection = session.selection != nil
+        hasSelection = session.selection != nil || session.regionSelection != nil
+        pageCount = session.pages.count
+        currentPage = session.currentPage
+        recognizing = session.recognition != nil
+        canGoBack = !session.backPages.isEmpty
+        canGoForward = !session.forwardPages.isEmpty
+    }
+}
+
+extension View {
+    /// Tells the menus about the document of this window, and again each
+    /// time something they depend on changes.
+    func publishingMenuState(of session: DocumentSession?) -> some View {
+        modifier(MenuStatePublisher(session: session))
+    }
+}
+
+private struct MenuStatePublisher: ViewModifier {
+    let session: DocumentSession?
+
+    func body(content: Content) -> some View {
+        content
+            .focusedSceneValue(\.documentSession, session)
+            .focusedSceneValue(\.documentMenuState, DocumentMenuState(session))
+    }
 }
 
 /// File menu: Open, Save, Save As and Properties.
@@ -11,6 +69,9 @@ struct FileCommands: Commands {
     @Bindable var settings: AppSettings
     @Environment(\.openWindow) private var openWindow
     @FocusedValue(\.documentSession) private var session
+    @FocusedValue(\.documentMenuState) private var menuState
+
+    private var state: DocumentMenuState { menuState ?? DocumentMenuState() }
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -28,7 +89,7 @@ struct FileCommands: Commands {
                 }
             }
             .keyboardShortcut("s")
-            .disabled(session?.hasUnsavedChanges != true || session?.busy == true)
+            .disabled(!state.hasUnsavedChanges || state.busy)
             Button("Save As…") {
                 guard let session,
                     let destination = SavePanel.chooseDestination(suggesting: session.url.lastPathComponent)
@@ -36,11 +97,22 @@ struct FileCommands: Commands {
                 Task { await session.save(to: destination) }
             }
             .keyboardShortcut("s", modifiers: [.command, .shift])
-            .disabled(session?.phase != .ready)
+            .disabled(!state.ready)
+            Button("Save as One Continuous Page…") {
+                guard let session,
+                    let choice = SavePanel.chooseContinuousPageDestination(for: session.url)
+                else { return }
+                Task {
+                    let saved = await session.saveContinuousPage(
+                        to: choice.url, trimmingBlankSpace: choice.trimmingBlankSpace)
+                    if saved { openWindow(value: choice.url) }
+                }
+            }
+            .disabled(!state.ready || state.busy)
             Divider()
             Button("Properties…") { session?.showingProperties = true }
                 .keyboardShortcut("i")
-                .disabled(session?.phase != .ready)
+                .disabled(!state.ready)
             Divider()
             Toggle("Remember Passwords", isOn: $settings.rememberPasswords)
             Button("Forget Saved Passwords…") { PasswordCommands.forgetAll(settings: settings) }
@@ -50,7 +122,7 @@ struct FileCommands: Commands {
                 if let session { DocumentPrinter.print(session) }
             }
             .keyboardShortcut("p")
-            .disabled(session?.phase != .ready)
+            .disabled(!state.ready)
         }
     }
 }
@@ -58,9 +130,11 @@ struct FileCommands: Commands {
 /// Edit, Tools, View and Go menus for the document in front.
 struct ViewerCommands: Commands {
     @FocusedValue(\.documentSession) private var session
+    @FocusedValue(\.documentMenuState) private var menuState
 
-    private var canEdit: Bool { session?.canEdit == true }
-    private var hasSelection: Bool { session?.selection != nil || session?.regionSelection != nil }
+    private var state: DocumentMenuState { menuState ?? DocumentMenuState() }
+    private var canEdit: Bool { state.canEdit }
+    private var hasSelection: Bool { state.hasSelection }
 
     var body: some Commands {
         CommandGroup(after: .textEditing) {
@@ -77,7 +151,7 @@ struct ViewerCommands: Commands {
                 .keyboardShortcut(.delete, modifiers: .command)
                 .disabled(!canEdit || !hasSelection)
             Button("Replace Selected Text…") { session?.beginReplacingSelectedText() }
-                .disabled(!canEdit || session?.selection == nil)
+                .disabled(!canEdit || !state.hasTextSelection)
         }
         CommandMenu("Pages") {
             Button("Insert Blank Page Before") { session?.insertBlankPage(afterCurrent: false) }
@@ -87,7 +161,7 @@ struct ViewerCommands: Commands {
             Button("Delete Page") {
                 if let session { session.deletePage(session.currentPage) }
             }
-            .disabled(!canEdit || (session?.pages.count ?? 0) <= 1)
+            .disabled(!canEdit || state.pageCount <= 1)
             Divider()
             Button("Rotate Page Clockwise") { session?.rotateCurrentPageClockwise() }
                 .keyboardShortcut("r")
@@ -95,11 +169,11 @@ struct ViewerCommands: Commands {
             Button("Move Page Up") {
                 if let session { session.movePage(session.currentPage, to: session.currentPage - 1) }
             }
-            .disabled(!canEdit || (session?.currentPage ?? 0) <= 0)
+            .disabled(!canEdit || state.currentPage <= 0)
             Button("Move Page Down") {
                 if let session { session.movePage(session.currentPage, to: session.currentPage + 1) }
             }
-            .disabled(!canEdit || (session?.currentPage ?? 0) >= (session?.pages.count ?? 0) - 1)
+            .disabled(!canEdit || state.currentPage >= state.pageCount - 1)
             Divider()
             Button("Add Bookmark…") { session?.beginAddingBookmark() }
                 .keyboardShortcut("d")
@@ -107,11 +181,11 @@ struct ViewerCommands: Commands {
         }
         CommandMenu("Tools") {
             Button("Recognize Text on This Page") { session?.recognizeCurrentPage() }
-                .disabled(session?.recognition != nil || session?.phase != .ready)
+                .disabled(state.recognizing || !state.ready)
             Button("Recognize Text on All Pages") { session?.recognizeAllPages() }
-                .disabled(session?.recognition != nil || session?.phase != .ready)
+                .disabled(state.recognizing || !state.ready)
             Button("Stop Recognizing Text") { session?.stopRecognizing() }
-                .disabled(session?.recognition == nil)
+                .disabled(!state.recognizing)
         }
         CommandGroup(after: .toolbar) {
             Button("Zoom In") { session?.zoomIn() }
@@ -129,10 +203,10 @@ struct ViewerCommands: Commands {
         CommandMenu("Go") {
             Button("Back") { session?.goBack() }
                 .keyboardShortcut("[")
-                .disabled(session?.backPages.isEmpty != false)
+                .disabled(!state.canGoBack)
             Button("Forward") { session?.goForward() }
                 .keyboardShortcut("]")
-                .disabled(session?.forwardPages.isEmpty != false)
+                .disabled(!state.canGoForward)
             Divider()
             Button("Next Page") { session?.goToNextPage() }
                 .keyboardShortcut(.rightArrow, modifiers: .command)

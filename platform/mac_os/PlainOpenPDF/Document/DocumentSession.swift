@@ -84,7 +84,9 @@ final class DocumentSession {
     var busy = false
     var showingProperties = false
     var bookmarkEdit: BookmarkEdit?
-    @ObservationIgnored var savedNotesText = ""
+    /// The notes as the file holds them. Observed, so the window stops
+    /// showing unsaved changes when a save stores the notes.
+    var savedNotesText = ""
     @ObservationIgnored var redactionCount = 0
     @ObservationIgnored var password: String?
 

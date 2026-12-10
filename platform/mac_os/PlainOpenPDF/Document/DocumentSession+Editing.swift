@@ -390,4 +390,39 @@ extension DocumentSession {
             return false
         }
     }
+
+    /// Saves a copy with the pages joined into one tall page, for reading
+    /// without page breaks. The document in the window and its file stay
+    /// as they are.
+    @discardableResult
+    func saveContinuousPage(to destination: URL, trimmingBlankSpace: Bool) async -> Bool {
+        guard let document, phase == .ready, !busy else { return false }
+        guard destination.standardizedFileURL != url.standardizedFileURL else {
+            notice = String(localized: "Choose another file name. The original PDF is not replaced.")
+            return false
+        }
+        busy = true
+        defer { busy = false }
+        do {
+            let joined = try await EditService.saveContinuousPage(
+                document: document, notes: notesText, password: password,
+                trimmingBlankSpace: trimmingBlankSpace, to: destination)
+            if joined.pages > 1 {
+                notice = String(
+                    localized: """
+                        This document is too long for one page: many PDF readers stop at 200 inches. \
+                        The copy has \(joined.pages) tall pages.
+                        """)
+            }
+            return true
+        } catch {
+            notice = String(
+                localized: """
+                    The continuous page could not be saved.
+
+                    \(Self.message(forEditError: error))
+                    """)
+            return false
+        }
+    }
 }

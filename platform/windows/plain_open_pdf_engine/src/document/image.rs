@@ -238,6 +238,19 @@ pub(super) fn load(
     )
 }
 
+/// The name of the last filter an image's data goes through, which is
+/// the one that holds the picture.
+fn last_filter(reader: &mut Reader, image: &Dictionary) -> Result<Option<Vec<u8>>, DocumentError> {
+    Ok(match reader.resolve_entry(image, "Filter")? {
+        PdfObject::Name(name) => Some(name),
+        PdfObject::Array(names) => names
+            .last()
+            .and_then(PdfObject::as_name)
+            .map(<[u8]>::to_vec),
+        _ => None,
+    })
+}
+
 /// What a JPEG image is decoded at: its size divided by 1, 2, 4, or 8,
 /// whichever keeps it at least as large as the `shown` pixels it covers.
 fn reduction(
@@ -247,14 +260,7 @@ fn reduction(
     height: usize,
     shown: Option<(f64, f64)>,
 ) -> Result<usize, DocumentError> {
-    let last_filter = match reader.resolve_entry(image, "Filter")? {
-        PdfObject::Name(name) => Some(name),
-        PdfObject::Array(names) => names
-            .last()
-            .and_then(PdfObject::as_name)
-            .map(<[u8]>::to_vec),
-        _ => None,
-    };
+    let last_filter = last_filter(reader, image)?;
     let jpeg = matches!(last_filter.as_deref(), Some(b"DCTDecode" | b"DCT"));
     Ok(match shown {
         Some((across, down)) if jpeg => {
@@ -625,17 +631,48 @@ fn decode(
         }));
     }
 
-    let bits = size_entry(image, "BitsPerComponent").unwrap_or(8);
+    // JPEG 2000 data is decoded to one byte for each sample whatever its
+    // own depth, and says by itself how many samples a pixel has: its
+    // dictionary need not give a depth or a color space.
+    let jpx = last_filter(reader, image)?.as_deref() == Some(b"JPXDecode");
+    let stated_bits = size_entry(image, "BitsPerComponent").unwrap_or(8);
+    let bits = if jpx { 8 } else { stated_bits };
     if !matches!(bits, 1 | 2 | 4 | 8 | 16) {
         return Ok(None);
     }
+    let stored = data.len() / (width * height);
     let Some(space) = (match entry(image, "ColorSpace") {
         Some(space) => color_space(reader, space, resources, 0)?,
+        None if jpx => match stored {
+            1 => Some(Space::Gray),
+            3 => Some(Space::Rgb),
+            4 => Some(Space::Cmyk),
+            _ => None,
+        },
         None => None,
     }) else {
         return Ok(None);
     };
     let count = space.components();
+    // Channels the color space has no use for, such as opacity, are
+    // left out.
+    let fewer: Vec<u8>;
+    let data = if jpx && stored > count {
+        fewer = data
+            .chunks_exact(stored)
+            .flat_map(|pixel| &pixel[..count])
+            .copied()
+            .collect();
+        &fewer[..]
+    } else if jpx && stored < count {
+        return Ok(None);
+    } else {
+        data
+    };
+    // The decoder spread an index of fewer than eight bits over 0 to
+    // 255; this is the largest index, to bring it back.
+    let jpx_index_highest =
+        (jpx && matches!(stated_bits, 1 | 2 | 4)).then(|| (1_u32 << stated_bits) - 1);
     let samples = Samples {
         data,
         bits,
@@ -663,6 +700,10 @@ fn decode(
             return None;
         };
         let size = base.components();
+        let raw = match jpx_index_highest {
+            Some(highest) => (raw * highest + 127) / 255,
+            None => raw,
+        };
         let start = raw as usize * size;
         let entry: Vec<f32> = (0..size)
             .map(|offset| f32::from(table.get(start + offset).copied().unwrap_or(0)) / 255.0)

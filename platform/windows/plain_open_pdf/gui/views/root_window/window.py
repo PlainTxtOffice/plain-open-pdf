@@ -67,6 +67,9 @@ from plain_open_pdf.gui.models.window_state import (
     SyncGuards,
 )
 from plain_open_pdf.gui.ocr.workflow import OcrWorkflowMixin
+from plain_open_pdf.gui.views.dialogs.continuous_page_dialog import (
+    ask_continuous_page_options,
+)
 from plain_open_pdf.gui.views.dialogs.properties_dialog import (
     DocumentPropertyValues,
     prompt_document_properties,
@@ -174,6 +177,7 @@ class MainWindow(
         _open_action: QAction
         _save_action: QAction
         _save_as_action: QAction
+        _save_continuous_page_action: QAction
         _run_ocr_page_action: QAction
         _run_ocr_document_action: QAction
         _rename_file_action: QAction
@@ -862,6 +866,54 @@ class MainWindow(
             "copy of the original if you may need what was damaged.",
         )
 
+    def _save_as_continuous_page(self) -> None:
+        """Save a copy with the pages joined into one tall page, and open it."""
+        if not self._document.has_document():
+            return
+
+        trim_blank_space = ask_continuous_page_options(self)
+        if trim_blank_space is None:
+            return
+
+        source_path = self._document.source_path
+        base_path = source_path or (Path.home() / "document.pdf")
+        default_path = base_path.with_name(
+            f"{base_path.stem} - continuous{base_path.suffix}",
+        )
+        chosen_path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Save as One Continuous Page",
+            str(default_path),
+            "PDF Files (*.pdf)",
+        )
+        if not chosen_path:
+            return
+
+        target_path = Path(chosen_path)
+        try:
+            result = self._document.save_continuous_page_copy(
+                target_path,
+                trim_blank_space=trim_blank_space,
+            )
+        except PDF_IO_ERRORS as error:
+            self._show_error(f"Failed to save the continuous page:\n{error}")
+            return
+
+        logger.info("Saved a continuous-page copy.")
+        if result.pages > 1:
+            QMessageBox.information(
+                self,
+                "PlainOpenPDF",
+                "This document is too long for one page: many PDF readers "
+                f"stop at 200 inches. The copy has {result.pages} tall pages.",
+            )
+        self.open_document_in_tab(target_path)
+        message = f"Saved one continuous page as {target_path}"
+        if result.blank_left_out:
+            page_word = "page" if result.blank_left_out == 1 else "pages"
+            message += f"; left out {result.blank_left_out} blank {page_word}"
+        self.statusBar().showMessage(message, 8000)
+
     def _save_as(self) -> None:
         if not self._document.has_document():
             return
@@ -1046,6 +1098,7 @@ class MainWindow(
         )
         self._save_action.setEnabled(self._document.can_save())
         self._save_as_action.setEnabled(has_document)
+        self._save_continuous_page_action.setEnabled(has_document)
         self._run_ocr_page_action.setEnabled(ocr_enabled)
         self._run_ocr_document_action.setEnabled(ocr_enabled)
         self._rename_file_action.setEnabled(has_document)

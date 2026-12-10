@@ -45,11 +45,15 @@ _CONTACT_FAILURE = (
 _INTRO = (
     "Found a problem or have an idea? Report a Bug and Request a Feature open "
     "a draft in your email app, addressed to Plain Text Office, with your app "
-    "version and Windows version filled in. Open Contact Form opens the "
+    "version, how it was installed and your Windows version filled in. Open "
+    "Contact Form opens the "
     "contact form in your browser. Nothing is sent unless you send it."
 )
 _BUG_HINT = "For a bug, include what you did and what happened."
 _WORD_BITS = 16
+_NO_PACKAGE = 15700  # APPMODEL_ERROR_NO_PACKAGE: not a packaged app.
+_PORTABLE_MARKER = "portable.marker"
+_MARKER_SEARCH_DEPTH = 6
 _WORD_MASK = 0xFFFF
 
 
@@ -86,16 +90,54 @@ def format_system_summary(
     )
 
 
+def with_install_line(summary: str, install: str) -> str:
+    """Return the summary with an install line after its app line."""
+    app_line, _, rest = summary.partition("\n")
+    return f"{app_line}\nInstall: {install}\n{rest}"
+
+
+def install_kind() -> str:
+    """Return how this copy of the app was installed.
+
+    - ``Microsoft Store`` when Windows runs it as a packaged app.
+    - ``Portable`` when the build bundles ``portable.marker``, which only the
+      portable build does.
+    - ``Installer`` for any other compiled build, and ``Source`` when the app
+      runs from its source code.
+    """
+    if "__compiled__" not in globals():
+        return "Source"
+    if has_package_identity():
+        return "Microsoft Store"
+    folder = Path(__file__).resolve().parent
+    for _ in range(_MARKER_SEARCH_DEPTH):
+        if (folder / _PORTABLE_MARKER).is_file():
+            return "Portable"
+        folder = folder.parent
+    return "Installer"
+
+
+def has_package_identity() -> bool:
+    """Return True when Windows runs this process as a packaged (Store) app."""
+    if sys.platform != "win32":
+        return False
+    length = ctypes.c_uint32(0)
+    kernel32 = ctypes.WinDLL("kernel32")
+    result = kernel32.GetCurrentPackageFullName(ctypes.byref(length), None)
+    return result != _NO_PACKAGE
+
+
 def system_summary(app_name: str, distribution: str) -> str:
     """Return app and system facts that help reproduce a report."""
     release, build, _, _ = platform.win32_ver()
-    return format_system_summary(
+    summary = format_system_summary(
         app_name=app_name,
         version=app_version(distribution),
         windows_release=release or platform.release(),
         windows_build=build or platform.version(),
         runtime=f"{platform.machine()}, Qt {qVersion()}",
     )
+    return with_install_line(summary, install_kind())
 
 
 def feedback_mailto(app_name: str, kind: FeedbackKind, summary: str) -> str:

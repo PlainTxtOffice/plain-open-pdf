@@ -673,6 +673,7 @@ def test_file_menu_has_exit_and_help_menu_has_about(monkeypatch) -> None:
         "Open",
         "Save",
         "Save As",
+        "Save as One Continuous Page...",
         "Rename File",
         "Print",
         "Properties",
@@ -3329,6 +3330,116 @@ def test_side_pane_layout_persists_between_windows() -> None:
     assert second_window._bookmarks_left_side_action.isChecked() is False
     assert main_splitter.widget(0) is second_window._thumbnail_pane
     assert main_splitter.widget(2) is second_window._bookmark_tree
+
+
+def test_continuous_page_copy_opens_in_a_tab_and_keeps_the_original(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    _app()
+    source_path = tmp_path / "paged.pdf"
+    target_path = tmp_path / "paged - continuous.pdf"
+    _create_three_page_pdf(source_path)
+    original_bytes = source_path.read_bytes()
+
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window.open_document_in_tab(source_path)
+    asked: list[str] = []
+    monkeypatch.setattr(
+        app_module,
+        "ask_continuous_page_options",
+        lambda _parent: False,
+    )
+    monkeypatch.setattr(
+        QFileDialog,
+        "getSaveFileName",
+        staticmethod(
+            lambda _parent, _title, default, _filter: (
+                asked.append(Path(default).name) or str(target_path),
+                "",
+            ),
+        ),
+    )
+
+    window._save_continuous_page_action.trigger()
+
+    # The suggested name says what the copy is.
+    assert asked == ["paged - continuous.pdf"]
+    assert source_path.read_bytes() == original_bytes
+    assert window._document_tabs.count() == 2
+    assert window._document.source_path == target_path
+    assert window._document.state.page_count == 1
+    for number in (1, 2, 3):
+        assert f"page {number}" in window._document.page_text(0)
+    assert "Saved one continuous page" in window.statusBar().currentMessage()
+
+    # The first tab still holds the three-page original, unchanged.
+    window._document_tabs.setCurrentIndex(0)
+    assert window._document.source_path == source_path
+    assert window._document.state.page_count == 3
+    assert window._document.is_dirty() is False
+
+
+def test_continuous_page_copy_is_refused_over_the_original(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    _app()
+    source_path = tmp_path / "paged.pdf"
+    _create_three_page_pdf(source_path)
+    original_bytes = source_path.read_bytes()
+
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window.open_document_in_tab(source_path)
+    errors: list[str] = []
+    monkeypatch.setattr(window, "_show_error", errors.append)
+    monkeypatch.setattr(
+        app_module,
+        "ask_continuous_page_options",
+        lambda _parent: True,
+    )
+    monkeypatch.setattr(
+        QFileDialog,
+        "getSaveFileName",
+        staticmethod(lambda *_args: (str(source_path), "")),
+    )
+
+    window._save_continuous_page_action.trigger()
+
+    assert len(errors) == 1
+    assert "The original PDF is not replaced." in errors[0]
+    assert source_path.read_bytes() == original_bytes
+    assert window._document.state.page_count == 3
+
+
+def test_continuous_page_copy_can_be_cancelled(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    _app()
+    source_path = tmp_path / "paged.pdf"
+    _create_three_page_pdf(source_path)
+
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window.open_document_in_tab(source_path)
+    monkeypatch.setattr(
+        app_module,
+        "ask_continuous_page_options",
+        lambda _parent: None,
+    )
+    monkeypatch.setattr(
+        QFileDialog,
+        "getSaveFileName",
+        staticmethod(lambda *_args: pytest.fail("asked for a file name")),
+    )
+
+    window._save_continuous_page_action.trigger()
+
+    assert window._document_tabs.count() == 1
+    assert list(tmp_path.iterdir()) == [source_path]
 
 
 def test_save_as_switches_to_new_file(monkeypatch, tmp_path: Path) -> None:

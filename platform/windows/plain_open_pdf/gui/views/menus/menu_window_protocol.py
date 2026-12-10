@@ -15,6 +15,7 @@ class MenuWindow(Protocol):
     _open_action: QAction
     _save_action: QAction
     _save_as_action: QAction
+    _save_continuous_page_action: QAction
     _run_ocr_page_action: QAction
     _run_ocr_document_action: QAction
     _rename_file_action: QAction

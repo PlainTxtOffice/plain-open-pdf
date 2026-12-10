@@ -4,8 +4,8 @@ use super::DocumentError;
 use super::security::Decryptor;
 use crate::filter::{
     FaxParameters, FilterError, Predictor, ascii_hex_decode, ascii85_decode, ccitt_decode,
-    dct_decode, dct_decode_reduced, inflate_zlib, jbig2_decode, lzw_decode, run_length_decode,
-    unpredict,
+    dct_decode, dct_decode_reduced, inflate_zlib, jbig2_decode, jpx_decode, lzw_decode,
+    run_length_decode, unpredict,
 };
 use crate::parser::{IndirectObject, parse_indirect_object};
 use crate::{Dictionary, ParseError, ParseLimits, PdfObject, parse_object};
@@ -276,7 +276,10 @@ impl Reader {
             PdfObject::Array(values) => values,
             value => vec![value],
         };
-        if filters.iter().any(|filter| filter == b"JBIG2Decode") {
+        if filters
+            .iter()
+            .any(|filter| matches!(filter.as_slice(), b"JBIG2Decode" | b"JPXDecode"))
+        {
             // A filter with no parameters of its own still gets some.
             if parameters.len() < filters.len() {
                 parameters.resize(filters.len(), PdfObject::Null);
@@ -284,10 +287,28 @@ impl Reader {
             for (filter, parameters) in filters.iter().zip(&mut parameters) {
                 if filter == b"JBIG2Decode" {
                     *parameters = self.jbig2_parameters(dictionary, parameters)?;
+                } else if filter == b"JPXDecode" {
+                    *parameters = self.image_size_parameters(dictionary)?;
                 }
             }
         }
         Ok((filters, parameters))
+    }
+
+    /// The decode parameters a `JPXDecode` filter is given: the image's
+    /// width and height, from the stream's own dictionary, as `/Columns`
+    /// and `/Rows`. The filter has none of its own.
+    fn image_size_parameters(
+        &mut self,
+        dictionary: &Dictionary,
+    ) -> Result<PdfObject, DocumentError> {
+        let mut parameters = Dictionary::new();
+        for (key, size) in [("Columns", "Width"), ("Rows", "Height")] {
+            if let PdfObject::Integer(size) = self.resolve_entry(dictionary, size)? {
+                parameters.insert(key.as_bytes().to_vec(), PdfObject::Integer(size));
+            }
+        }
+        Ok(PdfObject::Dictionary(parameters))
     }
 
     /// The decode parameters of a `JBIG2Decode` filter as the filter reads
@@ -653,6 +674,12 @@ fn decode(
             let width = integer("Columns").and_then(|width| usize::try_from(width).ok());
             let height = integer("Rows").and_then(|height| usize::try_from(height).ok());
             jbig2_decode(&data, globals, width.zip(height), MAX_DECODED_BYTES)
+        }
+        b"JPXDecode" => {
+            // `Reader::filters` put the image's size here.
+            let width = integer("Columns").and_then(|width| usize::try_from(width).ok());
+            let height = integer("Rows").and_then(|height| usize::try_from(height).ok());
+            jpx_decode(&data, width.zip(height), MAX_DECODED_BYTES)
         }
         _ => Err(FilterError::Unsupported),
     }

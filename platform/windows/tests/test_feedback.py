@@ -105,7 +105,7 @@ def test_bug_button_drafts_email_and_closes(opened_urls: list[str]) -> None:
     assert query["subject"] == ["PlainOpenPDF bug report (Windows)"]
     version = metadata.version("plain-open-pdf")
     assert query["body"][0].startswith(
-        f"\r\n\r\nPlainOpenPDF {version}\r\nWindows ",
+        f"\r\n\r\nPlainOpenPDF {version}\r\nInstall: Source\r\nWindows ",
     )
     assert dialog.result() == feedback.FeedbackDialog.DialogCode.Accepted
 

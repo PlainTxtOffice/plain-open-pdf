@@ -124,6 +124,29 @@ nonisolated enum EditService {
         }
     }
 
+    /// Writes a copy of the document with its pages joined into one tall
+    /// page. The open document keeps its pages: they are joined in a second
+    /// copy held in memory, which includes the unsaved changes.
+    @concurrent
+    static func saveContinuousPage(
+        document: EngineDocument, notes: String, password: String?, trimmingBlankSpace: Bool, to url: URL
+    ) async throws -> JoinedPages {
+        try DocumentNotes.write(notes, to: document)
+        let copy = try EngineDocument.open(data: document.save(), password: password)
+        // Trimming looks at what each page draws, which needs the font.
+        if let font = FallbackFont.data {
+            _ = try? copy.setFallbackFont(font)
+        }
+        let joined = try copy.joinPages(trimmingBlankSpace: trimmingBlankSpace)
+        let data = try copy.save()
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer {
+            if scoped { url.stopAccessingSecurityScopedResource() }
+        }
+        try data.write(to: url)
+        return joined
+    }
+
     /// Writes the document, with its notes, to a file the user chose. The
     /// file is written in place: a sandboxed app may not create a temporary
     /// file beside it.

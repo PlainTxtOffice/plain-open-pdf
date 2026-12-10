@@ -227,6 +227,17 @@ nonisolated struct TextSpan: Equatable, Sendable, Decodable {
 }
 
 /// A color with parts from 0 to 1.
+/// What joining a document's pages into one tall page produced.
+nonisolated struct JoinedPages: Equatable, Sendable {
+    /// Pages the copy has: more than one only for a document too long for
+    /// a single page.
+    var pages: Int
+    /// Original pages placed.
+    var joined: Int
+    /// Original pages left out for showing nothing.
+    var blankLeftOut: Int
+}
+
 nonisolated struct RGBColor: Equatable, Sendable {
     var red: Double
     var green: Double

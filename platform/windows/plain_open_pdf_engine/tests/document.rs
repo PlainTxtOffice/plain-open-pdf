@@ -557,13 +557,23 @@ fn decodes_streams_through_chained_filters() {
     assert_eq!(document.stream(reference(400)).unwrap(), None);
 
     let mut builder = sample();
-    builder.stream(7, "/Length 4 /Filter /JPXDecode", b"jpx!");
+    builder.stream(7, "/Length 4 /Filter /NoSuchFilter", b"data");
     builder.table(&[1, 2, 3, 4, 5, 6, 7], "/Size 8");
     let mut document = Document::open(builder.bytes).unwrap();
     assert_eq!(
         document.stream(reference(7)),
         Err(DocumentError::Unsupported("a stream filter or predictor"))
     );
+
+    // Data that is not what its filter reads is an error of the stream.
+    let mut builder = sample();
+    builder.stream(7, "/Length 4 /Filter /JPXDecode", b"jpx!");
+    builder.table(&[1, 2, 3, 4, 5, 6, 7], "/Size 8");
+    let mut document = Document::open(builder.bytes).unwrap();
+    assert!(matches!(
+        document.stream(reference(7)),
+        Err(DocumentError::Stream { .. })
+    ));
 }
 
 #[test]

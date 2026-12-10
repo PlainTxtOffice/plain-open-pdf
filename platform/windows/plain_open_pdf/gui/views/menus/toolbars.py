@@ -28,6 +28,7 @@ class _ToolbarWindow(Protocol):
     _open_action: QAction
     _save_action: QAction
     _save_as_action: QAction
+    _save_continuous_page_action: QAction
     _history_back_shortcut_action: QAction
     _history_forward_shortcut_action: QAction
     _previous_page_shortcut_action: QAction
@@ -94,6 +95,8 @@ class _ToolbarWindow(Protocol):
 
     def _show_next_match(self) -> None: ...
 
+    def _save_as_continuous_page(self) -> None: ...
+
     def _enter_pdf_edit_mode(self) -> None: ...
 
     def _remove_selected_text(self) -> None: ...
@@ -134,6 +137,17 @@ def add_file_actions(window: _ToolbarWindow) -> None:
 
     window._save_as_action = QAction("Save As", action_parent)
     window._save_as_action.triggered.connect(window._save_as)
+
+    window._save_continuous_page_action = QAction(
+        "Save as One Continuous Page...",
+        action_parent,
+    )
+    window._save_continuous_page_action.setStatusTip(
+        "Save a copy with the pages joined into one tall page.",
+    )
+    window._save_continuous_page_action.triggered.connect(
+        window._save_as_continuous_page,
+    )
 
 
 def add_history_actions(window: _ToolbarWindow) -> None:

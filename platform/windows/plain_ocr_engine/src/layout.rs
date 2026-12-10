@@ -75,6 +75,19 @@ const EDGE_HIGH: f64 = 2.5;
 const EDGE_WIDE: f64 = 2.0;
 /// How many times the page may be cut in two when ordering lines.
 const MAX_CUTS: usize = 64;
+/// A chain of pieces taller than this many typical letters is not a line
+/// of text: it is the pieces of a picture, which sit at every height and
+/// so chain into one block. A heading in type three times the size of the
+/// page's text still fits.
+const MAX_LINE_RATIO: f64 = 6.0;
+/// A chain this many times as tall as its tallest piece, and as the
+/// typical letter, is several rows of pieces and so a picture too. A line
+/// of text is hardly taller than its tallest letter.
+const MAX_ROWS_RATIO: f64 = 3.0;
+/// A piece too tall to be a letter is a picture when ink fills at least
+/// this share of its box, and what lies inside it is not text. A frame
+/// around a page or a table's grid fills far less.
+const PICTURE_FILL: f64 = 0.1;
 
 /// One line of text found on a page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -139,8 +152,8 @@ fn root(parents: &mut [usize], mut item: usize) -> usize {
 }
 
 /// Chain pieces that sit side by side into lines, and return each line's
-/// box.
-fn chain(pieces: &[Area], typical: f64) -> Vec<Area> {
+/// box with the height of its tallest piece.
+fn chain(pieces: &[Area], typical: f64) -> Vec<(Area, f64)> {
     let mut order: Vec<usize> = (0..pieces.len()).collect();
     order.sort_by(|&a, &b| pieces[a].left.total_cmp(&pieces[b].left));
     let tallest = pieces.iter().map(Area::height).fold(typical, f64::max);
@@ -164,20 +177,56 @@ fn chain(pieces: &[Area], typical: f64) -> Vec<Area> {
             }
         }
     }
-    let mut lines: Vec<Option<Area>> = vec![None; pieces.len()];
+    let mut lines: Vec<Option<(Area, f64)>> = vec![None; pieces.len()];
     for (item, piece) in pieces.iter().enumerate() {
         let line = root(&mut parents, item);
         match &mut lines[line] {
-            Some(area) => area.join(piece),
-            empty => *empty = Some(*piece),
+            Some((area, tallest)) => {
+                area.join(piece);
+                *tallest = tallest.max(piece.height());
+            }
+            empty => *empty = Some((*piece, piece.height())),
         }
     }
     lines.into_iter().flatten().collect()
 }
 
+/// Set aside the chains that are pictures, and whatever lies in them or
+/// in the pictures already found.
+///
+/// The pieces of a drawing or a photograph chain into a block many lines
+/// high. Left among the lines, such a block would take every line of text
+/// near it for one of its own marks and join them all into itself.
+fn without_pictures(chains: Vec<(Area, f64)>, mut pictures: Vec<Area>, typical: f64) -> Vec<Area> {
+    let (blocks, lines): (Vec<_>, Vec<_>) = chains.into_iter().partition(|(chain, tallest)| {
+        let height = chain.height();
+        height > MAX_LINE_RATIO * typical
+            || (height > MAX_ROWS_RATIO * typical && height > MAX_ROWS_RATIO * tallest)
+    });
+    pictures.extend(blocks.into_iter().map(|(block, _)| block));
+    lines
+        .into_iter()
+        .map(|(line, _)| line)
+        .filter(|line| {
+            let (across, down) = (
+                (line.left + line.right) / 2.0,
+                (line.top + line.bottom) / 2.0,
+            );
+            !pictures.iter().any(|picture| {
+                (picture.left..=picture.right).contains(&across)
+                    && (picture.top..=picture.bottom).contains(&down)
+            })
+        })
+        .collect()
+}
+
 /// Join each small line, such as a dot or a comma on its own, to the line
 /// whose band it lies in.
 fn join_leftovers(lines: Vec<Area>, typical: f64) -> Vec<Area> {
+    // A leftover is judged against each line as chaining left it. A line
+    // that grew with every mark it took would reach into the lines above
+    // and below it and take those too.
+    let chained = lines.clone();
     let mut lines: Vec<Option<Area>> = lines.into_iter().map(Some).collect();
     let mut order: Vec<usize> = (0..lines.len()).collect();
     order.sort_by(|&a, &b| {
@@ -185,18 +234,19 @@ fn join_leftovers(lines: Vec<Area>, typical: f64) -> Vec<Area> {
         height(a).total_cmp(&height(b))
     });
     for &small in &order {
-        let Some(leftover) = lines[small] else {
+        let Some(joined) = lines[small] else {
             continue;
         };
+        let leftover = chained[small];
         let middle = (leftover.top + leftover.bottom) / 2.0;
         // The nearest line whose band holds the leftover's middle: first
         // by how far the middle is from the line's own rows, then by the
         // gap along the line.
         let mut best: Option<(f64, f64, usize)> = None;
-        for (index, line) in lines.iter().enumerate() {
-            let Some(line) = line else {
+        for (index, line) in chained.iter().enumerate() {
+            if lines[index].is_none() {
                 continue;
-            };
+            }
             let height = line.height();
             if index == small
                 || leftover.height() > MINOR_HEIGHT * height
@@ -221,7 +271,7 @@ fn join_leftovers(lines: Vec<Area>, typical: f64) -> Vec<Area> {
         }
         if let Some((_, _, index)) = best {
             if let Some(line) = &mut lines[index] {
-                line.join(&leftover);
+                line.join(&joined);
             }
             lines[small] = None;
         }
@@ -308,6 +358,8 @@ pub(crate) struct Letters {
     pub pieces: Vec<Area>,
     /// The typical letter height, in layout pixels.
     pub typical: f64,
+    /// The pieces too tall to be letters and filled with ink: pictures.
+    pub pictures: Vec<Area>,
 }
 
 /// Shrink a page for layout, mark its ink, and find the pieces of ink
@@ -342,10 +394,19 @@ pub(crate) fn letters(image: &GrayImage) -> Option<Letters> {
         })
         .map(Area::of)
         .collect();
+    let pictures = found
+        .iter()
+        .filter(|piece| {
+            piece.height() as f64 > MAX_HEIGHT_RATIO * typical
+                && piece.area as f64 >= PICTURE_FILL * (piece.width() * piece.height()) as f64
+        })
+        .map(Area::of)
+        .collect();
     Some(Letters {
         factor,
         pieces,
         typical,
+        pictures,
     })
 }
 
@@ -356,15 +417,19 @@ pub fn find_lines(image: &GrayImage) -> Vec<TextLine> {
         factor,
         pieces: letters,
         typical,
+        pictures,
     }) = letters(image)
     else {
         return Vec::new();
     };
-    let lines: Vec<Area> = join_leftovers(chain(&letters, typical), typical)
-        .into_iter()
-        // What is left on its own and far smaller than a letter is a speck.
-        .filter(|line| line.height() >= typical * 0.3 || line.right - line.left >= typical * 3.0)
-        .collect();
+    let lines: Vec<Area> = join_leftovers(
+        without_pictures(chain(&letters, typical), pictures, typical),
+        typical,
+    )
+    .into_iter()
+    // What is left on its own and far smaller than a letter is a speck.
+    .filter(|line| line.height() >= typical * 0.3 || line.right - line.left >= typical * 3.0)
+    .collect();
     let mut line_heights: Vec<f64> = lines.iter().map(Area::height).collect();
     let line_height = median(&mut line_heights);
     // A scan's edges carry shadows and slivers of whatever lay beside the
@@ -522,6 +587,34 @@ mod tests {
         assert!(close(lines[0].bounds.top, 40));
         assert!(close(lines[1].bounds.top, 420));
         assert!(Sheet::new(300, 300).lines().is_empty());
+    }
+
+    #[test]
+    fn a_picture_made_of_many_pieces_does_not_take_the_text_around_it() {
+        let mut sheet = Sheet::new(700, 620);
+        for row in 0..3 {
+            sheet.text(50, 30 + row * 22, 40);
+            sheet.text(50, 520 + row * 22, 40);
+        }
+        // A drawing: strokes the size of letters at every height, each
+        // overlapping the rows of the strokes beside it.
+        for column in 0..36 {
+            for row in 0..22 {
+                let top = 130 + row * 16 + (column % 3) * 5;
+                sheet.ink(60 + column * 16, top, 10, 13);
+            }
+        }
+        let lines = sheet.lines();
+        assert_eq!(lines.len(), 6, "{lines:?}");
+        for (row, line) in lines.iter().enumerate() {
+            let top = if row < 3 {
+                30 + row * 22
+            } else {
+                520 + (row - 3) * 22
+            };
+            assert!(close(line.bounds.top, top), "{line:?}");
+            assert!(close(line.bounds.bottom, top + 12), "{line:?}");
+        }
     }
 
     #[test]

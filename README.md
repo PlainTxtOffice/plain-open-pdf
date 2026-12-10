@@ -117,14 +117,13 @@ showed its crash dialog, include the log file it names.
 
 PlainOpenPDF's original code is licensed under the [MIT License](LICENSE).
 
-The Windows app reads, renders, and edits PDFs with our own MIT-licensed PDF
-engine and does not use PyMuPDF or MuPDF. It recognizes text with our own
-MIT-licensed OCR engine and a model we trained ourselves; see the
+PlainOpenPDF reads, renders, and edits PDFs with our own MIT-licensed PDF
+engine, and no longer uses PyMuPDF or MuPDF on any platform. It
+recognizes text with our own MIT-licensed OCR engine and a model we trained
+ourselves; see the
 [model notes](platform/windows/plain_ocr_engine/README.md#the-built-in-model).
-The dependency license terms below apply to any build that uses PyMuPDF.
 
-Third-party dependencies retain their own licenses. In particular,
-[PyMuPDF and MuPDF](https://pymupdf.readthedocs.io/en/latest/about.html#license-and-copyright)
-are offered under AGPL or a commercial license. This repository's MIT license
-does not replace those terms; distributing a build with these dependencies
-requires compliance with their applicable licenses.
+Third-party dependencies, such as Qt and PySide6 in the Windows app, retain
+their own licenses. This repository's MIT license does not replace those
+terms; distributing a build requires compliance with the licenses of the
+dependencies it includes.

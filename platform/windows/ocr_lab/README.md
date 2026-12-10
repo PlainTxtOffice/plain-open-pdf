@@ -32,11 +32,14 @@ from `platform/windows/`.
 | `pocr.train MODEL --lines NAME` | Trains the recognizer on the lines named `NAME` and keeps the best network as `models/MODEL.pt` and, for the engine, `models/MODEL.pocr`. |
 | `pocr.evaluate MODEL --lines NAME` | Has the Rust engine read the validation lines of `NAME` with `models/MODEL.pocr`, and reports the share of characters and lines wrong, the worst lines, and the time a line takes. This measures what ships. |
 | `pocr.pages MODEL` | Sets whole pages in the held-out fonts, in one and two columns, has the engine read each page image, and compares with the PDF's own text: characters wrong in reading order, lines found, and how far word sides are off. |
+| `pocr.scans MODEL --pages DIR --truth DIR` | Has the engine read real scanned page images in `DIR` and compares each with the text file of the same name: characters and words wrong, by group of pages, with Tesseract on the same pages when `--tesseract` names the program. It needs ImageMagick on the path, and it only measures: these pages are not training data. |
 | `pocr.golden` | Writes the small random model and the line scores that the engine's golden test compares itself with, into `plain_ocr_engine/tests/golden/`. Run it after changing the network or the file format. |
 | `pocr.timing_model PATH` | Writes a full-size model with random weights to `PATH`, for timing the engine with its `time_line` example. |
 
-The lab's data folder is `%LOCALAPPDATA%\plain-open-ocr-lab\`; set
-`PLAIN_OPEN_OCR_LAB` to use another. Nothing in it is committed.
+The lab's data folder is the one the `PLAIN_OPEN_OCR_LAB` environment variable
+names, or `%LOCALAPPDATA%\plain-open-ocr-lab\` when it is not set. It grows to
+several gigabytes, so point the variable at a drive with room. Nothing in it
+is committed.
 
 ## Sources
 
@@ -60,6 +63,7 @@ books, are kept out of training and used only to measure the result.
 | `pocr/train.py` | Trains the network and measures it. |
 | `pocr/evaluate.py` | Measures a model file with the Rust engine. |
 | `pocr/pages.py` | Measures the engine on whole pages. |
+| `pocr/scans.py` | Measures the engine on real scanned pages with their text. |
 | `pocr/fetch.py`, `pocr/paths.py` | Downloading, and where the lab keeps its data. |
 | `pocr/golden.py`, `pocr/timing_model.py` | Files for the engine's golden test and for timing. |
 

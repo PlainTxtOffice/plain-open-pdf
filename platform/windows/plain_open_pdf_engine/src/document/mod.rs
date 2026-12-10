@@ -6,6 +6,7 @@ mod color;
 mod destination;
 mod function;
 mod image;
+mod join;
 mod links;
 mod outline;
 mod page_text;
@@ -30,6 +31,7 @@ use std::sync::Arc;
 
 pub use attachments::Attachment;
 pub use destination::View;
+pub use join::{JoinOptions, JoinReport, MAX_PAGE_SIDE};
 pub use links::{Link, LinkTarget};
 pub use outline::OutlineItem;
 pub use page_text::{TextGlyph, TextSpan, TextWord};
@@ -280,8 +282,9 @@ impl Document {
     ///
     /// Returns a [`DocumentError`] when the object cannot be parsed or its
     /// data cannot be decoded. A `DCTDecode` stream yields its samples,
-    /// one byte each, and a `CCITTFaxDecode` or `JBIG2Decode` stream one
-    /// bit for each pixel; `JPXDecode` reports `Unsupported`.
+    /// one byte each, and so does a `JPXDecode` stream, for its color
+    /// channels only; a `CCITTFaxDecode` or `JBIG2Decode` stream yields
+    /// one bit for each pixel.
     pub fn stream(&mut self, reference: ObjectReference) -> Result<Option<Vec<u8>>, DocumentError> {
         self.reader.stream(reference.number)
     }

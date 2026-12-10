@@ -17,7 +17,7 @@ struct DocumentWindow: View {
             }
         }
         .frame(minWidth: 520, minHeight: 360)
-        .focusedSceneValue(\.documentSession, session)
+        .publishingMenuState(of: session)
         .navigationTitle(session?.title ?? String(localized: "PlainOpenPDF"))
         .task(id: url) {
             guard let url, session?.url != url else { return }

@@ -1290,6 +1290,46 @@ pub unsafe extern "C" fn pop_document_select_pages(
     })
 }
 
+/// Join the pages into one tall page, in order from top to bottom, each
+/// as it is displayed. With `trim_blank_space` not 0, the blank space
+/// above and below what each page shows is left out, as are pages that
+/// show nothing, and `gap` points are put between the pages. A document
+/// too long for one page of 200 inches becomes several tall pages.
+///
+/// `counts` receives three numbers: the pages the document has now, the
+/// original pages placed, and the blank pages left out.
+///
+/// # Safety
+///
+/// `counts` is null or points at room for three numbers, and `error` is a
+/// place for one buffer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pop_document_join_pages(
+    document: u64,
+    trim_blank_space: i32,
+    gap: f64,
+    counts: *mut usize,
+    error: *mut PopBuffer,
+) -> i32 {
+    run(error, || {
+        let entry = entry(document)?;
+        let options = engine::JoinOptions {
+            trim_blank_space: trim_blank_space != 0,
+            gap,
+        };
+        let report = entry.lock().join_pages(options)?;
+        if !counts.is_null() {
+            // SAFETY: the caller passes null or room for three numbers.
+            unsafe {
+                counts.write(report.pages);
+                counts.add(1).write(report.joined);
+                counts.add(2).write(report.blank_left_out);
+            }
+        }
+        Ok(())
+    })
+}
+
 /// Remove what a page shows inside areas, four numbers each, and paint each
 /// area with a color from 0 to 1 when `fill` is not 0. With `annotations`
 /// not 0, annotations that reach into an area go too, as redaction needs;

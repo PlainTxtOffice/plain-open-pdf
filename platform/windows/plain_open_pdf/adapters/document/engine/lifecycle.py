@@ -14,6 +14,7 @@ from plain_open_pdf.domains.document.errors import (
     IncorrectPasswordError,
     PasswordRequiredError,
 )
+from plain_open_pdf.domains.document.models import ContinuousPageResult
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -131,6 +132,42 @@ def save_document_copy(document: EngineDocument, path: Path) -> None:
         with suppress(OSError):
             temporary_path.unlink(missing_ok=True)
         raise
+
+
+def save_continuous_page_copy(
+    document: EngineDocument,
+    path: Path,
+    *,
+    trim_blank_space: bool,
+    password: str | None = None,
+) -> ContinuousPageResult:
+    """Write a copy of the document with its pages joined into one tall page.
+
+    - The pages are joined in a second copy of the document held in
+      memory, so the open document keeps its pages.
+    - The copy includes the open document's unsaved changes and keeps
+      its encryption.
+    """
+    joined = EngineDocument.from_bytes(
+        document.native.save(),
+        password=password,
+    )
+    pages, placed, blank = joined.native.join_pages(
+        trim_blank_space=trim_blank_space,
+    )
+    temporary_path = _temporary_pdf_path(path)
+    try:
+        _write_document(joined, temporary_path)
+        temporary_path.replace(path)
+    except BaseException:
+        with suppress(OSError):
+            temporary_path.unlink(missing_ok=True)
+        raise
+    return ContinuousPageResult(
+        pages=pages,
+        joined=placed,
+        blank_left_out=blank,
+    )
 
 
 def save_document_in_place(document: EngineDocument, path: Path) -> None:

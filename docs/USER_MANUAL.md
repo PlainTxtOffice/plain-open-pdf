@@ -1,9 +1,9 @@
 ---
-last_updated: 2026-12-09
-version: 6.3.0
+last_updated: 2026-12-10
+version: 6.4.0
 product_versions:
-  windows: "1.3.3"
-  linux: "0.1.0"
+  windows: "1.4.0"
+  linux: "1.4.0"
   mac_os: "0.1.0"
   ios: "0.1.0"
   android: "0.1.0"
@@ -39,8 +39,8 @@ can change before they are released.
 | --- | --- | --- |
 | Operating system | Windows x64 (64-bit) | Linux (in development) is built for Ubuntu 24.04 x86-64 and needs a graphical desktop; it is meant to run under X11 or XWayland. macOS (in development) needs macOS 27.0 or later on a Mac with Apple silicon, the oldest version it has been tested on so far, and has no public download yet. |
 | Python | Not needed for the Windows downloads | The installer and the portable executable include everything Plain Open PDF needs to run. |
-| OCR engine | Built in on Windows and macOS; Tesseract, optional, on Linux | On Windows, from version 1.3.0, text recognition is part of the app, reads English, and needs nothing installed. On macOS (in development), text recognition is part of the app too, with the same engine. On Linux (in development), the OCR actions stay disabled unless a Tesseract backend is found on the system. Plain Open PDF looks there for the path in the `TESSERACT_CMD` environment variable, then for `tesseract` on `PATH`. |
-<!-- Verified from: platform/linux/README.md; platform/linux/plain_open_pdf/adapters/ocr/tesseract.py [_find_tesseract_executable]; README.md; GitHub release v1.0.1 notes; platform/windows/scripts/nuitka/onefile.ps1; platform/windows/scripts/advanced_installer/README.md; platform/windows/plain_open_pdf/adapters/ocr/engine.py [create_engine_ocr_backend]; platform/windows/plain_open_pdf/main.py [_create_default_ocr_backend]; platform/windows/plain_ocr_engine/README.md; platform/windows/pyproject.toml -->
+| OCR engine | Built in on Windows, macOS, and Linux | On Windows, from version 1.3.0, text recognition is part of the app, reads English, and needs nothing installed. On macOS (in development) and Linux (in development), text recognition is part of the app too, with the same engine; Linux no longer uses Tesseract. |
+<!-- Verified from: platform/linux/README.md; platform/linux/plain_open_pdf/adapters/ocr/engine.py [create_engine_ocr_backend]; platform/linux/plain_open_pdf/main.py [_create_default_ocr_backend]; README.md; GitHub release v1.0.1 notes; platform/windows/scripts/nuitka/onefile.ps1; platform/windows/scripts/advanced_installer/README.md; platform/windows/plain_open_pdf/adapters/ocr/engine.py [create_engine_ocr_backend]; platform/windows/plain_open_pdf/main.py [_create_default_ocr_backend]; platform/windows/plain_ocr_engine/README.md; platform/windows/pyproject.toml -->
 
 ### Windows Setup
 
@@ -124,11 +124,12 @@ its SHA-256 checksum with `SHA256SUMS.txt` from the same release.
 ### Linux and macOS (in development)
 
 The Linux and macOS versions are in development and have not been released,
-so there are no downloads or installation steps for them yet. The Linux version
-will be published once it uses the Plain Open PDF engine and has been tested.
-The macOS version already uses the engine. Until they are released, the Linux
-and macOS notes in this manual describe the apps as they are being built.
-<!-- Verified from: README.md; .github-push; platform/linux/README.md; platform/mac_os/README.md -->
+so there are no downloads or installation steps for them yet. Both use the
+Plain Open PDF engine. The Linux version has the features of Windows version
+1.4.0 and will be published once it has been built and tested on Linux. Until
+they are released, the Linux and macOS notes in this manual describe the apps
+as they are being built.
+<!-- Verified from: README.md; .github-push; platform/linux/README.md; platform/linux/pyproject.toml [project.version, project.dependencies]; platform/linux/tests/test_gui_imports.py [test_app_does_not_import_pymupdf]; platform/mac_os/README.md -->
 
 ### macOS (in development)
 
@@ -144,7 +145,7 @@ search field.
 
 | Menu | Commands |
 | --- | --- |
-| `File` | `Open`, `Save`, `Save As`, `Properties`, `Remember Passwords`, `Forget Saved Passwords`, `Print` |
+| `File` | `Open`, `Save`, `Save As`, `Save as One Continuous Page`, `Properties`, `Remember Passwords`, `Forget Saved Passwords`, `Print` |
 | `Edit` | `Copy`, `Select All`, `Find`, `Find Next`, `Find Previous`, `Remove Selected Content`, `Replace Selected Text` |
 | `Pages` | `Insert Blank Page Before`, `Insert Blank Page After`, `Delete Page`, `Rotate Page Clockwise`, `Move Page Up`, `Move Page Down`, `Add Bookmark` |
 | `Tools` | `Recognize Text on This Page`, `Recognize Text on All Pages`, `Stop Recognizing Text` |
@@ -168,6 +169,10 @@ To edit on macOS:
 1. Type in the `Notes` sidebar to keep notes inside the PDF. They are the same
    notes the Windows app shows.
 1. Choose `File > Save`. If the save fails, the changes stay open in the window.
+1. Choose `File > Save as One Continuous Page` to save a copy with the pages
+   joined into one tall page, as the Windows app does. The save panel has the
+   `Trim blank space above and below each page` option, and the copy opens in
+   a window of its own.
 <!-- Verified from: platform/mac_os/PlainOpenPDF/Viewer/PageCanvas+Input.swift [mouseDown, mouseDragged]; platform/mac_os/PlainOpenPDF/Document/DocumentSession+Editing.swift [removeSelectedContent, redactionNotice, replaceText, deletePage, save]; platform/mac_os/PlainOpenPDF/Document/EditService.swift [DocumentNotes, replace]; platform/mac_os/PlainOpenPDFTests/EditingTests.swift -->
 
 The macOS app differs from the Windows app in these ways:
@@ -423,7 +428,7 @@ bookmarks and thumbnails panes, because page numbering has shifted.
    1.3.0, the app's own engine reads the page on your PC; it reads printed
    English, and straightens a page that was scanned a few degrees off. On
    macOS (in development), the same engine is built in; use the `Tools` menu.
-   On Linux (in development), the actions need Tesseract.
+   On Linux (in development), the same engine is built in too.
 1. Use `File > Save` to write supported in-place changes back to the currently
    opened file. On Windows, from version 1.2.0, if the save fails, for example
    because another program has the file open, the document stays open with
@@ -443,6 +448,15 @@ bookmarks and thumbnails panes, because page numbering has shifted.
    the password of a protected PDF on this PC when you open it. It is off until
    you turn it on. `File > Forget Saved Passwords...` deletes every saved
    password after you confirm.
+1. On Windows from version 1.4.0, use `File > Save as One Continuous Page...`
+   to save a copy with the pages joined into one tall page, for reading on
+   screen without page breaks. The original file is not changed, and the
+   copy opens in a new tab. Text stays selectable, and bookmarks and links
+   lead to the same place. Tick `Trim blank space above and below each page`
+   to leave out each page's top and bottom margins and any blank pages; a
+   header or footer printed on every page stays. A document longer than 200
+   inches, about 18 Letter pages untrimmed, becomes several tall pages,
+   because many PDF readers stop at that length.
 <!-- Verified from: platform/windows/plain_open_pdf/gui/views/menus/edit_menu.py [add_ocr_actions]; platform/windows/plain_open_pdf/gui/views/menus/file_menu.py [populate_file_menu]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_save]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_save_as]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_refresh_actions]; platform/windows/plain_open_pdf/gui/views/workflows/file_rename.py [_rename_file]; platform/windows/plain_open_pdf/gui/views/workflows/file_rename.py [_confirm_rename_file_overwrite]; platform/windows/plain_open_pdf/gui/views/workflows/printing.py [_print_document]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_edit_document_properties]; platform/windows/tests/test_reader.py [test_save_writes_changes_back_to_opened_file]; platform/windows/tests/test_app.py [test_save_as_switches_to_new_file]; platform/windows/tests/test_app.py [test_rename_file_replaces_old_path]; platform/windows/tests/test_app.py [test_rename_file_can_overwrite_existing_destination]; platform/windows/tests/test_app.py [test_file_menu_includes_print_action_and_triggers_handler]; platform/windows/tests/test_app.py [test_print_document_honors_selected_page_range]; platform/windows/tests/test_app.py [test_properties_action_updates_pdf_metadata]; platform/windows/plain_open_pdf/adapters/document/engine/lifecycle.py [save_document_in_place]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_warn_about_objects_left_out]; platform/windows/plain_open_pdf/gui/views/menus/file_menu.py [add_file_menu_actions]; platform/windows/plain_open_pdf/gui/views/root_window/persistence.py [_remember_document_password, _forget_saved_passwords]; platform/windows/tests/test_reader.py [test_save_keeps_unsaved_edits_when_the_file_is_held, test_save_reports_damaged_objects_it_leaves_out]; platform/windows/tests/test_app.py [test_password_is_not_saved_unless_remembering_is_turned_on, test_forget_saved_passwords_deletes_them_after_confirmation] -->
 
 ### Text Selection and Bookmark Editing
@@ -528,14 +542,16 @@ survives renaming or moving the file. Neither app writes a password file.
 
 ### Environment Variable Notes
 
-Normal use needs no environment variables. On Linux (in development),
-`TESSERACT_CMD` can point Plain Open PDF at a Tesseract program that is not on
-`PATH`; Windows, from version 1.3.0, and macOS (in development) do not use it.
+Normal use needs no environment variables. Windows, from version 1.3.0, macOS
+(in development), and Linux (in development) do not read `TESSERACT_CMD`.
 On Windows and Linux (in development), the app sets `QT_QPA_FONTDIR` internally
 when bundled fonts are present. Windows reads `LOCALAPPDATA` to place per-user
 storage, and Linux reads the XDG variables listed in
-[Linux and macOS Storage](#linux-and-macos-storage).
-<!-- Verified from: platform/windows/plain_open_pdf/main.py [_configure_qt_font_directory]; platform/windows/plain_open_pdf/config/path_handler.py [resolve_user_data_dir]; platform/linux/plain_open_pdf/adapters/ocr/tesseract.py [_TESSERACT_COMMAND_ENV_VAR]; platform/linux/plain_open_pdf/main.py [_configure_qt_font_directory]; platform/linux/plain_open_pdf/config/path_handler.py [xdg_directory] -->
+[Linux and macOS Storage](#linux-and-macos-storage). Linux run from source also
+looks under `XDG_DATA_HOME` and `XDG_DATA_DIRS` for the system's DejaVu Sans
+font, which draws text whose own font is missing from a PDF; the packaged app
+carries its own copy.
+<!-- Verified from: platform/windows/plain_open_pdf/main.py [_configure_qt_font_directory]; platform/windows/plain_open_pdf/config/path_handler.py [resolve_user_data_dir]; platform/linux/plain_open_pdf/adapters/document/engine/document.py [fallback_font_candidates]; platform/linux/scripts/build.py [compiler_arguments]; platform/linux/plain_open_pdf/main.py [_configure_qt_font_directory]; platform/linux/plain_open_pdf/config/path_handler.py [xdg_directory] -->
 
 ## Importing and Exporting
 
@@ -613,6 +629,7 @@ On macOS (in development), the app uses the standard Mac shortcuts:
 | Page deletion | Removes a page from the document after confirmation. | Thumbnail context menu `Delete Page` |
 | OCR | Adds recognized text for a page or the whole document and caches the result per source file. | `Edit > Run OCR on Current Page`, `Edit > Run OCR on Document` |
 | Save and Save As | Writes the document back in place or to a chosen file. | `File > Save`, `File > Save As` |
+| Continuous page | On Windows from version 1.4.0, saves a copy with the pages joined into one tall page, optionally without blank space. | `File > Save as One Continuous Page...` |
 | Rename file | Writes the document under a new name, removes the old file, and carries a remembered password across. | `File > Rename File` |
 | Print | Sends the current document to the system print dialog and printer. | `File > Print` |
 | PDF properties editing | Edits Info Dictionary fields and raw XMP metadata. | `File > Properties` |
@@ -656,7 +673,7 @@ that section lists.
 | `Remove Content` warns that something is still in the file. | An image is only partly inside the region and could not be edited, or another page still shows the same image or graphic. | Select all of the image, on every page that shows it, and use `Remove Content` again before saving. |
 | A remembered password stops working. | The stored password entry is invalid or outdated. | Re-enter the password when prompted. The app forgets invalid remembered passwords and stores the new one after a successful open. |
 | Linux or macOS (in development) asks for a PDF's password every time. | The desktop keyring (Linux) or Keychain (macOS) is locked, unavailable, or denied access. On macOS, `File > Remember Passwords` is also off until you turn it on. | Unlock the keyring, or allow Keychain access when macOS asks. Without it, enter the password each time; nothing is saved to a file instead. |
-| The OCR actions are greyed out. | The document has unsaved changes or an OCR run is already in progress. On Linux (in development), no Tesseract backend was found. | Save the document, or wait for the running OCR job. On Windows, from version 1.3.0, OCR is built in and needs no setup; versions 1.2.0 and earlier did not include it. On Linux, install Tesseract. On macOS (in development), OCR is built in and is in the `Tools` menu. |
+| The OCR actions are greyed out. | The document has unsaved changes or an OCR run is already in progress. | Save the document, or wait for the running OCR job. On Windows, from version 1.3.0, OCR is built in and needs no setup; versions 1.2.0 and earlier did not include it. On Linux (in development), OCR is built in too. On macOS (in development), OCR is built in and is in the `Tools` menu. |
 | OCR text has mistakes or is missing. | On Windows, the built-in engine reads printed English. It does less well on noisy or low-resolution scans, very small print, tables and forms, photographed pages, and upside-down pages, and it does not read handwriting or other languages. | Scan at 300 dpi with the page upright. Text found by an earlier version or by Tesseract is recognized again the next time you run OCR. |
 | `Replace Text...` reports that no editable text was found. | The edit selection does not cover a single editable text span, for example because the page region is an image. | Reselect a tighter rectangle over real text, or use `Remove Content` instead. |
 | The `Move page up` or `Move page down` button is greyed out. | The selected page is already the first or the last page of the document. | Select a different page in the thumbnails pane. |
@@ -703,7 +720,8 @@ unavailable, remembered passwords are not available. On Linux (in development),
 they are stored in the desktop keyring through Secret Service, and on macOS (in
 development) in Keychain, only while `File > Remember Passwords` is turned on;
 neither writes a password file. If the keyring or Keychain cannot be used, the
-app asks for the password each time.
+app asks for the password each time. On Linux, `File > Forget Saved
+Passwords...` removes the app's entries from the keyring.
 <!-- Verified from: platform/windows/plain_open_pdf/adapters/persistence/protected_data.py [protect_string]; platform/windows/plain_open_pdf/gui/views/root_window/persistence.py [_remember_document_password]; platform/windows/plain_open_pdf/adapters/persistence/passwords.py [DocumentPasswordStore]; platform/linux/plain_open_pdf/adapters/persistence/passwords.py [DocumentPasswordStore]; platform/linux/plain_open_pdf/gui/views/root_window/persistence.py [_remember_document_password]; platform/mac_os/PlainOpenPDF/App/PasswordStore.swift [KeychainPasswordStore, AppSettings] -->
 
 **Can I save over the original PDF?**

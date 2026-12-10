@@ -13,11 +13,12 @@ platform machines.
 | Platform | Workflow | Runner | Checks and output |
 | --- | --- | --- | --- |
 | Windows | [CI](ci.yml), [build](windows-build.yml) | Windows | Python lint, types, tests, Markdown; Nuitka standalone and onefile artifacts |
-| Linux | `linux-build.yml` | Ubuntu 24.04 x86-64 | Python checks, desktop keyring and GUI tests; Nuitka standalone archive |
+| Linux | `linux-build.yml` | Ubuntu 24.04 x86-64 | Engine module build, Python checks, desktop keyring and GUI tests; Nuitka standalone archive |
 | macOS | `macos-build.yml` | `xcode-27` (macOS 27.0, Apple silicon) | Engine bridge Rust checks, Swift format check, app unit tests; a test summary |
 
-The Linux workflow and sources stay local. They are not published until Linux
-moves from PyMuPDF to the Plain Open PDF engine and has been tested. The macOS
+The Linux workflow and sources stay local. Linux moved from PyMuPDF to the
+Plain Open PDF engine on 2026-12-10; they stay unpublished until it has been
+tested on Linux and the owner adds them to `.github-push`. The macOS
 sources and workflow are published. Android and iOS workflows
 are not present in this repository.
 
@@ -26,9 +27,9 @@ are not present in this repository.
 - Windows CI runs on pushes to `main`, pull requests, manual requests, and
   calls from another workflow. The Windows build runs manually or on `v*`
   tags and requires CI to pass first.
-- Linux runs on pushes to `main` and pull requests affecting its platform,
-  workflow, shared source icon, or license. It also supports **Run workflow**;
-  it has no tag trigger.
+- Linux runs on pushes to `main` and pull requests affecting its platform, the
+  engine crates, workflow, shared source icon, or license. It also supports
+  **Run workflow**; it has no tag trigger.
 - macOS runs on pushes to `main` and pull requests affecting its platform or
   workflow, on `v*` tags, and through **Run workflow**.
 
@@ -51,7 +52,9 @@ See the [Windows build guide](../../platform/windows/scripts/nuitka/README.md).
 
 The workflow installs the Python version that `requires-python` in
 `platform/linux/pyproject.toml` allows, compiler and desktop libraries, and the
-project's development, build, and OCR dependencies. It runs lint, type,
+project's development and build dependencies. It then builds the PDF and OCR
+engine module from the Rust crates under `platform/windows/` with
+`scripts/build_engine.py` and the runner's Rust toolchain. It runs lint, type,
 Markdown, desktop-entry, and regression checks, followed by Secret Service
 integration and source GUI tests.
 
@@ -93,7 +96,7 @@ app was built for, and the test counts.
 The `github-repo-upload` selection includes the Windows workflows and the
 Windows sources, build scripts, and dependency configuration. The Windows
 installer project is intentionally excluded, and so are the Linux workflow
-and sources until Linux uses the Plain Open PDF engine. The macOS sources are
+and sources until Linux has been tested on Linux. The macOS sources are
 included, with the macOS workflow.
 
 Validate workflow syntax with `actionlint` and review each platform's commands.

@@ -8,6 +8,9 @@ mod dct;
 mod deflate;
 mod flate;
 mod jbig2;
+mod jpx;
+#[cfg(test)]
+mod jpx_tests;
 mod lzw;
 mod run_length;
 #[cfg(test)]
@@ -19,6 +22,7 @@ pub(crate) use dct::{dct_decode, dct_decode_reduced};
 pub(crate) use deflate::deflate_zlib;
 pub(crate) use flate::inflate_zlib;
 pub(crate) use jbig2::jbig2_decode;
+pub(crate) use jpx::jpx_decode;
 pub(crate) use lzw::lzw_decode;
 pub(crate) use run_length::run_length_decode;
 

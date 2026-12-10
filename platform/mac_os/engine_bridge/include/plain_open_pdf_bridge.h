@@ -153,6 +153,10 @@ int32_t pop_page_break(uint64_t document, size_t page_index, double height,
                        PopBuffer *error);
 int32_t pop_document_select_pages(uint64_t document, const size_t *indexes,
                                   size_t count, PopBuffer *error);
+// Joins the pages into one tall page. `counts` takes three numbers: pages
+// now, original pages placed, blank pages left out.
+int32_t pop_document_join_pages(uint64_t document, int32_t trim_blank_space,
+                                double gap, size_t *counts, PopBuffer *error);
 // Areas are four numbers each. JSON counts: "glyphs", "images", "graphics",
 // "kept_images", "still_used", "annotations", "kept_forms".
 int32_t pop_page_redact(uint64_t document, size_t page_index,

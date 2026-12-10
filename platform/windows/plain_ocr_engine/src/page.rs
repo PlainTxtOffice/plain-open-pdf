@@ -43,8 +43,9 @@ impl Line {
 /// The text read from a page image.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Page {
-    /// The lines in reading order. Lines in which nothing was read are
-    /// left out.
+    /// The lines in reading order. Lines in which nothing was read, or
+    /// of which the network was too unsure for them to be text, are left
+    /// out.
     pub lines: Vec<Line>,
     /// How far the page's lines sloped, in degrees, before the page was
     /// straightened to be read: positive when they rose to the right, and
@@ -70,6 +71,23 @@ impl Page {
         }
         text
     }
+}
+
+/// A line is kept only when the network was at least this sure of its
+/// words, taken together. Ink that is not text, such as the shading of a
+/// picture, reads as a string of unsure marks.
+const MIN_LINE_CONFIDENCE: f32 = 0.5;
+
+/// Whether the network was sure enough of a line's words for them to be
+/// text: the mean of the words' confidences, each counted by its length.
+fn sure_enough(words: &[Word]) -> bool {
+    let (mut total, mut characters) = (0.0_f32, 0.0_f32);
+    for word in words {
+        let length = word.text.chars().count() as f32;
+        total += word.confidence * length;
+        characters += length;
+    }
+    characters > 0.0 && total / characters >= MIN_LINE_CONFIDENCE
 }
 
 /// Split a line's characters into words at its spaces, and place each
@@ -125,7 +143,7 @@ impl Recognizer {
         let cut = normalized_line(image, line.bounds).ok()?;
         let read = self.recognize_line(&cut).ok()?;
         let words = words(&read.symbols, line.bounds, cut.width());
-        (!words.is_empty()).then_some(Line {
+        sure_enough(&words).then_some(Line {
             block: line.block,
             bounds: line.bounds,
             words,
@@ -200,6 +218,24 @@ impl Recognizer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_line_of_unsure_marks_is_not_text() {
+        let word = |text: &str, confidence: f32| Word {
+            text: text.to_owned(),
+            bounds: PixelBox {
+                left: 0,
+                top: 0,
+                right: 1,
+                bottom: 1,
+            },
+            confidence,
+        };
+        assert!(sure_enough(&[word("general", 1.0), word("custom", 0.4)]));
+        // One sure letter does not carry a string of unsure marks.
+        assert!(!sure_enough(&[word("a", 1.0), word(".p.@.e.@.e", 0.3)]));
+        assert!(!sure_enough(&[]));
+    }
 
     fn symbol(character: char, start: usize, end: usize, confidence: f32) -> Symbol {
         Symbol {

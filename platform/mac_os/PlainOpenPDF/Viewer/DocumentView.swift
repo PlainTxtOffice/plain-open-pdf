@@ -47,13 +47,11 @@ struct DocumentView: View {
         .sheet(isPresented: $session.showingFeedback) {
             FeedbackSheet()
         }
-        .dismissalConfirmationDialog("This PDF Has Unsaved Changes", shouldPresent: session.hasUnsavedChanges) {
-            Button("Discard Changes", role: .destructive) {}
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Close the window and lose them? To keep them, cancel and choose File > Save.")
-        }
-        .background(EditedWindowMark(edited: session.hasUnsavedChanges))
+        .background(
+            EditedWindowMark(edited: session.hasUnsavedChanges, name: session.url.lastPathComponent) {
+                await session.save()
+            }
+        )
         .alert("PlainOpenPDF", isPresented: noticeShown, presenting: session.notice) { _ in
             Button("OK", role: .cancel) {}
         } message: { notice in

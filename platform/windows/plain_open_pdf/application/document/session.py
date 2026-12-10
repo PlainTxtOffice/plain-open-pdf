@@ -34,6 +34,7 @@ from plain_open_pdf.adapters.document.engine.lifecycle import (
     load_document_page,
     open_document,
     remember_open_password,
+    save_continuous_page_copy,
     save_document_copy,
     save_document_in_place,
     unreadable_object_count,
@@ -56,6 +57,7 @@ from plain_open_pdf.application.document.redaction import redact_rectangles
 from plain_open_pdf.application.document.text.ocr import recognize_page
 from plain_open_pdf.application.document.text.search import search_document
 from plain_open_pdf.domains.document.models import (
+    ContinuousPageResult,
     PdfMetadata,
     PdfOcrPageResult,
     PdfPageLink,
@@ -619,6 +621,33 @@ class PdfDocument:
         self._dirty_page_indexes.clear()
         self._notes.mark_saved()
         self._bump_render_revision()
+
+    def save_continuous_page_copy(
+        self,
+        path: Path,
+        *,
+        trim_blank_space: bool,
+    ) -> ContinuousPageResult:
+        """Write a copy with the pages joined into one tall page.
+
+        - The open document and its file stay as they are.
+
+        Raises:
+            ValueError: If `path` is the opened file itself.
+
+        """
+        document = self._require_document()
+        source_path = self._source_path
+        if source_path is not None and references_same_file(path, source_path):
+            msg = "Choose another file name. The original PDF is not replaced."
+            raise ValueError(msg)
+        self._notes.flush(document)
+        return save_continuous_page_copy(
+            document,
+            path,
+            trim_blank_space=trim_blank_space,
+            password=self._password,
+        )
 
     def save_as(self, path: Path) -> None:
         """Write the current document state to `path` and adopt it as source."""
