@@ -72,9 +72,9 @@ elevation. Application data stays in `%LOCALAPPDATA%/plain-open-pdf`; uninstall
 leaves that data alone. Target PCs do not need Python installed separately.
 
 The AIP owns the UpgradeCode, installation scope, shortcuts, synchronized
-payload mapping, upgrade policy, and signing settings. Keep it in version
-control. Rebuilds refresh the single APPDIR synchronization and update the
-version and output paths without reimporting the payload or recreating
+payload mapping, and upgrade policy; it holds no signing settings. Keep it in
+version control. Rebuilds refresh the single APPDIR synchronization and update
+the version and output paths without reimporting the payload or recreating
 shortcuts. Major upgrades remove the old product before installing the new
 product. Increment the version for every distributed update. Do not regenerate
 the AIP or use this synchronization workflow for patches or overlapping
@@ -99,25 +99,27 @@ versions that differ from `pyproject.toml`. Console debug and portable builds
 are rejected. The existing release validator also rejects runtime data and
 private inputs. Keep the complete `.dist` folder intact and smoke-test a copy.
 
-Installer signing is configured on the persistent AIP's Digital Signature
-page: signing is enabled with the Plain Text Office LLC certificate from the
-Current User certificate store and the `http://ts.ssl.com` timestamp service.
-A build signs the package and the setup file only with `-Sign`, because each
-signed build uses several metered cloud signings:
+The persistent AIP holds no signing settings: Advanced Installer builds the
+setup file unsigned, and the script refuses an AIP whose own signing is
+switched on. With `-Sign` the script then signs the finished setup file with
+Microsoft Artifact Signing, the same service that signs the executable:
 
 ```powershell
 ./scripts/advanced_installer/build_installer.ps1 -Sign
 ```
 
-Without `-Sign` the script builds from a temporary copy of the AIP with signing
-switched off, prints one unsigned warning, and deletes the copy; use that for
-test builds. A signed build needs the certificate loaded on the build machine
-and a network connection, and stops when the result is not signed. Building
-the AIP in the Advanced Installer GUI always signs. The AIP records the
-certificate's thumbprint; select the new certificate on that page after a
-renewal. Do not store certificate passwords or keys in the repository. The
-script prints the installer's Authenticode status last; anything other than
-`Valid` means the installer is not signed and not ready for distribution.
+Without `-Sign` the setup file is unsigned and the script prints one warning;
+use that for test builds. With `-Sign` the script checks the signing tools
+and the Azure sign-in before the build, signs the setup file with
+`scripts/nuitka/ArtifactSignTool.ps1`, and stops unless it carries a valid,
+timestamped signature from Plain Text Office LLC. This signs the outer setup
+file only; the executable and the PDF engine module inside are signed by the
+`standalone.ps1 -Sign` build that made the payload. The one-time machine
+setup is in
+[Code Signing Setup](../../dev-docs/packaging/code_signing/SETUP.md). Do not
+store certificate passwords or keys in the repository. The script prints the
+installer's Authenticode status last; anything other than `Valid` means the
+installer is not signed and not ready for distribution.
 
 `build_installer.ps1` contains all installer-specific metadata, executable,
 AIP validation, and build functions. No installer helper scripts are needed.

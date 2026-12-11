@@ -28,7 +28,7 @@ function Resolve-ProjectPath {
 
 function Get-BuildConfiguration {
     param([string]$ProjectRoot, [string]$PythonExecutable, [string]$OutputDirectory,
-          [string]$OutputFilename, [string]$Variant)
+          [string]$OutputFilename, [string]$Variant, [switch]$Sign)
     $pythonPath = Resolve-ProjectPath $ProjectRoot $PythonExecutable
     if (-not (Test-Path -LiteralPath $pythonPath -PathType Leaf)) {
         throw "Build interpreter does not exist: $pythonPath. Pass -PythonExecutable to use another interpreter."
@@ -65,10 +65,13 @@ function Get-BuildConfiguration {
     }
     # The DejaVu fonts are git-ignored downloads; bundle them only when present.
     $fonts = @(Get-ChildItem -LiteralPath (Join-Path $ProjectRoot 'assets/fonts') -Filter '*.ttf' -File -ErrorAction SilentlyContinue)
+    # A test build's report never replaces a distribution build's: without
+    # -Sign the report is named -test, with -Sign it carries the version.
+    $reportTag = if ($Sign) { $version } else { 'test' }
     [PSCustomObject]@{
         Python = $pythonPath; Output = Resolve-ProjectPath $ProjectRoot $OutputDirectory
         Filename = $OutputFilename; Variant = $Variant
-        Report = Join-Path $ProjectRoot "build/nuitka-$Variant-report.xml"
+        Report = Join-Path $ProjectRoot "build/nuitka-$Variant-report-$reportTag.xml"
         Title = $product.title; Version = $version
         Company = $product.'company-name'; Copyright = $product.copyright
         AppDataName = $metadata.tool.'plain-open-pdf'.'app-data-dir'; Icon = $icon; Fonts = $fonts
@@ -106,26 +109,10 @@ function Get-CompilerArguments {
     }
 }
 
-function Get-SigningThumbprint {
-    param([switch]$Commercial)
-    # Signing is opt-in: each signed file is one metered cloud signing.
-    if (-not $Commercial) { throw '-Sign needs Nuitka Commercial, which provides the signtool plugin.' }
-    $thumbprint = $env:WINDOWS_CERTIFICATE_SHA1
-    if (-not $thumbprint) {
-        $thumbprint = [Environment]::GetEnvironmentVariable('WINDOWS_CERTIFICATE_SHA1', 'User')
-    }
-    if (-not $thumbprint) { throw '-Sign needs WINDOWS_CERTIFICATE_SHA1; see scripts/nuitka/README.md.' }
-    $thumbprint = $thumbprint -replace '\s', ''
-    if ($thumbprint -notmatch '^[0-9a-fA-F]{40}$') {
-        throw 'WINDOWS_CERTIFICATE_SHA1 must contain 40 hexadecimal characters.'
-    }
-    return $thumbprint
-}
-
 function Get-NuitkaArguments {
     param($Configuration, [string]$ConsoleMode, [string[]]$CompilerArguments, [int]$Jobs,
           [string]$Lto, [switch]$LowMemory, [switch]$ShowBackendCommands, [switch]$Commercial, [switch]$DebugBuild,
-          [string]$Thumbprint, [string]$ProtectionPlugin, [string]$Salt)
+          [string[]]$SigningArguments, [string]$ProtectionPlugin, [string]$Salt)
     $arguments = @(
         '-m', 'nuitka', '--enable-plugin=pyside6', "--windows-console-mode=$ConsoleMode",
         '--assume-yes-for-downloads', "--jobs=$Jobs", "--lto=$Lto",
@@ -155,11 +142,8 @@ function Get-NuitkaArguments {
     if ($Commercial -and -not $DebugBuild) {
         $arguments += '--enable-plugin=anti-debugger'
     }
-    if ($Thumbprint) {
-        $arguments += '--enable-plugin=signtool', "--windows-certificate-sha1=$Thumbprint"
-    } elseif (-not $DebugBuild) {
-        Write-Warning 'Building unsigned. Pass -Sign for a distribution build.'
-    }
+    # ReleaseSigning.psm1 makes these, and warns about an unsigned build.
+    if ($SigningArguments) { $arguments += $SigningArguments }
     return $arguments
 }
 
@@ -331,7 +315,7 @@ function Get-ProtectionSalt {
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
-$config = Get-BuildConfiguration $projectRoot $PythonExecutable $OutputDirectory $OutputFilename 'onefile'
+$config = Get-BuildConfiguration $projectRoot $PythonExecutable $OutputDirectory $OutputFilename 'onefile' -Sign:$Sign
 $pythonPath = $config.Python
 Write-Host "Building $($config.Title): onefile"
 if ($UseCurrentDefaultPaths) {
@@ -350,10 +334,14 @@ $Commercial = [bool]$protectionPlugin
 # Build the PDF engine into the build interpreter, where Nuitka finds it.
 $engineArguments = @{ PythonExecutable = $config.Python }
 $salt = Get-ProtectionSalt $protectionPlugin -Sign:$Sign
-$thumbprint = if ($Sign) { Get-SigningThumbprint -Commercial:$Commercial } else { '' }
+# Signing is opt-in and uses Microsoft Artifact Signing. The module warns
+# about an unsigned build and checks the tools and the Azure sign-in before
+# the compile; see dev-docs/packaging/code_signing/SETUP.md.
+Import-Module (Join-Path $PSScriptRoot 'ReleaseSigning.psm1') -ErrorAction Stop
+$signingArguments = @(Get-ReleaseSigningArguments -PythonExecutable $config.Python -Sign:$Sign)
 # Nuitka signs only the executable, so a signed release also signs the engine
 # module it bundles. The onefile payload cannot be signed after packing.
-if ($thumbprint) { $engineArguments.CertificateThumbprint = $thumbprint }
+if ($Sign) { $engineArguments.Sign = $true }
 & (Join-Path $PSScriptRoot '../engine/build.ps1') @engineArguments
 Show-PersistedData $config -Portable -ResetRuntimeDefaults:$ResetRuntimeDefaults
 if (-not $NoStopRunningOutput) {
@@ -366,7 +354,7 @@ $null = New-Item -ItemType Directory -Path $inputPath -Force
 [IO.File]::WriteAllBytes((Join-Path $inputPath 'portable.marker'), [byte[]]@())
 $compilerArguments = Get-CompilerArguments $config $Compiler $MsvcVersion
 $nuitkaArguments = @(Get-NuitkaArguments $config 'disable' $compilerArguments $Jobs $Lto `
-    -LowMemory:$LowMemory -ShowBackendCommands:$ShowBackendCommands -Commercial:$Commercial -Thumbprint $thumbprint `
+    -LowMemory:$LowMemory -ShowBackendCommands:$ShowBackendCommands -Commercial:$Commercial -SigningArguments $signingArguments `
     -ProtectionPlugin $protectionPlugin -Salt $salt)
 $nuitkaArguments += @(
     '--onefile',
@@ -379,6 +367,7 @@ if (-not (Test-Path -LiteralPath $artifact -PathType Leaf) -or
     (Get-Item -LiteralPath $artifact).Length -eq 0) {
     throw "Nuitka did not produce the portable executable: $artifact"
 }
+if ($Sign) { Assert-ReleaseSignature -Path $artifact }
 # The onefile payload is compressed; scan the folder it was packed from.
 $distPath = Join-Path $config.Output 'main.dist'
 if (-not (Test-Path -LiteralPath (Join-Path $distPath 'main.dll')) -and

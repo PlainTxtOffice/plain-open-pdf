@@ -10,6 +10,10 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parents[1]
 POWERSHELL = shutil.which("pwsh")
 SALT = "Salt0123456789abcdef"
+PUBLISHER = "Plain Text Office LLC"
+# -Sign looks for the Windows SDK's signtool before it compiles.
+HAS_SIGNTOOL = any(
+    Path(r"C:\Program Files (x86)\Windows Kits\10\bin").glob("*/x64/signtool.exe"))
 
 COMPILER = '''import json, os, subprocess, sys
 from pathlib import Path
@@ -26,7 +30,10 @@ if args[:2] == ["-m", "nuitka"]:
             # Old lists end other plug-ins' lines with the word protection.
             "decoy": "anti-debugger Commercial: Debugger checks (commercial, protection)",
         }
-        print(listing[os.environ.get("TEST_COMMERCIAL", "")])
+        commercial = os.environ.get("TEST_COMMERCIAL", "")
+        print(listing[commercial])
+        if commercial in ("yes", "protection"):
+            print(" signtool  Commercial: Sign the created binaries. (commercial)")
         sys.exit(0)
     # Nuitka prints its command-line options, salt included.
     print("Nuitka options:", *args)
@@ -56,13 +63,25 @@ sys.exit(subprocess.run([sys.executable, *args]).returncode)
 '''
 
 # Stands in for scripts/engine/build.ps1, which runs cargo and signtool: it
-# records the interpreter it was asked to build the engine for and the
-# certificate it was asked to sign the module with.
-ENGINE_BUILD = '''param([string]$PythonExecutable, [switch]$Offline,
-    [string]$CertificateThumbprint)
+# records the interpreter it was asked to build the engine for and whether it
+# was asked to sign the module.
+ENGINE_BUILD = '''param([string]$PythonExecutable, [switch]$Offline, [switch]$Sign)
 Set-Content -LiteralPath $env:TEST_ENGINE_BUILD -Value $PythonExecutable -Encoding utf8
-Set-Content -LiteralPath $env:TEST_ENGINE_SIGN -Value $CertificateThumbprint -Encoding utf8
+Set-Content -LiteralPath $env:TEST_ENGINE_SIGN -Value ([string][bool]$Sign) -Encoding utf8
 '''
+
+
+def fake_signing_setup(root, signed_in=True):
+    """Stand-ins for the Artifact Signing settings, library and Azure tool."""
+    folder = root / "fake-signing"
+    folder.mkdir(exist_ok=True)
+    (folder / "metadata.json").write_text(json.dumps({
+        "Endpoint": "https://example.invalid", "CodeSigningAccountName": "account",
+        "CertificateProfileName": "profile"}), encoding="utf-8")
+    (folder / "Azure.CodeSigning.Dlib.dll").write_bytes(b"")
+    line = "@echo 2099-01-01 00:00:00.000000" if signed_in else "@exit /b 1"
+    (folder / "az.cmd").write_text(line + "\r\n", encoding="ascii", newline="")
+    return folder
 
 
 def make_project(tmp_path):
@@ -88,17 +107,22 @@ def make_project(tmp_path):
     return project, shim
 
 
-def run_script(project, shim, name, *args, **environment):
+def run_script(project, shim, name, *args, signed_in=True, **environment):
     """Exercise PowerShell without compiling, signing, or touching user data."""
     env = dict(os.environ)
+    signing = fake_signing_setup(project, signed_in=signed_in)
     env.update(
         LOCALAPPDATA=str(project / "local-appdata"),
         USERNAME="test-private-user",
         TEST_BUILD_ARGS=str(project / "build-arguments.json"),
         TEST_ENGINE_BUILD=str(project / "engine-build.txt"),
         TEST_ENGINE_SIGN=str(project / "engine-sign.txt"),
+        # The old SSL.com thumbprint variable must change nothing.
         WINDOWS_CERTIFICATE_SHA1="A" * 40,
         NUITKA_DATA_HIDING_SALT=SALT,
+        ARTIFACT_SIGNING_METADATA=str(signing / "metadata.json"),
+        ARTIFACT_SIGNING_DLIB=str(signing / "Azure.CodeSigning.Dlib.dll"),
+        PATH=str(signing) + os.pathsep + os.environ.get("PATH", ""),
     )
     env.update(environment)
     return subprocess.run(
@@ -124,12 +148,12 @@ def engine_build_interpreter(project):
     return path.read_text("utf-8-sig").strip()
 
 
-def engine_signing_thumbprint(project):
-    """Return the certificate the engine build was asked to sign with."""
+def engine_signing_requested(project):
+    """Return whether the engine build was asked to sign the module."""
     path = project / "engine-sign.txt"
     if not path.exists():
         return None
-    return path.read_text("utf-8-sig").strip()
+    return path.read_text("utf-8-sig").strip() == "True"
 
 
 def arguments(project):

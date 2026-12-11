@@ -35,8 +35,12 @@ The title, company, and copyright come from `[tool.plain-open-pdf.packaging]` in
 also the executable's file description, which Windows shows as the app's name
 in Open With and Task Manager.
 The title is PlainOpenPDF, without spaces. Each variant writes
-`build/nuitka-<variant>-report.xml` and retains `nuitka-<variant>-build.log`
-in its selected output directory, including both stdout and stderr.
+`build/nuitka-<variant>-report-<tag>.xml` and retains
+`nuitka-<variant>-build.log` in its selected output directory, including both
+stdout and stderr. The tag is `test` without `-Sign` and the application
+version with it, so a test build never replaces a distribution build's report;
+`scripts/clean_builds.ps1` keeps the versioned reports of the current and the
+previous version.
 
 ## Options and storage
 
@@ -107,24 +111,31 @@ build:
 ./scripts/nuitka/onefile.ps1 -Sign
 ```
 
-A build without `-Sign` prints one unsigned warning, even when a certificate
-is configured. With `-Sign`, a missing Nuitka Commercial or a missing or
-malformed certificate thumbprint stops the build instead of producing an
-unsigned file. The debug build is never signed and has no `-Sign` switch.
+Signing uses Microsoft Artifact Signing, which keeps the certificate at
+Microsoft: there is no thumbprint and nothing in the Windows certificate
+store. A build without `-Sign` prints one unsigned warning, whatever the
+machine has configured. With `-Sign`, the scripts check Nuitka Commercial, the
+signing tools and the Azure sign-in before the compile and stop when one is
+missing, and after the compile they stop unless the executable carries a
+valid, timestamped signature from Plain Text Office LLC. The debug build is
+never signed and has no `-Sign` switch.
 
-Configure the certificate thumbprint once per Windows account, using a
-code-signing certificate already installed there:
+The one-time machine setup (the Artifact Signing Client Tools, the settings
+file named by `ARTIFACT_SIGNING_METADATA`, and `az login`) is in
+[Code Signing Setup](../../dev-docs/packaging/code_signing/SETUP.md). Three
+files here are the same in every Plain Text Office app; keep them unchanged:
 
-```powershell
-[Environment]::SetEnvironmentVariable('WINDOWS_CERTIFICATE_SHA1', '<certificate thumbprint>', 'User')
-```
+- `ReleaseSigning.psm1` finds the tools, makes the Nuitka signing arguments
+  and checks a finished signature.
+- `ArtifactSignTool.ps1` is a stand-in for `signtool.exe` that signs one file
+  with Artifact Signing.
+- `artifact-signtool.cmd` starts that script for Nuitka's `signtool` plugin.
 
-The scripts read the process value first and the user setting when it is
-absent. They never enable deep DLL signing.
+The scripts never enable deep DLL signing.
 
 Nuitka signs only the executable it creates. A signed release build therefore
-also signs the PDF engine module, `plain_open_pdf_engine.pyd`, with the same
-certificate: `standalone.ps1` and `onefile.ps1` pass the thumbprint to
+also signs the PDF engine module, `plain_open_pdf_engine.pyd`:
+`standalone.ps1` and `onefile.ps1` pass `-Sign` to
 `scripts/engine/build.ps1`, which signs the module before Nuitka bundles it.
 The debug build and development runs of the engine script leave it unsigned.
 The other bundled DLLs keep their own publishers' signatures. A signed release

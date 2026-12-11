@@ -219,6 +219,7 @@ class MainWindow(
         _move_page_up_button: QToolButton
         _move_page_down_button: QToolButton
         _search_bar: QWidget
+        _search_bar_action: QAction
         _search_status_label: QLabel
         _search_debounce_timer: QTimer
         _document_tabs: DocumentTabBar
@@ -1034,11 +1035,16 @@ class MainWindow(
         if not self._document.has_document():
             return
 
-        self._search_bar.show()
+        self._set_search_bar_visible(visible=True)
         self._search_debounce_timer.stop()
         self._update_search_bar_state()
         self._search_input.setFocus()
         self._search_input.selectAll()
+
+    def _set_search_bar_visible(self, *, visible: bool) -> None:
+        """Show or hide the search bar through its tool bar action."""
+        self._search_bar_action.setVisible(visible)
+        self._search_bar.setVisible(visible)
 
     def _hide_search_bar(self) -> None:
         self._search_debounce_timer.stop()
@@ -1048,7 +1054,7 @@ class MainWindow(
             if self._document.has_document():
                 self._refresh_document_view(scroll_to_page=False)
 
-        self._search_bar.hide()
+        self._set_search_bar_visible(visible=False)
         self._update_search_bar_state()
         self._refresh_actions()
 
@@ -1135,7 +1141,7 @@ class MainWindow(
         self._edit_pdf_action.setEnabled(has_document)
         self._remove_selected_text_action.setEnabled(has_document)
         if not has_document:
-            self._search_bar.hide()
+            self._set_search_bar_visible(visible=False)
         self._update_search_bar_state()
         self._sync_active_tab_caption()
 

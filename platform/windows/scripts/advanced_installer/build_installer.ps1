@@ -100,6 +100,44 @@ function Get-AipRows {
     return $Xml.SelectNodes("/DOCUMENT/COMPONENT[@cid='caphyon.advinst.msicomp.$Component']/ROW")
 }
 
+# Signing. The installer project holds no signing settings: Advanced Installer
+# builds the setup file unsigned, and with -Sign this script then signs the
+# finished setup file with Microsoft Artifact Signing, through the same
+# stand-in signtool the Nuitka scripts use.
+function Assert-NoProjectSigning {
+    param([string]$Path)
+    # A signing row makes Advanced Installer sign during the build with a
+    # certificate from the Windows store, which Artifact Signing does not have.
+    [xml]$xml = Get-Content -LiteralPath $Path -Raw
+    $active = @(Get-AipRows $xml 'DigCertStoreComponent' | Where-Object { $_.GetAttribute('SignOptions') -ne '0' })
+    if ($active.Count -gt 0) {
+        throw "The installer project has its own signing switched on. Switch it off with: AdvancedInstaller.com /edit `"$Path`" /ResetSig"
+    }
+}
+
+function Get-SetupSigningTools {
+    $nuitkaScripts = Join-Path $PSScriptRoot '..\nuitka'
+    Import-Module (Join-Path $nuitkaScripts 'ReleaseSigning.psm1') -ErrorAction Stop
+    $tools = Get-ArtifactSigningTools
+    # Find a missing or expired Azure sign-in now, not after the build.
+    # Only the expiry time is read; the token itself is never printed.
+    $expires = & $tools.AzureCli account get-access-token --resource 'https://codesigning.azure.net' --query expiresOn --output tsv 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $expires) {
+        throw '-Sign needs an Azure sign-in. Sign in with az login as the code signing setup guide describes, then build again.'
+    }
+    return (Join-Path $nuitkaScripts 'ArtifactSignTool.ps1')
+}
+
+function Invoke-SetupSigning {
+    param([string]$SignScript, [string]$Path)
+    if ((Get-AuthenticodeSignature -LiteralPath $Path).Status -ne 'NotSigned') {
+        throw "The setup file is already signed, so it was not built unsigned: $Path"
+    }
+    & (Get-Process -Id $PID).Path -NoProfile -File $SignScript sign $Path
+    if ($LASTEXITCODE -ne 0) { throw "Signing the setup file failed with exit code $LASTEXITCODE." }
+    Assert-ReleaseSignature -Path $Path
+}
+
 function Save-InstallerProject {
     param([xml]$Xml, [string]$Path)
     $settings = [Xml.XmlWriterSettings]::new()
@@ -298,6 +336,9 @@ if (-not (Test-Path -LiteralPath $projectFile)) {
     [IO.File]::Move($initialProject, $projectFile)
 }
 Assert-InstallerProject $projectFile $metadata $architecture $SourceDirectory
+Assert-NoProjectSigning $projectFile
+# Check the signing tools and the Azure sign-in before the build, not after.
+$signScript = if ($Sign) { Get-SetupSigningTools } else { $null }
 Set-InstallerIcons $projectFile $icon
 Invoke-InstallerCli @('/edit', $projectFile, '/RefreshSync', 'APPDIR')
 [xml]$project = Get-Content -LiteralPath $projectFile -Raw
@@ -309,26 +350,7 @@ Invoke-InstallerCli @('/edit', $projectFile, '/SetOutputLocation', '-buildname',
 $artifact = Join-Path $OutputDirectory $packageName
 $previousWrite = if (Test-Path -LiteralPath $artifact) { (Get-Item -LiteralPath $artifact).LastWriteTimeUtc } else { $null }
 $started = [DateTime]::UtcNow
-$buildProject = $projectFile
-if (-not $Sign) {
-    # Signing is opt-in: the AIP signs every build, and each one uses several
-    # metered cloud signings. Build from a copy with signing switched off; a
-    # copy beside the AIP keeps its relative paths.
-    $buildProject = Join-Path $PackagingDirectory ('.unsigned-' + [guid]::NewGuid().ToString('N') + '.aip')
-    Copy-Item -LiteralPath $projectFile -Destination $buildProject
-    Write-Warning 'Building an unsigned installer. Pass -Sign for a distribution build.'
-}
-try {
-    if (-not $Sign) { Invoke-InstallerCli @('/edit', $buildProject, '/ResetSig') }
-    Invoke-InstallerCli @('/rebuild', $buildProject, '-buildslist', $buildName)
-} finally {
-    if ($buildProject -ne $projectFile) {
-        $leftovers = @($buildProject, ([IO.Path]::ChangeExtension($buildProject, $null).TrimEnd('.') + '-cache'))
-        foreach ($leftover in $leftovers) {
-            if (Test-Path -LiteralPath $leftover) { Remove-Item -LiteralPath $leftover -Recurse -Force }
-        }
-    }
-}
+Invoke-InstallerCli @('/rebuild', $projectFile, '-buildslist', $buildName)
 if (-not (Test-Path -LiteralPath $artifact -PathType Leaf)) { throw "Installer was not produced: $artifact" }
 $result = Get-Item -LiteralPath $artifact
 if ($result.Length -eq 0 -or $result.LastWriteTimeUtc -lt $started -or $result.LastWriteTimeUtc -eq $previousWrite) {
@@ -338,10 +360,11 @@ if ($result.Length -eq 0 -or $result.LastWriteTimeUtc -lt $started -or $result.L
 Save-InstallerProject $project $projectFile
 Write-Host "AIP: $projectFile"
 Write-Host "Installer: $artifact"
+if ($Sign) { Invoke-SetupSigning $signScript $artifact }
 $signature = (Get-AuthenticodeSignature -LiteralPath $artifact).Status
 Write-Host "Signature: $signature"
-if ($Sign -and $signature -ne 'Valid') {
-    throw 'The installer is not signed. Enable signing on the AIP Digital Signature page; see the README.'
+if ($signature -ne 'Valid') {
+    Write-Warning 'The installer is not signed. Pass -Sign for a distribution build.'
 }
 # Keep the current and the previous version of each build output; see
 # scripts/clean_builds.ps1.

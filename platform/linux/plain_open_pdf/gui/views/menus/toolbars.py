@@ -49,6 +49,7 @@ class _ToolbarWindow(Protocol):
     _page_selector: QSpinBox
     _search_input: QLineEdit
     _search_bar: QWidget
+    _search_bar_action: QAction
     _search_status_label: QLabel
 
     # Positional-only: Qt declares these with unnamed parameters, and a
@@ -328,9 +329,12 @@ def add_search_actions(window: _ToolbarWindow, toolbar: QToolBar) -> None:
     search_bar_layout.addWidget(close_button)
 
     window._search_bar = search_bar
+    # A widget in a tool bar is shown and hidden through its action:
+    # showing only the widget leaves it hidden once the window is shown.
+    window._search_bar_action = toolbar.addWidget(window._search_bar)
+    window._search_bar_action.setVisible(False)
     window._search_bar.hide()
     window._update_search_bar_state()
-    toolbar.addWidget(window._search_bar)
 
 
 def add_mouse_mode_indicator(window: _ToolbarWindow, toolbar: QToolBar) -> None:

@@ -1857,6 +1857,33 @@ def test_find_action_reveals_search_bar(tmp_path: Path) -> None:
     assert window._search_bar.isHidden() is False
 
 
+def test_find_action_reveals_search_bar_in_a_shown_window(
+    tmp_path: Path,
+) -> None:
+    """A tool bar hides a widget in a shown window until its action shows."""
+    _app()
+    source_path = tmp_path / "search-reveal-shown.pdf"
+    _create_sample_pdf(source_path)
+
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    window.show()
+    window._open_document(source_path)
+
+    window._find_action.trigger()
+    QApplication.processEvents()
+
+    assert window._search_bar.isHidden() is False
+    assert window._search_bar_action.isVisible() is True
+
+    window._hide_search_bar()
+    QApplication.processEvents()
+
+    assert window._search_bar.isHidden() is True
+    window.close()
+
+
 def test_hide_search_bar_clears_query_and_matches(tmp_path: Path) -> None:
     _app()
     source_path = tmp_path / "search-hide.pdf"

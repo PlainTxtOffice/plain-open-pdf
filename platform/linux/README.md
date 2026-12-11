@@ -1,6 +1,6 @@
 # PlainOpenPDF for Linux
 
-PlainOpenPDF is a Python/Qt PDF viewer and light editor for Linux. It supports
+PlainOpenPDF is a Python/Qt PDF viewer and editor for Linux. It supports
 tabbed documents, search, bookmarks, notes, page editing, redaction, printing,
 saving a document as one continuous page, and built-in text recognition (OCR).
 It reads, draws, and edits PDFs with the project's own MIT-licensed PDF engine

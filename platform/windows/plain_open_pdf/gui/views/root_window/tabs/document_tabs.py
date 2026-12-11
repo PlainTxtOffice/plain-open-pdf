@@ -130,6 +130,8 @@ class _DocumentTabsHost(Protocol):
 
     def _retire_async_generations(self) -> None: ...
 
+    def _set_search_bar_visible(self, *, visible: bool) -> None: ...
+
     def _store_active_tab_session(self) -> None: ...
 
     def _sync_active_tab_caption(self) -> None: ...
@@ -226,8 +228,9 @@ class DocumentTabsMixin:
         self._search_input.setText(session.search_text)
         del search_input_blocker
 
-        self._search_bar.setVisible(
-            session.search_bar_visible and self._document.has_document(),
+        self._set_search_bar_visible(
+            visible=session.search_bar_visible
+            and self._document.has_document(),
         )
         action_blocker = QSignalBlocker(self._single_page_view_action)
         self._single_page_view_action.setChecked(

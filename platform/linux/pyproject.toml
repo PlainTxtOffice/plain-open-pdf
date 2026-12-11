@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "plain-open-pdf"
-version = "1.4.0"
-description = "Linux desktop PDF viewer and light editor built with PySide6 and its own PDF engine"
+version = "1.4.1"
+description = "Linux desktop PDF viewer and editor built with PySide6 and its own PDF engine"
 readme = "README.md"
 requires-python = ">=3.14,<3.15"
 license = "MIT"

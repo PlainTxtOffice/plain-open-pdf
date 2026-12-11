@@ -1,10 +1,10 @@
 ---
-last_updated: 2026-12-10
+last_updated: 2026-12-11
 version: 6.4.0
 product_versions:
-  windows: "1.4.0"
-  linux: "1.4.0"
-  mac_os: "0.1.0"
+  windows: "1.4.1"
+  linux: "1.4.1"
+  mac_os: "1.4.0"
   ios: "0.1.0"
   android: "0.1.0"
 generated_from: "dev-docs/specs/USER_MANUAL_SPEC.instructions.md"
@@ -14,21 +14,20 @@ generated_from: "dev-docs/specs/USER_MANUAL_SPEC.instructions.md"
 
 ## Overview
 
-Plain Open PDF is a desktop PDF viewer and light editor. It provides a window
-for opening, viewing, searching, lightly editing, printing, and saving PDF
+Plain Open PDF is a desktop PDF viewer and editor. It provides a window
+for opening, viewing, searching, editing, printing, and saving PDF
 files, and it also accepts an optional PDF path on launch.
 
 Plain Open PDF for Windows is available as an installer and as a portable
-executable. Plain Open PDF for Linux (in development) has the same windows,
-menus, and editing features, but no public download yet. PlainOpenPDF for macOS
-(in development) is an app written for the Mac. It views, searches, recognizes
-text, edits, saves, and prints PDFs as the Windows app does, with Mac menus and
-windows, and has no public download yet;
-[macOS (in development)](#macos-in-development) describes it. The menu paths in
-the rest of this manual are the Windows and Linux ones. Where Linux and macOS
-behave differently from Windows, for example in where they keep settings and
-how they remember passwords, this manual says so. Details for Linux and macOS
-can change before they are released.
+executable. PlainOpenPDF for macOS is an app written for the Mac, sold on the
+Mac App Store. It views, searches, recognizes text, edits, saves, and prints
+PDFs as the Windows app does, with Mac menus and windows; [macOS](#macos)
+describes it. Plain Open PDF for Linux (in development) has the same windows,
+menus, and editing features as the Windows app, but no public download yet.
+The menu paths in the rest of this manual are the Windows and Linux ones. Where
+Linux and macOS behave differently from Windows, for example in where they keep
+settings and how they remember passwords, this manual says so. Details for
+Linux can change before it is released.
 <!-- Verified from: README.md; platform/windows/pyproject.toml [project.scripts]; platform/windows/plain_open_pdf/main.py [main]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [MainWindow]; GitHub release v1.0.1 assets; platform/linux/pyproject.toml [project.version]; platform/mac_os/PlainOpenPDF.xcodeproj/project.xcproj [MARKETING_VERSION]; platform/linux/plain_open_pdf/gui/views/menus/; platform/mac_os/PlainOpenPDF/App/Commands.swift; platform/mac_os/README.md -->
 
 ## Installation and Setup
@@ -37,9 +36,9 @@ can change before they are released.
 
 | Requirement | Verified Value | Notes |
 | --- | --- | --- |
-| Operating system | Windows x64 (64-bit) | Linux (in development) is built for Ubuntu 24.04 x86-64 and needs a graphical desktop; it is meant to run under X11 or XWayland. macOS (in development) needs macOS 27.0 or later on a Mac with Apple silicon, the oldest version it has been tested on so far, and has no public download yet. |
+| Operating system | Windows x64 (64-bit) | Linux (in development) is built for Ubuntu 24.04 x86-64 and needs a graphical desktop; it is meant to run under X11 or XWayland. macOS needs macOS 27.0 or later on a Mac with Apple silicon, the oldest version it has been tested on. |
 | Python | Not needed for the Windows downloads | The installer and the portable executable include everything Plain Open PDF needs to run. |
-| OCR engine | Built in on Windows, macOS, and Linux | On Windows, from version 1.3.0, text recognition is part of the app, reads English, and needs nothing installed. On macOS (in development) and Linux (in development), text recognition is part of the app too, with the same engine; Linux no longer uses Tesseract. |
+| OCR engine | Built in on Windows, macOS, and Linux | On Windows, from version 1.3.0, text recognition is part of the app, reads English, and needs nothing installed. On macOS and Linux (in development), text recognition is part of the app too, with the same engine; Linux no longer uses Tesseract. |
 <!-- Verified from: platform/linux/README.md; platform/linux/plain_open_pdf/adapters/ocr/engine.py [create_engine_ocr_backend]; platform/linux/plain_open_pdf/main.py [_create_default_ocr_backend]; README.md; GitHub release v1.0.1 notes; platform/windows/scripts/nuitka/onefile.ps1; platform/windows/scripts/advanced_installer/README.md; platform/windows/plain_open_pdf/adapters/ocr/engine.py [create_engine_ocr_backend]; platform/windows/plain_open_pdf/main.py [_create_default_ocr_backend]; platform/windows/plain_ocr_engine/README.md; platform/windows/pyproject.toml -->
 
 ### Windows Setup
@@ -121,23 +120,23 @@ its SHA-256 checksum with `SHA256SUMS.txt` from the same release.
    and do not run it.
 <!-- Verified from: GitHub release v1.0.1 assets and notes -->
 
-### Linux and macOS (in development)
+### Linux (in development)
 
-The Linux and macOS versions are in development and have not been released,
-so there are no downloads or installation steps for them yet. Both use the
-Plain Open PDF engine. The Linux version has the features of Windows version
-1.4.0; its source code is on GitHub, and a download will follow once it has
-been built and tested on Ubuntu. Until
-they are released, the Linux and macOS notes in this manual describe the apps
-as they are being built.
+The Linux version is in development and has not been released, so there is no
+download or installation step for it yet. It uses the Plain Open PDF engine and
+has the features of Windows version 1.4.0; its source code is on GitHub, and a
+download will follow once it has been built and tested on Ubuntu. Until it is
+released, the Linux notes in this manual describe the app as it is being built.
 <!-- Verified from: README.md; .github-push; platform/linux/README.md; platform/linux/pyproject.toml [project.version, project.dependencies]; platform/linux/tests/test_gui_imports.py [test_app_does_not_import_pymupdf]; platform/mac_os/README.md -->
 
-### macOS (in development)
+### macOS
 
 PlainOpenPDF for macOS is written for the Mac and uses the same PDF and text
-recognition engine as the Windows app. It needs macOS 27.0 or later on a Mac
-with Apple silicon; older versions have not been tested yet. Its source can be
-built with Xcode; see `platform/mac_os/README.md` in the repository.
+recognition engine as the Windows app. Get it from the
+[Mac App Store](https://apps.apple.com/app/id6844899747), where it is a
+one-time purchase. It needs macOS 27.0 or later on a Mac with Apple silicon;
+older versions have not been tested. Its source can also be built with Xcode;
+see `platform/mac_os/README.md` in the repository.
 
 Each PDF opens in its own window. Open one with `File > Open`, from Finder with
 **Open With**, or by dropping it on the Dock icon. The sidebar shows `Pages`,
@@ -229,6 +228,10 @@ The two apps work alike:
    As` to write a copy somewhere else; the copy is then the open document. If
    a save fails, the notes stay open so that you can try `Save As`. Closing a
    PDF whose notes are not saved asks whether to save, discard, or cancel.
+1. In the `More` menu, choose `Export Notes` to save the notes as a plain text
+   file, named after the PDF, wherever you choose. It writes the notes as they
+   are typed, saved or not, and does not change the PDF. It is unavailable
+   while the notes are empty.
 1. In the `More` menu, choose `Print` to send the PDF to the system's print
    screen. A protected PDF prints without being asked for its password again.
 1. In the `More` menu, choose `Recognize Text on This Page` to read the text of
@@ -275,7 +278,7 @@ window and can forward the requested PDF into that running instance. On Linux
 copy.
 <!-- Verified from: platform/windows/plain_open_pdf/adapters/runtime/single_instance.py [SingleInstanceCoordinator]; platform/linux/plain_open_pdf/adapters/runtime/desktop_session.py [instance_server_name] -->
 
-macOS (in development) has no `plain-open-pdf` command. PDFs opened from the
+macOS has no `plain-open-pdf` command. PDFs opened from the
 app, from Finder with **Open With**, or dropped on the Dock icon each open in
 their own window.
 <!-- Verified from: platform/mac_os/PlainOpenPDF/App/PlainOpenPDFApp.swift [PlainOpenPDFApp, AppDelegate]; platform/mac_os/PlainOpenPDF/Viewer/DocumentWindow.swift [DocumentWindow] -->
@@ -328,12 +331,12 @@ the UI.
 Use `Help > About Plain Open PDF` to show the About dialog. On Windows, from
 version 1.3.0, the app shows its name without spaces, so the command is
 `Help > About PlainOpenPDF` and the window title, Start menu shortcut and
-installed program name read PlainOpenPDF. On macOS (in
-development), **About PlainOpenPDF** is in the application menu, the
-**PlainOpenPDF** menu, instead of **Help**. Use `Help > Send Feedback...` to
-report a bug or request a feature; see [Feedback](#feedback). On Windows, from
-version 1.2.0, `Help > Privacy Policy` and `Help > Terms of Service` open those
-pages of the Plain Text Office website in the default browser.
+installed program name read PlainOpenPDF. On macOS, **About PlainOpenPDF** is in
+the application menu, the **PlainOpenPDF** menu, instead of **Help**. Use
+`Help > Send Feedback...` to report a bug or request a feature; see
+[Feedback](#feedback). On Windows, from version 1.2.0, `Help > Privacy Policy`
+and `Help > Terms of Service` open those pages of the Plain Text Office website
+in the default browser.
 <!-- Verified from: platform/mac_os/PlainOpenPDF/App/Commands.swift [HelpCommands]; platform/windows/plain_open_pdf/gui/views/menus/help/help_menu.py [populate_help_menu]; platform/windows/plain_open_pdf/gui/views/menus/help/about_plain_open_pdf.py [show_about_plain_open_pdf_dialog]; platform/windows/tests/test_app.py [test_file_menu_has_exit_and_help_menu_has_about]; platform/windows/plain_open_pdf/gui/views/menus/help/help_menu.py [PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL]; platform/windows/tests/test_feedback.py [test_help_menu_opens_the_privacy_policy_and_terms_pages] -->
 
 ## Everyday Tasks
@@ -428,7 +431,7 @@ bookmarks and thumbnails panes, because page numbering has shifted.
    disabled while the document has unsaved changes. On Windows, from version
    1.3.0, the app's own engine reads the page on your PC; it reads printed
    English, and straightens a page that was scanned a few degrees off. On
-   macOS (in development), the same engine is built in; use the `Tools` menu.
+   macOS, the same engine is built in; use the `Tools` menu.
    On Linux (in development), the same engine is built in too.
 1. Use `File > Save` to write supported in-place changes back to the currently
    opened file. On Windows, from version 1.2.0, if the save fails, for example
@@ -486,7 +489,7 @@ rather than being stored in a separate sidecar file.
 
 Plain Open PDF does not expose a separate in-app settings screen. On Windows,
 where it keeps runtime configuration depends on which download you use. Linux
-and macOS (in development) use the standard per-user folders described in
+(in development) and macOS use the standard per-user folders described in
 [Linux and macOS Storage](#linux-and-macos-storage).
 
 | Windows download | `data/` and `logs/` live under |
@@ -509,10 +512,10 @@ folder needs no setup.
 
 ### Linux and macOS Storage
 
-Linux and macOS (in development) have no portable mode. They keep their files
+Linux (in development) and macOS have no portable mode. They keep their files
 in the user's own folders:
 
-| Item | Linux (in development) | macOS (in development) |
+| Item | Linux (in development) | macOS |
 | --- | --- | --- |
 | Settings | `ui-state.json` in `~/.config/plain-open-pdf/` | The app's preferences; only the `Remember Passwords` choice |
 | OCR cache | `~/.cache/plain-open-pdf/ocr/` | `Library/Caches/Plain Open PDF/ocr/` inside the app's container, `~/Library/Containers/com.plaintxtoffice.plainopenpdf.mac/Data/` |
@@ -543,15 +546,14 @@ survives renaming or moving the file. Neither app writes a password file.
 
 ### Environment Variable Notes
 
-Normal use needs no environment variables. Windows, from version 1.3.0, macOS
-(in development), and Linux (in development) do not read `TESSERACT_CMD`.
-On Windows and Linux (in development), the app sets `QT_QPA_FONTDIR` internally
-when bundled fonts are present. Windows reads `LOCALAPPDATA` to place per-user
-storage, and Linux reads the XDG variables listed in
-[Linux and macOS Storage](#linux-and-macos-storage). Linux run from source also
-looks under `XDG_DATA_HOME` and `XDG_DATA_DIRS` for the system's DejaVu Sans
-font, which draws text whose own font is missing from a PDF; the packaged app
-carries its own copy.
+Normal use needs no environment variables. Windows, from version 1.3.0, macOS,
+and Linux (in development) do not read `TESSERACT_CMD`. On Windows and Linux (in
+development), the app sets `QT_QPA_FONTDIR` internally when bundled fonts are
+present. Windows reads `LOCALAPPDATA` to place per-user storage, and Linux reads
+the XDG variables listed in [Linux and macOS Storage](#linux-and-macos-storage).
+Linux run from source also looks under `XDG_DATA_HOME` and `XDG_DATA_DIRS` for
+the system's DejaVu Sans font, which draws text whose own font is missing from a
+PDF; the packaged app carries its own copy.
 <!-- Verified from: platform/windows/plain_open_pdf/main.py [_configure_qt_font_directory]; platform/windows/plain_open_pdf/config/path_handler.py [resolve_user_data_dir]; platform/linux/plain_open_pdf/adapters/document/engine/document.py [fallback_font_candidates]; platform/linux/scripts/build.py [compiler_arguments]; platform/linux/plain_open_pdf/main.py [_configure_qt_font_directory]; platform/linux/plain_open_pdf/config/path_handler.py [xdg_directory] -->
 
 ## Importing and Exporting
@@ -563,8 +565,8 @@ Not Applicable.
 
 ### Keyboard Shortcuts
 
-These shortcuts apply on Windows and Linux (in development). macOS (in
-development) uses the Mac shortcuts listed after them.
+These shortcuts apply on Windows and Linux (in development). macOS uses the Mac
+shortcuts listed after them.
 
 | Shortcut | Action |
 | --- | --- |
@@ -580,7 +582,7 @@ assigned key sequences. Page stepping, zoom in and out, and history back and
 forward exist as actions without key sequences in this version.
 <!-- Verified from: platform/windows/plain_open_pdf/gui/views/menus/toolbars.py [build_toolbar]; platform/windows/tests/test_app.py [test_find_is_the_only_remaining_keyboard_shortcut]; platform/linux/plain_open_pdf/gui/views/menus/toolbars.py [build_toolbar]; platform/linux/plain_open_pdf/gui/views/menus/file_menu.py [add_file_menu_actions] -->
 
-On macOS (in development), the app uses the standard Mac shortcuts:
+On macOS, the app uses the standard Mac shortcuts:
 
 | Shortcut | Action |
 | --- | --- |
@@ -650,7 +652,7 @@ The `data/` and `logs/` paths below are relative to the Windows storage root,
 which [Settings and Preferences](#settings-and-preferences) lists for each
 Windows download. Linux (in development) uses the folders in
 [Linux and macOS Storage](#linux-and-macos-storage), with the same log file
-names and no `document-passwords.json`. macOS (in development) keeps only what
+names and no `document-passwords.json`. macOS keeps only what
 that section lists.
 
 | Path or Output | Purpose | When Created or Updated |
@@ -673,8 +675,8 @@ that section lists.
 | A link in a PDF does not open. | On Windows, from version 1.2.0, only web and email addresses and other PDFs open directly. A link to a program, a script, or a file on another computer is never opened. | Read the address or path in the message. For another kind of file, answer `Yes` when asked, or open the file yourself if you trust it. |
 | `Remove Content` warns that something is still in the file. | An image is only partly inside the region and could not be edited, or another page still shows the same image or graphic. | Select all of the image, on every page that shows it, and use `Remove Content` again before saving. |
 | A remembered password stops working. | The stored password entry is invalid or outdated. | Re-enter the password when prompted. The app forgets invalid remembered passwords and stores the new one after a successful open. |
-| Linux or macOS (in development) asks for a PDF's password every time. | The desktop keyring (Linux) or Keychain (macOS) is locked, unavailable, or denied access. On macOS, `File > Remember Passwords` is also off until you turn it on. | Unlock the keyring, or allow Keychain access when macOS asks. Without it, enter the password each time; nothing is saved to a file instead. |
-| The OCR actions are greyed out. | The document has unsaved changes or an OCR run is already in progress. | Save the document, or wait for the running OCR job. On Windows, from version 1.3.0, OCR is built in and needs no setup; versions 1.2.0 and earlier did not include it. On Linux (in development), OCR is built in too. On macOS (in development), OCR is built in and is in the `Tools` menu. |
+| Linux or macOS asks for a PDF's password every time. | The desktop keyring (Linux) or Keychain (macOS) is locked, unavailable, or denied access. On macOS, `File > Remember Passwords` is also off until you turn it on. | Unlock the keyring, or allow Keychain access when macOS asks. Without it, enter the password each time; nothing is saved to a file instead. |
+| The OCR actions are greyed out. | The document has unsaved changes or an OCR run is already in progress. | Save the document, or wait for the running OCR job. On Windows, from version 1.3.0, OCR is built in and needs no setup; versions 1.2.0 and earlier did not include it. On Linux (in development), OCR is built in too. On macOS, OCR is built in and is in the `Tools` menu. |
 | OCR text has mistakes or is missing. | On Windows, the built-in engine reads printed English. It does less well on noisy or low-resolution scans, very small print, tables and forms, photographed pages, and upside-down pages, and it does not read handwriting or other languages. | Scan at 300 dpi with the page upright. Text found by an earlier version or by Tesseract is recognized again the next time you run OCR. |
 | `Replace Text...` reports that no editable text was found. | The edit selection does not cover a single editable text span, for example because the page region is an image. | Reselect a tighter rectangle over real text, or use `Remove Content` instead. |
 | The `Move page up` or `Move page down` button is greyed out. | The selected page is already the first or the last page of the document. | Select a different page in the thumbnails pane. |
@@ -691,8 +693,8 @@ that section lists.
 
 Yes. Use `plain-open-pdf path/to/file.pdf`. With a Windows download, use the
 executable's path, such as `./plain-open-pdf.exe path/to/file.pdf` from
-PowerShell in the folder that holds the portable executable. macOS (in
-development) has no command; open PDFs from the app, Finder, or the Dock.
+PowerShell in the folder that holds the portable executable. macOS has no
+command; open PDFs from the app, Finder, or the Dock.
 <!-- Verified from: platform/windows/pyproject.toml [project.scripts]; platform/windows/plain_open_pdf/main.py [build_argument_parser] -->
 
 **Can I run more than one main window at the same time?**
@@ -706,7 +708,7 @@ instance.
 
 Yes. Pane visibility, text-selection mode, and side-pane placement are persisted
 between launches in `data/ui-state.json` on Windows, or in `ui-state.json` in
-the settings folder on Linux (in development). The macOS app (in development)
+the settings folder on Linux (in development). The macOS app
 has no panes to place and keeps only the `Remember Passwords` choice.
 <!-- Verified from: platform/windows/plain_open_pdf/gui/views/root_window/persistence.py [_persist_pane_visibility_settings]; platform/windows/tests/test_app.py [test_pane_visibility_persists_between_windows]; platform/windows/tests/test_app.py [test_mouse_mode_persists_between_windows] -->
 
@@ -718,11 +720,11 @@ the password whenever a protected PDF opened. To delete them all, use
 `File > Forget Saved Passwords...`. Remembered passwords are stored as protected
 values in `data/document-passwords.json`. If the platform protection helper is
 unavailable, remembered passwords are not available. On Linux (in development),
-they are stored in the desktop keyring through Secret Service, and on macOS (in
-development) in Keychain, only while `File > Remember Passwords` is turned on;
-neither writes a password file. If the keyring or Keychain cannot be used, the
-app asks for the password each time. On Linux, `File > Forget Saved
-Passwords...` removes the app's entries from the keyring.
+they are stored in the desktop keyring through Secret Service, and on macOS in
+Keychain, only while `File > Remember Passwords` is turned on; neither writes a
+password file. If the keyring or Keychain cannot be used, the app asks for the
+password each time. On Linux, `File > Forget Saved Passwords...` removes the
+app's entries from the keyring.
 <!-- Verified from: platform/windows/plain_open_pdf/adapters/persistence/protected_data.py [protect_string]; platform/windows/plain_open_pdf/gui/views/root_window/persistence.py [_remember_document_password]; platform/windows/plain_open_pdf/adapters/persistence/passwords.py [DocumentPasswordStore]; platform/linux/plain_open_pdf/adapters/persistence/passwords.py [DocumentPasswordStore]; platform/linux/plain_open_pdf/gui/views/root_window/persistence.py [_remember_document_password]; platform/mac_os/PlainOpenPDF/App/PasswordStore.swift [KeychainPasswordStore, AppSettings] -->
 
 **Can I save over the original PDF?**
@@ -742,7 +744,7 @@ remembered password with it.
 **Do OCR results survive closing the document?**
 
 Yes. Results are cached per source file under `data/ocr-cache/` on Windows, or
-in the `ocr` cache folder on Linux and macOS (in development), and reloaded
+in the `ocr` cache folder on Linux (in development) and macOS, and reloaded
 when the document is opened again, even without an OCR backend installed. On
 Windows, from version 1.3.0, only results from the built-in engine's current
 model are reloaded; run OCR again for a document recognized by an earlier
@@ -760,7 +762,7 @@ Send bug reports and feature requests to
 | --- | --- |
 | Windows | Choose `Help > Send Feedback...`. |
 | Linux (in development) | Choose `Help > Send Feedback...`. |
-| macOS (in development) | Choose `Help > Send Feedback...`. |
+| macOS | Choose `Help > Send Feedback...`. |
 <!-- Verified from: platform/windows/plain_open_pdf/gui/views/menus/help/help_menu.py [populate_help_menu]; platform/linux/plain_open_pdf/gui/views/menus/help/help_menu.py [populate_help_menu]; platform/mac_os/PlainOpenPDF/App/Commands.swift [HelpCommands]; https://github.com/PlainTxtOffice/plain-open-pdf [has_issues, license MIT] -->
 
 In each app, choose `Help > Send Feedback...`. `Report a Bug` and
@@ -768,7 +770,7 @@ In each app, choose `Help > Send Feedback...`. `Report a Bug` and
 (<support@plaintxtoffice.com> in Windows 1.1.1 and earlier) in your email app,
 with your app version and system version filled in: the Windows version, the
 Linux distribution and kernel version on Linux (in development), or the macOS
-version on macOS (in development). `Open Contact Form` opens the contact page in
+version on macOS. `Open Contact Form` opens the contact page in
 your browser. Nothing is sent unless you send it.
 
 Say which platform you use and, on Windows, which download (installer or
@@ -776,17 +778,16 @@ portable), what you were doing, and the text of any error message. If Plain Open
 PDF showed its crash dialog, the dialog names the log file that holds the
 details; the main log is `Plain_Open_PDF.log` in the logs folder that
 [Settings and Preferences](#settings-and-preferences) and
-[Linux and macOS Storage](#linux-and-macos-storage) list. The macOS app (in
-development) has no crash dialog or log file.
-Check a log for private file names before sharing it, and do not include private
-documents.
+[Linux and macOS Storage](#linux-and-macos-storage) list. The macOS app has no
+crash dialog or log file. Check a log for private file names before sharing it,
+and do not include private documents.
 <!-- Verified from: platform/windows/plain_open_pdf/config/crash_reporting.py [crash_message, install_crash_handlers]; platform/windows/plain_open_pdf/gui/views/dialogs/crash_dialog.py [QtCrashNotifier]; platform/windows/plain_open_pdf/config/logging/log_config.py [configure_logging]; platform/windows/plain_open_pdf/gui/views/menus/help/help_menu.py [populate_help_menu]; platform/windows/plain_open_pdf/gui/views/menus/help/feedback.py [FeedbackDialog, feedback_mailto]; platform/linux/plain_open_pdf/gui/views/menus/help/feedback.py [linux_os_name]; platform/mac_os/PlainOpenPDF/App/Feedback.swift [Feedback]; platform/linux/plain_open_pdf/config/logging/log_config.py [application_log_path] -->
 
 ## Glossary
 
 | Term | Definition |
 | --- | --- |
-| Menu bar | The top application menu strip, holding the `File`, `Edit`, `View`, and `Help` menus. On macOS (in development), it is the menu bar at the top of the screen, where the **PlainOpenPDF** menu holds About and Quit. |
+| Menu bar | The top application menu strip, holding the `File`, `Edit`, `View`, and `Help` menus. On macOS, it is the menu bar at the top of the screen, where the **PlainOpenPDF** menu holds About and Quit. |
 | Tool bar | The strip below the menu bar with the page selector, `Edit PDF`, `Fit Page`, the search bar, and the mouse-mode indicator. On Windows from version 1.3.0, `Fit Page` is a text button and the indicator is a button that switches between `Mode: Read` and `Mode: Edit PDF`. |
 | Page thumbnails | The pane that lists page previews for direct navigation, with the page move buttons above it. |
 | Document view | The central scrolling PDF surface. |

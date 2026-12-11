@@ -22,6 +22,8 @@ def make_build(tmp_path):
             path = build / folder / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"x")
+        for kind in ("standalone", "onefile"):
+            (build / f"nuitka-{kind}-report-{version}.xml").write_text("<r/>", encoding="utf-8")
         release = build / f"release-{version}"
         release.mkdir()
         (release / "SHA256SUMS.txt").write_text("sums", encoding="utf-8")
@@ -29,6 +31,8 @@ def make_build(tmp_path):
     (build / "installer" / "build-installer.log").write_text("log", encoding="utf-8")
     (build / "standalone" / "main.dist").mkdir(parents=True)
     (build / "nuitka-standalone-report.xml").write_text("<r/>", encoding="utf-8")
+    (build / "nuitka-standalone-report-test.xml").write_text("<r/>", encoding="utf-8")
+    (build / "nuitka-standalone-debug-report-test.xml").write_text("<r/>", encoding="utf-8")
     (build / "engine-check").mkdir()
     (build / "engine-check" / "probe.bin").write_bytes(b"x")
     (build / "icon-preview.png").write_bytes(b"x")
@@ -72,7 +76,18 @@ def test_cleanup_keeps_the_two_newest_versions_of_each_kind(tmp_path):
     assert (build / "release-1.10.0").is_dir()
     # Other build outputs stay, and leftovers are only reported.
     assert (build / "standalone" / "main.dist").is_dir()
-    assert (build / "nuitka-standalone-report.xml").is_file()
+    # Build reports: the two newest versions stay, test reports always stay.
+    assert sorted(path.name for path in build.glob("nuitka-*.xml")) == [
+        "nuitka-onefile-report-1.10.0.xml",
+        "nuitka-onefile-report-1.3.2.xml",
+        "nuitka-standalone-debug-report-test.xml",
+        "nuitka-standalone-report-1.10.0.xml",
+        "nuitka-standalone-report-1.3.2.xml",
+        "nuitka-standalone-report-test.xml",
+        "nuitka-standalone-report.xml",
+    ]
+    assert "nuitka-" not in "".join(
+        line for line in result.stdout.splitlines() if line.startswith("Leftover"))
     assert (build / "engine-check" / "probe.bin").is_file()
     assert "Leftover, not made by a build script: engine-check" in result.stdout
     assert "Leftover, not made by a build script: icon-preview.png" in result.stdout

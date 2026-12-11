@@ -4,10 +4,10 @@
 Keeps the newest versions of each build output and deletes the older ones.
 
 .DESCRIPTION
-The build folder holds one installer, portable executable, Store package and
-release folder per version, and they add up. This script keeps the newest
-versions of each kind and deletes the rest. Released files stay available on
-GitHub, so the local copies are not the only ones.
+The build folder holds one installer, portable executable, Store package,
+release folder and set of build reports per version, and they add up. This
+script keeps the newest versions of each kind and deletes the rest. Released
+files stay available on GitHub, so the local copies are not the only ones.
 
 It also lists anything in the build folder that no build script makes, such
 as a folder left by a one-off test, and deletes those only with
@@ -44,13 +44,16 @@ if (-not (Test-Path -LiteralPath $buildRoot -PathType Container)) {
 
 # Folders and files the build scripts make. Anything else is a leftover.
 $knownFolders = @('installer', 'onefile', 'msix', 'standalone', 'standalone-debug', 'nuitka-inputs')
-$knownFilePattern = '^nuitka-.*-report\.xml$'
+# Build reports: -test from a test build, a version from a distribution build
+# (kept like the other versioned outputs), and the older unversioned name.
+$knownFilePattern = '^nuitka-.*-report(?:-test|-\d+(?:\.\d+){1,3})?\.xml$'
 # Each kind of versioned output: where it is and how its name holds the version.
 $kinds = @(
     @{ Name = 'installer'; Folder = 'installer'; Pattern = '^.+-(\d+(?:\.\d+){1,3})-setup\.exe$' }
     @{ Name = 'portable executable'; Folder = 'onefile'; Pattern = '^.+-(\d+(?:\.\d+){1,3})-portable\.exe$' }
     @{ Name = 'Store package'; Folder = 'msix'; Pattern = '^.+-(\d+(?:\.\d+){1,3})\.msix$' }
     @{ Name = 'release folder'; Folder = ''; Pattern = '^release-(\d+(?:\.\d+){1,3})(?:-.+)?$' }
+    @{ Name = 'build report'; Folder = ''; Pattern = '^nuitka-.+-report-(\d+(?:\.\d+){1,3})\.xml$' }
 )
 
 function Get-ItemSize {

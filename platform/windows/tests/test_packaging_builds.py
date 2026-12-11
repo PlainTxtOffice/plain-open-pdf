@@ -1,16 +1,19 @@
 """Check build variants, preflights, and privacy at the compiler boundary."""
 
 import os
+import re
 import tomllib
 
 import pytest
 
 from packaging_support import (
+    HAS_SIGNTOOL,
     POWERSHELL,
+    PUBLISHER,
     SALT,
     arguments,
     engine_build_interpreter,
-    engine_signing_thumbprint,
+    engine_signing_requested,
     make_project,
     run_script,
     user_environment_has,
@@ -26,10 +29,19 @@ def test_build_variant_flags(tmp_path, variant, commercial, sign):
     debug = variant == "standalone-debug"
     if sign and (debug or not commercial):
         pytest.skip("covered by test_sign_switch_refusals")
+    if sign and not HAS_SIGNTOOL:
+        pytest.skip("-Sign needs the Windows SDK's signtool")
     project, shim = make_project(tmp_path)
     result = run_script(project, shim, variant + ".ps1", "-Compiler", "msvc",
                         *(["-Sign"] if sign else []), TEST_COMMERCIAL=commercial)
-    assert result.returncode == 0, result.stdout + result.stderr
+    if sign:
+        # The simulated compiler's executable is unsigned, so the check
+        # after the build must refuse it.
+        assert result.returncode != 0
+        assert re.search(r"Expected (a valid, timestamped signature|signed executable)",
+                         re.sub(r"\x1b\[[0-9;]*m", "", result.stderr))
+    else:
+        assert result.returncode == 0, result.stdout + result.stderr
     assert engine_build_interpreter(project) == str(shim)
     args = arguments(project)
     portable = variant == "onefile"
@@ -58,19 +70,22 @@ def test_build_variant_flags(tmp_path, variant, commercial, sign):
     assert SALT not in result.stdout + result.stderr
     assert (project / "build" / variant / f"nuitka-{variant}-build.log").read_text("utf-8").count(SALT) == 0
     assert ("--enable-plugin=anti-debugger" in args) == bool(commercial and not debug)
-    # Signing is opt-in: a configured certificate alone never signs a build.
+    # Signing is opt-in and goes through Artifact Signing: the old SSL.com
+    # thumbprint variable alone never signs a build.
     assert ("--enable-plugin=signtool" in args) == sign
+    assert (f"--windows-certificate-name={PUBLISHER}" in args) == sign
+    wrapper = project / "scripts" / "nuitka" / "artifact-signtool.cmd"
+    assert (f"--windows-signing-tool-path={wrapper}" in args) == sign
+    assert not any(a.startswith("--windows-certificate-sha1") for a in args)
     assert ("Building unsigned. Pass -Sign" in result.stderr + result.stdout) == (
         not sign and not debug)
-    # Nuitka signs only the executable, so a signed build also signs the
-    # engine module with the certificate the executable is signed with.
-    signed_with = [
-        a.split("=", 1)[1] for a in args
-        if a.startswith("--windows-certificate-sha1=")
-    ]
-    assert [engine_signing_thumbprint(project)] == (signed_with or [""])
+    # Nuitka signs only the executable, so a signed build also asks the
+    # engine build to sign the module it bundles.
+    assert engine_signing_requested(project) is sign
     assert not any("traceback-encryption" in a or "--embed-data" in a for a in args)
-    assert any(a.startswith("--report=") for a in args)
+    # A test build's report is named -test; one with -Sign carries the version.
+    tag = version if sign else "test"
+    assert "--report=" + str(project / "build" / f"nuitka-{variant}-report-{tag}.xml") in args
     assert result.stdout.count("Building PlainOpenPDF:") == 1
     assert result.stdout.count("Output directory:") == 1
 
@@ -117,17 +132,24 @@ def test_missing_salt_warns_and_stops_a_signed_build(tmp_path, variant):
     assert engine_build_interpreter(project) is None
 
 
-@pytest.mark.parametrize(("variant", "commercial", "certificate", "message"), [
-    ("standalone", "", "A" * 40, "-Sign needs Nuitka Commercial"),
-    ("onefile", "", "A" * 40, "-Sign needs Nuitka Commercial"),
-    ("standalone", "yes", "A" * 39, "40 hexadecimal characters"),
+@pytest.mark.parametrize(("variant", "commercial", "signed_in", "message"), [
+    ("standalone", "", True, "-Sign needs Nuitka Commercial"),
+    ("onefile", "", True, "-Sign needs Nuitka Commercial"),
+    ("standalone", "yes", False, "-Sign needs an Azure sign-in"),
+    ("onefile", "protection", False, "-Sign needs an Azure sign-in"),
+    ("standalone-debug", "yes", True, "Debug builds are never signed"),
 ])
-def test_sign_switch_refusals(tmp_path, variant, commercial, certificate, message):
+def test_sign_switch_refusals(tmp_path, variant, commercial, signed_in, message):
+    if not signed_in and not HAS_SIGNTOOL:
+        pytest.skip("-Sign needs the Windows SDK's signtool")
     project, shim = make_project(tmp_path)
-    result = run_script(project, shim, variant + ".ps1", "-Compiler", "msvc", "-Sign",
-                        TEST_COMMERCIAL=commercial, WINDOWS_CERTIFICATE_SHA1=certificate)
+    debug = variant == "standalone-debug"
+    script = "standalone.ps1" if debug else variant + ".ps1"
+    result = run_script(project, shim, script, "-Compiler", "msvc", "-Sign",
+                        *(["-Console"] if debug else []),
+                        signed_in=signed_in, TEST_COMMERCIAL=commercial)
     assert result.returncode != 0
-    assert message in result.stderr
+    assert message in re.sub(r"\x1b\[[0-9;]*m", "", result.stderr)
     assert not (project / "build-arguments.json").exists()
     assert engine_build_interpreter(project) is None
 

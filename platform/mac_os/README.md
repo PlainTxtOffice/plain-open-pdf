@@ -10,7 +10,7 @@ version stays 0.x.y while it is tested. It has the features of the Windows
 app's 1.3.0: viewing, search, text
 selection, built-in text recognition, page editing, removing content for good,
 text replacement, bookmarks, properties, notes, saving, and printing. The
-[user manual](../../docs/USER_MANUAL.md#macos-in-development) describes its
+[user manual](../../docs/USER_MANUAL.md#macos) describes its
 menus and how it differs from the Windows app.
 
 ## Build From Source

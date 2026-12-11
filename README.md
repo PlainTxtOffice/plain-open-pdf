@@ -8,8 +8,8 @@
 <h1 align="center">PlainOpenPDF</h1>
 
 <p align="center">
-  An open source PDF viewer with light editing, for people who want to read,
-  search, and touch up PDFs. It reads PDFs and recognizes text with its own
+  An open source PDF viewer and editor, for people who want to read,
+  search, and edit PDFs. It reads PDFs and recognizes text with its own
   MIT-licensed engines.
 </p>
 
@@ -33,7 +33,7 @@
 PlainOpenPDF is a reader for PDF files.
 Open a document from your file manager or the command line and start reading
 right away: pages render as you reach them instead of waiting for the whole
-file. For light editing, redact a region, replace a line of text,
+file. To edit, redact a region, replace a line of text,
 reorder pages, and save the result back over the original. The portable build
 can be run from a flash drive and keeps its settings in a `plain-open-pdf-data`
 folder next to the program.
