@@ -122,7 +122,7 @@ never signed and has no `-Sign` switch.
 
 The one-time machine setup (the Artifact Signing Client Tools, the settings
 file named by `ARTIFACT_SIGNING_METADATA`, and `az login`) is in
-[Code Signing Setup](../../dev-docs/packaging/code_signing/SETUP.md). Three
+`dev-docs/packaging/code_signing/SETUP.md`. Three
 files here are the same in every Plain Text Office app; keep them unchanged:
 
 - `ReleaseSigning.psm1` finds the tools, makes the Nuitka signing arguments

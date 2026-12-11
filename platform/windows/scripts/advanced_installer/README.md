@@ -116,7 +116,7 @@ timestamped signature from Plain Text Office LLC. This signs the outer setup
 file only; the executable and the PDF engine module inside are signed by the
 `standalone.ps1 -Sign` build that made the payload. The one-time machine
 setup is in
-[Code Signing Setup](../../dev-docs/packaging/code_signing/SETUP.md). Do not
+`dev-docs/packaging/code_signing/SETUP.md`. Do not
 store certificate passwords or keys in the repository. The script prints the
 installer's Authenticode status last; anything other than `Valid` means the
 installer is not signed and not ready for distribution.
