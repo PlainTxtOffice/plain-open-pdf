@@ -26,9 +26,9 @@ PORTABLE_DATA_DIR_NAME = f"{APP_DATA_DIR_NAME}-data"
 # its old name for as long as that rename fails.
 LEGACY_APP_DATA_DIR_NAMES = ("open-pdf", "Open PDF")
 LEGACY_PORTABLE_DATA_DIR_NAMES = ("open-pdf-data", "Open PDF Data")
-#: Name of the empty file the portable build bundles into its dist directory.
-#: Its presence is the only thing that distinguishes a portable build from an
-#: installed one, so `onefile.ps1` ships it and `standalone.ps1` does not.
+#: Name of the empty file the portable zip puts beside the executable.
+#: Its presence is the only thing that distinguishes a portable copy from an
+#: installed build, so the zip has it and the installer payload does not.
 PORTABLE_MARKER_NAME = "portable.marker"
 
 IS_COMPILED = bool(
@@ -58,22 +58,18 @@ def resolve_user_data_dir(environ: Mapping[str, str]) -> Path:
     return base / APP_DATA_DIR_NAME
 
 
-def resolve_exe_dir() -> Path:
+def resolve_exe_dir(launched: str | None = None) -> Path:
     """Return the folder that holds the launched executable.
 
-    - A onefile build unpacks itself into a temporary directory and runs from
-      there, so `sys.executable` names a throwaway interpreter that Nuitka
-      deletes on exit. Writing storage there loses it on every run.
-    - Nuitka reports the real location as `__compiled__.containing_dir`, which
-      is correct for onefile and standalone builds alike.
-    - `sys.argv[0]` holds the same path and covers a build whose Nuitka is too
-      old to publish `containing_dir`.
+    - `sys.executable` may name a throwaway interpreter, as in a build that
+      unpacks itself into a temporary directory that is deleted on exit.
+      Writing storage there loses it on every run.
+    - `sys.argv[0]` is the executable's own path. Nuitka's
+      `__compiled__.containing_dir` names the folder above a standalone
+      build's folder, which would put the portable zip's data outside its
+      folder.
     """
-    compiled = globals().get("__compiled__")
-    containing_dir = getattr(compiled, "containing_dir", None)
-    if containing_dir:
-        return Path(containing_dir).resolve()
-    return Path(sys.argv[0]).resolve().parent
+    return Path(launched or sys.argv[0]).resolve().parent
 
 
 def resolve_storage(  # noqa: PLR0913 - keyword-only startup inputs

@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Plain Open PDF
-Comment=Read and lightly edit PDF documents
+Name=PlainOpenPDF
+Comment=Read, search and edit PDF documents
 Exec=plain-open-pdf %f
 Icon=com.plaintxtoffice.PlainOpenPDF
 Terminal=false

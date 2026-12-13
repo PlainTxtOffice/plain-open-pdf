@@ -40,7 +40,7 @@ Invoke-Nuitka $configuration @('-c', $code, "$NativeExit") $OutputDirectory
 """
 
 
-@pytest.mark.parametrize("script", ["onefile.ps1", "standalone.ps1"])
+@pytest.mark.parametrize("script", ["standalone.ps1"])
 @pytest.mark.parametrize("exit_code", [0, 12])
 def test_native_output_is_text(tmp_path, script, exit_code):
     harness = tmp_path / "output-probe.ps1"

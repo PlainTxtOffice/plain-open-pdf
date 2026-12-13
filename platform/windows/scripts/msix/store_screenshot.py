@@ -1,4 +1,4 @@
-"""Capture Plain Open PDF's real main window for the Microsoft Store.
+"""Capture PlainOpenPDF's real main window for the Microsoft Store.
 
 Run through scripts/msix/make_store_images.ps1, which sets the Qt platform,
 the scale factor and the font resolution. Arguments: output folder, scene
@@ -221,9 +221,8 @@ def _reading(window: MainWindow) -> None:
 def _search(window: MainWindow) -> None:
     """Search the report for a word from the page that uses it most.
 
-    - Unavailable while Find does not show the search bar in a window
-      that is shown: the tool bar keeps a widget hidden that was hidden
-      when it was added, until its tool bar action is made visible.
+    Raises _SceneUnavailableError when Find shows no search bar or the
+    search finds nothing.
     """
     _show_page(window, 4)
     window._find_action.trigger()

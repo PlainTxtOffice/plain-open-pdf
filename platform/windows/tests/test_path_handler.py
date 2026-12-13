@@ -101,40 +101,42 @@ def test_writable_probe_rejects_a_file_path(tmp_path: Path) -> None:
     assert storage.is_writable_dir(blocker / "plain-open-pdf-data") is False
 
 
-def test_portable_storage_sits_beside_the_onefile_binary(monkeypatch) -> None:
+def test_portable_storage_sits_beside_the_executable(monkeypatch) -> None:
     monkeypatch.setattr(
-        path_handler,
-        "__compiled__",
-        SimpleNamespace(containing_dir=r"D:\Portable"),
-        raising=False,
+        path_handler.sys,
+        "argv",
+        [r"D:\Portable\plain-open-pdf.exe"],
     )
 
     assert path_handler.resolve_exe_dir() == Path(r"D:\Portable").resolve()
 
 
-def test_exe_dir_falls_back_to_the_launched_executable(monkeypatch) -> None:
-    monkeypatch.delattr(path_handler, "__compiled__", raising=False)
-    monkeypatch.setattr(
-        path_handler.sys,
-        "argv",
-        [r"D:\Fallback\plain-open-pdf.exe"],
+def test_exe_dir_is_the_executables_own_folder(tmp_path: Path) -> None:
+    """The portable zip keeps its data inside the unzipped folder.
+
+    - The exe folder is the one holding the executable, not the folder above
+      it, which Nuitka's `__compiled__.containing_dir` names.
+    """
+    app_folder = tmp_path / "plain-open-pdf-1.0.0-portable"
+    app_folder.mkdir()
+    exe_dir = path_handler.resolve_exe_dir(
+        str(app_folder / "PlainOpenPDF.exe"),
     )
 
-    assert path_handler.resolve_exe_dir() == Path(r"D:\Fallback").resolve()
+    assert exe_dir == app_folder.resolve()
 
 
 def test_exe_dir_ignores_the_unpacked_interpreter_path(monkeypatch) -> None:
-    """sys.executable points into the onefile temp dir, which is deleted."""
+    """sys.executable may point into a temporary unpack folder, which is deleted."""
     monkeypatch.setattr(
-        path_handler,
-        "__compiled__",
-        SimpleNamespace(containing_dir=r"D:\Portable"),
-        raising=False,
+        path_handler.sys,
+        "argv",
+        [r"D:\Portable\plain-open-pdf.exe"],
     )
     monkeypatch.setattr(
         path_handler.sys,
         "executable",
-        r"C:\Users\Example\AppData\Local\Temp\onefile_123\python.exe",
+        r"C:\Users\Example\AppData\Local\Temp\unpacked_123\python.exe",
     )
 
     assert path_handler.resolve_exe_dir() == Path(r"D:\Portable").resolve()

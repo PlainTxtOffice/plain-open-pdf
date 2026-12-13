@@ -19,7 +19,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.14", "rumdl>=0.0.170", "mypy>=1.18"]
-build = ["nuitka==4.3.4", "zstandard>=0.25"]
+build = ["nuitka==4.3.4"]
 
 [project.gui-scripts]
 plain-open-pdf = "plain_open_pdf.main:main"

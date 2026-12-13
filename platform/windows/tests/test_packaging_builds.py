@@ -22,7 +22,7 @@ from packaging_support import (
 pytestmark = pytest.mark.skipif(not POWERSHELL, reason="PowerShell 7 is required")
 
 
-@pytest.mark.parametrize("variant", ["onefile", "standalone", "standalone-debug"])
+@pytest.mark.parametrize("variant", ["standalone", "standalone-debug"])
 @pytest.mark.parametrize("commercial", ["", "yes", "protection"])
 @pytest.mark.parametrize("sign", [False, True])
 def test_build_variant_flags(tmp_path, variant, commercial, sign):
@@ -44,15 +44,14 @@ def test_build_variant_flags(tmp_path, variant, commercial, sign):
         assert result.returncode == 0, result.stdout + result.stderr
     assert engine_build_interpreter(project) == str(shim)
     args = arguments(project)
-    portable = variant == "onefile"
-    assert ("--onefile" in args) == portable
-    assert ("--standalone" in args) == (not portable)
+    # The portable download is a zip of the standalone folder, never onefile.
+    assert "--onefile" not in args
+    assert "--standalone" in args
     assert [a for a in args if a.startswith("--windows-console-mode=")] == [
         "--windows-console-mode=" + ("force" if debug else "disable")]
-    assert any("portable.marker=" in a for a in args) == portable
+    assert not any("portable.marker=" in a for a in args)
     version = tomllib.loads((project / "pyproject.toml").read_text("utf-8"))["project"]["version"]
     filename = {
-        "onefile": f"plain-open-pdf-{version}-portable.exe",
         "standalone": "plain-open-pdf.exe",
         "standalone-debug": "plain-open-pdf-debug.exe",
     }[variant]
@@ -100,7 +99,7 @@ def test_plugin_name_must_start_a_line(tmp_path):
     assert not any("protection" in a or "data-hiding" in a for a in args)
 
 
-@pytest.mark.parametrize("variant", ["onefile", "standalone", "standalone-debug"])
+@pytest.mark.parametrize("variant", ["standalone", "standalone-debug"])
 @pytest.mark.parametrize("commercial", ["yes", "protection"])
 def test_salt_must_be_letters_and_digits(tmp_path, variant, commercial):
     project, shim = make_project(tmp_path)
@@ -112,7 +111,7 @@ def test_salt_must_be_letters_and_digits(tmp_path, variant, commercial):
     assert engine_build_interpreter(project) is None
 
 
-@pytest.mark.parametrize("variant", ["onefile", "standalone"])
+@pytest.mark.parametrize("variant", ["standalone"])
 def test_missing_salt_warns_and_stops_a_signed_build(tmp_path, variant):
     if user_environment_has("NUITKA_DATA_HIDING_SALT"):
         pytest.skip("this machine has a salt, so a build without one cannot be simulated")
@@ -134,9 +133,7 @@ def test_missing_salt_warns_and_stops_a_signed_build(tmp_path, variant):
 
 @pytest.mark.parametrize(("variant", "commercial", "signed_in", "message"), [
     ("standalone", "", True, "-Sign needs Nuitka Commercial"),
-    ("onefile", "", True, "-Sign needs Nuitka Commercial"),
     ("standalone", "yes", False, "-Sign needs an Azure sign-in"),
-    ("onefile", "protection", False, "-Sign needs an Azure sign-in"),
     ("standalone-debug", "yes", True, "Debug builds are never signed"),
 ])
 def test_sign_switch_refusals(tmp_path, variant, commercial, signed_in, message):
@@ -152,19 +149,6 @@ def test_sign_switch_refusals(tmp_path, variant, commercial, signed_in, message)
     assert message in re.sub(r"\x1b\[[0-9;]*m", "", result.stderr)
     assert not (project / "build-arguments.json").exists()
     assert engine_build_interpreter(project) is None
-
-
-@pytest.mark.parametrize("compression", ["stdlib", "package", "none"])
-def test_onefile_compression_preflight(tmp_path, compression):
-    project, shim = make_project(tmp_path)
-    result = run_script(project, shim, "onefile.ps1", "-Compiler", "msvc",
-                        TEST_COMPRESSION=compression)
-    if compression == "none":
-        assert result.returncode != 0
-        assert "pip install zstandard" in result.stderr
-        assert not (project / "build-arguments.json").exists()
-    else:
-        assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_debug_forwards_output_overrides(tmp_path):
@@ -212,8 +196,8 @@ def test_persisted_data_is_preserved_by_default(tmp_path):
     assert settings.read_text("utf-8") == "private preferences"
 
 
-# "open-pdf", "Open PDF" and their "-data" forms are pre-rename names that a
-# compiled build adopts at startup, so a reset has to remove them as well.
+# "open-pdf" and "Open PDF" are pre-rename names that a compiled build adopts
+# at startup, so a reset has to remove them as well.
 def test_reset_also_deletes_pre_rename_data_folders(tmp_path):
     from plain_open_pdf.config import path_handler
 
@@ -222,24 +206,17 @@ def test_reset_also_deletes_pre_rename_data_folders(tmp_path):
         project / "local-appdata" / name
         for name in ("plain-open-pdf", *path_handler.LEGACY_APP_DATA_DIR_NAMES)
     ]
-    portable = [
-        project / "build" / "onefile" / name
-        for name in (
-            "plain-open-pdf-data",
-            *path_handler.LEGACY_PORTABLE_DATA_DIR_NAMES,
-        )
-    ]
     unrelated = project / "local-appdata" / "other-app"
-    for folder in (*local, *portable, unrelated):
+    for folder in (*local, unrelated):
         folder.mkdir(parents=True)
         (folder / "settings.json").write_text("old", encoding="utf-8")
 
     result = run_script(
-        project, shim, "onefile.ps1", "-Compiler", "msvc", "-ResetRuntimeDefaults"
+        project, shim, "standalone.ps1", "-Compiler", "msvc", "-ResetRuntimeDefaults"
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert [folder.name for folder in (*local, *portable) if folder.exists()] == []
+    assert [folder.name for folder in local if folder.exists()] == []
     assert unrelated.is_dir()
 
 

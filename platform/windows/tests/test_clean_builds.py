@@ -17,6 +17,7 @@ def make_build(tmp_path):
         for folder, name in (
             ("installer", f"plain-open-pdf-{version}-setup.exe"),
             ("onefile", f"plain-open-pdf-{version}-portable.exe"),
+            ("portable", f"plain-open-pdf-{version}-portable.zip"),
             ("msix", f"plain-open-pdf-{version}.msix"),
         ):
             path = build / folder / name
@@ -64,6 +65,10 @@ def test_cleanup_keeps_the_two_newest_versions_of_each_kind(tmp_path):
     assert names(build / "onefile") == [
         "plain-open-pdf-1.10.0-portable.exe",
         "plain-open-pdf-1.3.2-portable.exe",
+    ]
+    assert names(build / "portable") == [
+        "plain-open-pdf-1.10.0-portable.zip",
+        "plain-open-pdf-1.3.2-portable.zip",
     ]
     assert names(build / "msix") == [
         "plain-open-pdf-1.10.0.msix",

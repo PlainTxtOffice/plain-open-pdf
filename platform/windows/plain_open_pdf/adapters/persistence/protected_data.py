@@ -45,7 +45,7 @@ if sys.platform == "win32":
     _local_free.restype = ctypes.c_void_p
 
     # Pre-rename name, kept on purpose: passwords remembered before the
-    # product became Plain Open PDF only decrypt with this exact entropy.
+    # product became PlainOpenPDF only decrypt with this exact entropy.
     _PROTECTION_ENTROPY = b"open_pdf.remembered_password.v1"
 
 

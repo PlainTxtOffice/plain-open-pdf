@@ -300,7 +300,7 @@ $architecture = Get-PayloadArchitecture $executable
 Assert-PayloadVersion $executable $metadata.version
 foreach ($required in @('python3.dll', 'PySide6/QtWidgets.pyd')) {
     if (-not (Test-Path -LiteralPath (Join-Path $SourceDirectory $required) -PathType Leaf)) {
-        throw "Missing standalone dependency $required. Supply the complete release .dist folder, not a onefile executable."
+        throw "Missing standalone dependency $required. Supply the complete release .dist folder, not a portable zip or a single executable."
     }
 }
 foreach ($destination in @($PackagingDirectory, $OutputDirectory)) {

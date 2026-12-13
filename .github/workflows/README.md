@@ -12,7 +12,7 @@ platform machines.
 
 | Platform | Workflow | Runner | Checks and output |
 | --- | --- | --- | --- |
-| Windows | [CI](ci.yml), [build](windows-build.yml) | Windows | Python lint, types, tests, Markdown; Nuitka standalone and onefile artifacts |
+| Windows | [CI](ci.yml), [build](windows-build.yml) | Windows | Python lint, types, tests, Markdown; Nuitka standalone artifact |
 | Linux | `linux-build.yml` | Ubuntu 24.04 x86-64 | Engine module build, Python checks, desktop keyring and GUI tests; Nuitka standalone archive |
 | macOS | `macos-build.yml` | `xcode-27` (macOS 27.0, Apple silicon) | Engine bridge Rust checks, Swift format check, app unit tests; a test summary |
 
@@ -41,8 +41,8 @@ build is not evidence that a platform was compiled.
 
 CI and the build use the Python version that `requires-python` in
 `platform/windows/pyproject.toml` allows; neither workflow names a version. The
-build uses free Nuitka to produce standalone and onefile artifacts. Use those
-unsigned artifacts to check builds; produce Commercial distributions locally.
+build uses free Nuitka to produce a standalone artifact. Use that
+unsigned artifact to check builds; produce Commercial distributions locally.
 The licensed Advanced Installer build and its persistent project remain local.
 
 See the [Windows build guide](../../platform/windows/scripts/nuitka/README.md).

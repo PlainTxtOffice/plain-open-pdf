@@ -46,7 +46,7 @@ if ($LASTEXITCODE -ne 0) { throw "The installed engine module does not import: $
 
 if ($Sign) {
     # Nuitka signs only the executable it creates, so sign the module here,
-    # before Nuitka bundles it into the standalone folder or the onefile. The
+    # before Nuitka bundles it into the standalone folder. The
     # stand-in signtool of the Nuitka scripts signs with Artifact Signing.
     $nuitkaScripts = Join-Path $PSScriptRoot '..\nuitka'
     Import-Module (Join-Path $nuitkaScripts 'ReleaseSigning.psm1') -ErrorAction Stop

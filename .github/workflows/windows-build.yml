@@ -33,9 +33,6 @@ jobs:
           # Ship the complete .dist folder; it is the Advanced Installer payload.
           - variant: standalone
             output: build/standalone/*.dist
-          # Ship the executable alone, without its staging folders.
-          - variant: onefile
-            output: build/onefile/*.exe
     defaults:
       run:
         shell: pwsh
@@ -74,9 +71,7 @@ jobs:
       - name: Install project and Nuitka
         if: steps.script.outputs.exists == 'true'
         # Keep the Nuitka version in step with the one used for local builds.
-        # zstandard covers onefile scripts written before the guide accepted
-        # Python 3.14's built-in compression.zstd.
-        run: .venv/Scripts/python.exe -m pip install -e . "nuitka==4.3.4" zstandard
+        run: .venv/Scripts/python.exe -m pip install -e . "nuitka==4.3.4"
 
       - name: Build with Nuitka
         if: steps.script.outputs.exists == 'true'

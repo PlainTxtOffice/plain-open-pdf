@@ -232,6 +232,6 @@ def test_importing_compiled_paths_does_not_write(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "rename", unexpected)
     module = runpy.run_path(
         paths.__file__,
-        init_globals={"__compiled__": SimpleNamespace(containing_dir=str(tmp_path))},
+        init_globals={"__compiled__": SimpleNamespace()},
     )
     assert module["IS_COMPILED"] is True

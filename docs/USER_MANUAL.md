@@ -1,12 +1,12 @@
 ---
-last_updated: 2026-12-11
-version: 6.4.0
+last_updated: 2026-12-12
+version: 6.4.1
 product_versions:
   windows: "1.4.1"
   linux: "1.4.1"
   mac_os: "1.4.0"
-  ios: "0.1.0"
-  android: "0.1.0"
+  ios: "1.0.0"
+  android: "1.0.0"
 generated_from: "dev-docs/specs/USER_MANUAL_SPEC.instructions.md"
 ---
 
@@ -19,7 +19,7 @@ for opening, viewing, searching, editing, printing, and saving PDF
 files, and it also accepts an optional PDF path on launch.
 
 Plain Open PDF for Windows is available as an installer and as a portable
-executable. PlainOpenPDF for macOS is an app written for the Mac, sold on the
+zip. PlainOpenPDF for macOS is an app written for the Mac, sold on the
 Mac App Store. It views, searches, recognizes text, edits, saves, and prints
 PDFs as the Windows app does, with Mac menus and windows; [macOS](#macos)
 describes it. Plain Open PDF for Linux (in development) has the same windows,
@@ -37,7 +37,7 @@ Linux can change before it is released.
 | Requirement | Verified Value | Notes |
 | --- | --- | --- |
 | Operating system | Windows x64 (64-bit) | Linux (in development) is built for Ubuntu 24.04 x86-64 and needs a graphical desktop; it is meant to run under X11 or XWayland. macOS needs macOS 27.0 or later on a Mac with Apple silicon, the oldest version it has been tested on. |
-| Python | Not needed for the Windows downloads | The installer and the portable executable include everything Plain Open PDF needs to run. |
+| Python | Not needed for the Windows downloads | The installer and the portable zip include everything Plain Open PDF needs to run. |
 | OCR engine | Built in on Windows, macOS, and Linux | On Windows, from version 1.3.0, text recognition is part of the app, reads English, and needs nothing installed. On macOS and Linux (in development), text recognition is part of the app too, with the same engine; Linux no longer uses Tesseract. |
 <!-- Verified from: platform/linux/README.md; platform/linux/plain_open_pdf/adapters/ocr/engine.py [create_engine_ocr_backend]; platform/linux/plain_open_pdf/main.py [_create_default_ocr_backend]; README.md; GitHub release v1.0.1 notes; platform/windows/scripts/nuitka/onefile.ps1; platform/windows/scripts/advanced_installer/README.md; platform/windows/plain_open_pdf/adapters/ocr/engine.py [create_engine_ocr_backend]; platform/windows/plain_open_pdf/main.py [_create_default_ocr_backend]; platform/windows/plain_ocr_engine/README.md; platform/windows/pyproject.toml -->
 
@@ -45,20 +45,20 @@ Linux can change before it is released.
 
 Download Plain Open PDF for Windows x64 (64-bit) from the
 [latest release](https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest).
-Choose the installer or the portable executable. They are the same program and
+Choose the installer or the portable zip. They are the same program and
 differ in how you start it and where it keeps its settings, logs, and caches.
 
 | Download | What it is | Where it keeps its data |
 | --- | --- | --- |
 | `plain-open-pdf-setup.exe` | Installer. Installs Plain Open PDF for every account on the PC and adds a Start menu shortcut. | `%LOCALAPPDATA%/plain-open-pdf`, separately for each Windows account |
-| `plain-open-pdf.exe` | Portable executable. One self-contained file that runs without installation, for example from a flash drive. | A `plain-open-pdf-data` folder next to the executable |
+| `plain-open-pdf-<version>-portable.zip` | Portable copy. One folder, zipped, that runs without installation, for example from a flash drive. Release 1.4.1 and earlier offered a single `plain-open-pdf.exe` instead. | A `plain-open-pdf-data` folder next to `plain-open-pdf.exe` in that folder |
 | `SHA256SUMS.txt` | Checksums for verifying the two downloads. | None |
 
 From version 1.1.2, the executables are signed by Plain Text Office LLC; earlier
 versions are unsigned. Windows can still show a SmartScreen prompt for a newly
 released download. The release notes also state that repairing an installation
 has not been tested.
-<!-- Verified from: GitHub release v1.0.1 assets and notes; platform/windows/scripts/advanced_installer/README.md; platform/windows/scripts/advanced_installer/build_installer.ps1; platform/windows/scripts/nuitka/onefile.ps1; platform/windows/plain_open_pdf/config/path_handler.py [resolve_storage, resolve_user_data_dir] -->
+<!-- Verified from: GitHub release v1.0.1 assets and notes; platform/windows/scripts/advanced_installer/README.md; platform/windows/scripts/advanced_installer/build_installer.ps1; platform/windows/scripts/nuitka/README.md; platform/windows/plain_open_pdf/config/path_handler.py [resolve_storage, resolve_user_data_dir] -->
 
 #### Install with the Windows Installer
 
@@ -72,17 +72,19 @@ has not been tested.
    state says `Open a PDF to begin.`
 <!-- Verified from: platform/windows/scripts/advanced_installer/README.md; platform/windows/scripts/advanced_installer/build_installer.ps1; platform/windows/pyproject.toml [tool.plain-open-pdf.packaging]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_build_document_view] -->
 
-#### Run the Windows Portable Executable
+#### Run the Windows Portable Copy
 
-1. Download `plain-open-pdf.exe` into a folder you can write to, such as a
-   folder on a flash drive.
+1. Download `plain-open-pdf-<version>-portable.zip`.
 1. Optionally check the file as described in
    [Verify a Windows Download](#verify-a-windows-download).
-1. Run `plain-open-pdf.exe`. Nothing is installed.
+1. Unzip it into a folder you can write to, such as a folder on a flash drive.
+   It holds one folder with `plain-open-pdf.exe`, `README.md`, `LICENSE`, and
+   the files the program needs. Keep them together.
+1. Run `plain-open-pdf.exe` in that folder. Nothing is installed.
 1. Verify that the main window opens. If no PDF is opened on launch, the empty
    state says `Open a PDF to begin.`
 
-The portable executable creates its `plain-open-pdf-data` folder on first write,
+The portable copy creates its `plain-open-pdf-data` folder on first write,
 so a fresh folder needs no setup. If the folder next to the executable is
 read-only, Plain Open PDF stores its data in `%LOCALAPPDATA%/plain-open-pdf`
 instead and notes that in its log. An installed copy always uses
@@ -93,7 +95,7 @@ Copying a portable folder to another machine carries the pane layout and OCR
 cache with it. Remembered PDF passwords do not travel: they are protected
 against the Windows account that stored them, so they fail to decrypt elsewhere
 and Plain Open PDF simply prompts again.
-<!-- Verified from: GitHub release v1.0.1 notes; platform/windows/plain_open_pdf/config/path_handler.py [IS_PORTABLE, resolve_storage, resolve_user_data_dir]; platform/windows/plain_open_pdf/application/startup.py [prepare_storage]; platform/windows/plain_open_pdf/adapters/persistence/passwords.py [DocumentPasswordStore]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_build_document_view]; platform/windows/tests/test_path_handler.py [test_portable_storage_sits_beside_the_onefile_binary] -->
+<!-- Verified from: GitHub release v1.0.1 notes; platform/windows/plain_open_pdf/config/path_handler.py [IS_PORTABLE, resolve_storage, resolve_user_data_dir]; platform/windows/plain_open_pdf/application/startup.py [prepare_storage]; platform/windows/plain_open_pdf/adapters/persistence/passwords.py [DocumentPasswordStore]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_build_document_view]; platform/windows/tests/test_path_handler.py [test_portable_storage_sits_beside_the_executable] -->
 
 #### Verify a Windows Download
 
@@ -113,7 +115,8 @@ its SHA-256 checksum with `SHA256SUMS.txt` from the same release.
    Get-FileHash -Algorithm SHA256 plain-open-pdf-setup.exe
    ```
 
-   For the portable executable, use `plain-open-pdf.exe` as the file name.
+   For the portable zip, use its file name, such as
+   `plain-open-pdf-1.5.0-portable.zip`.
 
 1. Compare the `Hash` value with the entry for that file in `SHA256SUMS.txt`.
    Letter case does not matter. If the values differ, download the file again
@@ -193,12 +196,13 @@ The macOS app differs from the Windows app in these ways:
 
 ### iPad and Android Tablets (in development)
 
-PlainOpenPDF for iPad and for Android tablets is in development and has not
-been released, so there are no downloads for them yet. Both are written for
-their own system and use the same PDF engine as the Windows app. So far they
-read PDFs, keep notes inside them, save, print, and recognize the text of
-scanned pages; they do not yet edit pages. They have been tried in the iPad
-Simulator and an Android tablet emulator, not yet on tablets.
+PlainOpenPDF for iPad and for Android tablets is in development and has not been
+released, so there are no downloads for them yet. Both are written for their own
+system and use the same PDF engine as the Windows app. So far they read PDFs,
+keep notes inside them, replace text on a page, save, save a copy as one
+continuous page, print, and recognize the text of scanned pages; they do not
+yet remove content or insert, delete, rotate, or move pages. They have been
+tried in the iPad Simulator and an Android tablet emulator, not yet on tablets.
 
 The two apps work alike:
 
@@ -207,9 +211,10 @@ The two apps work alike:
    show it and its cross to close it. A PDF that is already open is shown again
    instead of opening twice.
 1. Scroll to move through the pages. The page number shows at the bottom.
-1. Pinch to zoom, or double-tap a page to zoom in and double-tap again to fit
-   the page to the width of the screen. `Fit Width` appears in the top bar
-   while the page is zoomed.
+1. Pinch to zoom, or double-tap a page to zoom in on the place tapped and
+   double-tap again to fit the page to the width of the screen. The place
+   tapped stays in view. `Fit Width` appears in the top bar while the page is
+   zoomed.
 1. Tap `Pages` for small images of the pages, or `Bookmarks` for the PDF's
    bookmarks, and tap one to go there. Tap the same button again to hide the
    panel.
@@ -217,6 +222,13 @@ The two apps work alike:
    pages as they are found; the arrows go to the previous and next match.
 1. Press and hold a word to select it, and keep the finger down and move it to
    select more. Tap `Copy` to copy the selected text, or `Cancel`.
+1. To change text on a page, select a word in it and tap `Replace Text…`. The
+   field shows the run of text the selection is in; change it and tap
+   `Replace`. As on the desktop, the new text stays on one line and is made
+   smaller if it is longer, and leaving the field empty removes the text. Text
+   read from a scanned page cannot be replaced, and the app says so. The
+   change is in the open PDF until you save it, and closing the PDF first asks
+   whether to save it.
 1. Tap a link to follow it. Links to places in the same PDF and to web and
    email addresses work. Any other link, such as one to another file or a
    phone number, is not opened, and the app says so.
@@ -228,6 +240,13 @@ The two apps work alike:
    As` to write a copy somewhere else; the copy is then the open document. If
    a save fails, the notes stay open so that you can try `Save As`. Closing a
    PDF whose notes are not saved asks whether to save, discard, or cancel.
+1. In the `More` menu, choose `Save as One Continuous Page` to save a copy with
+   the pages joined into one tall page, as the desktop apps do. Choose `Trim
+   Blank Space` to leave out the blank space above and below each page, and
+   blank pages, or `Keep Blank Space`, then where to put the copy. The copy is
+   named after the PDF with "- continuous" added, includes notes not yet
+   saved, and opens in a tab of its own; the open PDF is not changed. A
+   protected PDF's copy keeps its password.
 1. In the `More` menu, choose `Export Notes` to save the notes as a plain text
    file, named after the PDF, wherever you choose. It writes the notes as they
    are typed, saved or not, and does not change the PDF. It is unavailable
@@ -241,14 +260,16 @@ The two apps work alike:
    itself, as the Windows app does, and keeps what it read so that the same
    file does not have to be read again; the recognized text is not written
    into the PDF.
-1. In the `More` menu, choose `Send Feedback` to report a bug or request a
-   feature. `Report a Bug` and `Request a Feature` open a draft in your email
-   app with the app's version, the system's version, and the tablet's model
-   filled in, and `Open Contact Form` opens the contact form in the browser.
-   Nothing is sent unless you send it, and no PDF, file name, note, or
-   password is added. The same screen links to the Privacy Policy, the Terms
-   of Service, and the `Licence Notices` of what the app includes.
-<!-- Verified from: platform/android/app/src/main/kotlin/com/plaintxtoffice/plainopenpdf/feature/reader/ReaderViewModel.kt [open, switchTab, closeTab, zoomBy, toggleSidebar, search, selectWord, follow, setSinglePage]; platform/android/app/src/main/kotlin/com/plaintxtoffice/plainopenpdf/feature/reader/ReaderScreen.kt [ReaderScreen, TabStrip, SearchBar, MoreMenu]; platform/android/app/src/main/AndroidManifest.xml [intent-filter]; platform/ios/PlainOpenPDF/Reader/ReaderModel.swift [open, switchTab, closeTab, zoomBy, toggleSidebar, search, selectWord, follow, setSinglePage]; platform/ios/PlainOpenPDF/Reader/ReaderView.swift [ReaderView, TabStrip, SearchBar]; platform/ios/Info.plist [CFBundleDocumentTypes]; platform/android/app/src/test/kotlin/com/plaintxtoffice/plainopenpdf/feature/reader/ReaderViewModelTest.kt; platform/ios/PlainOpenPDFTests/PlainOpenPDFTests.swift [ReaderModelTests]; platform/ios/PlainOpenPDFUITests/PlainOpenPDFUITests.swift; platform/tablet_core/core/src/notes.rs [notes, set_notes, save_to_file, write_print_copy]; platform/android/app/src/main/kotlin/com/plaintxtoffice/plainopenpdf/core/PdfEngine.kt [save, printCopy]; platform/ios/PlainOpenPDF/Core/PDFEngine.swift [save, writeCopy, printCopy]; platform/ios/PlainOpenPDFTests/PDFSetTests.swift [savesNotesInsideAPDFAndReadsThemBack, aScannedPageIsSearchableAfterItIsRead]; platform/tablet_core/core/src/ocr.rs [recognize_words, needs_recognition, search, store, load]; platform/android/app/src/androidTest/kotlin/com/plaintxtoffice/plainopenpdf/core/ScannedPageTest.kt; platform/android/app/src/main/kotlin/com/plaintxtoffice/plainopenpdf/feature/feedback/Feedback.kt [FeedbackRoute]; platform/android/app/src/main/kotlin/com/plaintxtoffice/plainopenpdf/feature/feedback/FeedbackLinks.kt [openFeedbackEmail, deviceSummary]; platform/ios/PlainOpenPDF/Feedback/Feedback.swift [FeedbackView, Feedback.emailURL]; platform/android/app/src/androidTest/kotlin/com/plaintxtoffice/plainopenpdf/feature/feedback/FeedbackScreenTest.kt; platform/ios/PlainOpenPDFUITests/PlainOpenPDFUITests.swift [testMoreMenuOpensFeedbackAndTheLicenceNotices] -->
+1. To send feedback, choose `Send Feedback` on the start screen or in the `More`
+   menu. `Report a Bug` and `Request a Feature` open a draft in your email app
+   with the app's version, the system's version, and the tablet's model filled
+   in, and `Use the Web Form` opens the feedback form in the browser. Nothing
+   is sent unless you send it, and no PDF, file name, note, or password is
+   added. In the `More` menu, `About PlainOpenPDF` shows the app's icon,
+   version, and build, and links to the website, the Privacy Policy, the
+   Terms of Service, this manual, `Send Feedback`, and the `Licence Notices` of
+   what the app includes.
+<!-- Verified from: platform/android/app/src/main/kotlin/com/plaintxtoffice/plainopenpdf/feature/reader/ReaderViewModel.kt [open, switchTab, closeTab, zoomBy, toggleSidebar, search, selectWord, follow, setSinglePage]; platform/android/app/src/main/kotlin/com/plaintxtoffice/plainopenpdf/feature/reader/ReaderScreen.kt [ReaderScreen, TabStrip, SearchBar, MoreMenu]; platform/android/app/src/main/AndroidManifest.xml [intent-filter]; platform/ios/PlainOpenPDF/Reader/ReaderModel.swift [open, switchTab, closeTab, zoomBy, toggleSidebar, search, selectWord, follow, setSinglePage]; platform/ios/PlainOpenPDF/Reader/ReaderView.swift [ReaderView, TabStrip, SearchBar]; platform/ios/Info.plist [CFBundleDocumentTypes]; platform/android/app/src/test/kotlin/com/plaintxtoffice/plainopenpdf/feature/reader/ReaderViewModelTest.kt; platform/ios/PlainOpenPDFTests/PlainOpenPDFTests.swift [ReaderModelTests]; platform/ios/PlainOpenPDFUITests/PlainOpenPDFUITests.swift; platform/tablet_core/core/src/editing.rs [selected_run_text, replace_selected_text]; platform/ios/PlainOpenPDF/Reader/SelectionActions.swift [SelectionActions]; platform/ios/PlainOpenPDFTests/PlainOpenPDFTests.swift [TextReplacementTests]; platform/tablet_core/core/src/notes.rs [notes, set_notes, save_to_file, save_continuous_copy, write_print_copy]; platform/android/app/src/main/kotlin/com/plaintxtoffice/plainopenpdf/core/PdfEngine.kt [save, saveContinuousCopy, printCopy]; platform/ios/PlainOpenPDF/Core/PDFEngine.swift [save, writeCopy, writeContinuousCopy, printCopy]; platform/ios/PlainOpenPDF/Reader/ContinuousPageSaving.swift [ContinuousPageSaving]; platform/ios/PlainOpenPDFTests/PDFSetTests.swift [savesNotesInsideAPDFAndReadsThemBack, aScannedPageIsSearchableAfterItIsRead]; platform/tablet_core/core/src/ocr.rs [recognize_words, needs_recognition, search, store, load]; platform/android/app/src/androidTest/kotlin/com/plaintxtoffice/plainopenpdf/core/ScannedPageTest.kt; platform/android/app/src/main/kotlin/com/plaintxtoffice/plainopenpdf/feature/feedback/Feedback.kt [FeedbackRoute]; platform/android/app/src/main/kotlin/com/plaintxtoffice/plainopenpdf/feature/feedback/About.kt [AboutRoute]; platform/ios/PlainOpenPDF/Feedback/AboutView.swift [AboutView]; platform/android/app/src/main/kotlin/com/plaintxtoffice/plainopenpdf/feature/feedback/FeedbackLinks.kt [openFeedbackEmail, deviceSummary]; platform/ios/PlainOpenPDF/Feedback/Feedback.swift [FeedbackView, Feedback.emailURL]; platform/android/app/src/androidTest/kotlin/com/plaintxtoffice/plainopenpdf/feature/feedback/FeedbackScreenTest.kt; platform/ios/PlainOpenPDFUITests/PlainOpenPDFUITests.swift [testMoreMenuOpensFeedback, testMoreMenuOpensAboutWithTheAppsDetailsAndLinks] -->
 
 A PDF that is protected asks for its password. In the `More` menu, `Remember
 Passwords` saves the password when a protected PDF opens, so it is not asked
@@ -264,7 +285,7 @@ same file opened from another place asks again.
 Plain Open PDF accepts one optional PDF path when it starts. The examples use
 the command name `plain-open-pdf`. With a Windows download, run the executable
 by its path instead, for example `./plain-open-pdf.exe path/to/file.pdf` from
-PowerShell in the folder that holds the portable executable.
+PowerShell in the unzipped portable folder.
 
 | Command | Purpose | Behavior |
 | --- | --- | --- |
@@ -495,7 +516,7 @@ where it keeps runtime configuration depends on which download you use. Linux
 | Windows download | `data/` and `logs/` live under |
 | --- | --- |
 | Installer (`plain-open-pdf-setup.exe`) | `%LOCALAPPDATA%/plain-open-pdf` |
-| Portable (`plain-open-pdf.exe`) | `plain-open-pdf-data` next to the executable |
+| Portable zip | `plain-open-pdf-data` next to `plain-open-pdf.exe` |
 | Portable, read-only folder | `%LOCALAPPDATA%/plain-open-pdf` |
 
 Builds before 2026-10-28 used `%LOCALAPPDATA%/Open PDF` and `Open PDF Data`.
@@ -693,7 +714,7 @@ that section lists.
 
 Yes. Use `plain-open-pdf path/to/file.pdf`. With a Windows download, use the
 executable's path, such as `./plain-open-pdf.exe path/to/file.pdf` from
-PowerShell in the folder that holds the portable executable. macOS has no
+PowerShell in the unzipped portable folder. macOS has no
 command; open PDFs from the app, Finder, or the Dock.
 <!-- Verified from: platform/windows/pyproject.toml [project.scripts]; platform/windows/plain_open_pdf/main.py [build_argument_parser] -->
 

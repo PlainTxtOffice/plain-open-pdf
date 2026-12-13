@@ -45,8 +45,6 @@ if args[:2] == ["-m", "nuitka"]:
     dist = output / "main.dist"
     dist.mkdir(parents=True)
     (dist / filename).write_bytes(b"MZ")
-    if "--onefile" in args:
-        (output / filename).write_bytes(b"MZ")
     if os.environ.get("TEST_PRIVATE"):
         value = os.environ["USERNAME"]
         (dist / "notes.txt").write_bytes(value.encode("utf-16le"))
@@ -56,9 +54,6 @@ if args[:2] == ["-m", "nuitka"]:
     if os.environ.get("TEST_DIRTY"):
         (dist / ".env").write_text("private", encoding="utf-8")
     sys.exit(0)
-if args[:1] == ["-c"] and args[1] in ("import compression.zstd", "import zstandard"):
-    wanted = "stdlib" if args[1] == "import compression.zstd" else "package"
-    sys.exit(0 if os.environ.get("TEST_COMPRESSION", "stdlib") == wanted else 1)
 sys.exit(subprocess.run([sys.executable, *args]).returncode)
 '''
 

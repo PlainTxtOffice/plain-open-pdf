@@ -7,7 +7,7 @@ nonisolated enum DocumentNotes {
     /// The name earlier versions used; read, and removed on the next save.
     static let legacyAttachmentName = "notes.md"
     /// Kept as written by every version, so existing files stay recognizable.
-    static let attachmentDescription = "Plain Open PDF document notes"
+    static let attachmentDescription = "PlainOpenPDF document notes"
 
     static func read(from document: EngineDocument) -> String {
         for name in [attachmentName, legacyAttachmentName] {

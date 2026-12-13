@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 NOTES_ATTACHMENT_NAME = "notes.txt"
 LEGACY_NOTES_ATTACHMENT_NAME = "notes.md"
-NOTES_ATTACHMENT_DESCRIPTION = "Plain Open PDF document notes"
+NOTES_ATTACHMENT_DESCRIPTION = "PlainOpenPDF document notes"
 
 
 class DocumentNotes:

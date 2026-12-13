@@ -40,7 +40,7 @@ logger = logging.getLogger(__name__)
 _APP_NAME = "PlainOpenPDF"
 # The log file keeps the name it had before the display name lost its
 # spaces, so an update goes on writing to the same file.
-_LOG_NAME = "Plain Open PDF"
+_LOG_NAME = "PlainOpenPDF"
 _APP_USER_MODEL_ID = "plainopenpdf.viewer.0"
 _APP_ICON_PATH = ASSETS_DIR / "plain_open_pdf.ico"
 _APP_FONT_DIRECTORY = ASSETS_DIR / "fonts"

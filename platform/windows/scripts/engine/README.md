@@ -25,5 +25,5 @@ The module is built against the selected interpreter through `PYO3_PYTHON`.
 After switching between Python 3.14 or earlier and 3.15 or later at the same
 path, run `cargo clean` in `plain_open_pdf_engine/python/` first.
 
-`scripts/nuitka/standalone.ps1` and `onefile.ps1` run this script before they
+`scripts/nuitka/standalone.ps1` runs this script before they
 compile, so release builds always bundle the current engine.

@@ -16,7 +16,7 @@
 <p align="center">
   <a href="https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest"><img src="https://img.shields.io/github/v/release/PlainTxtOffice/plain-open-pdf?label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-informational" alt="License: MIT"></a>
-  <a href="#download"><img src="https://img.shields.io/badge/platforms-Windows-informational" alt="Platforms: Windows"></a>
+  <a href="#download"><img src="https://img.shields.io/badge/platforms-Windows%20%7C%20iPad-informational" alt="Platforms: Windows, iPad"></a>
 </p>
 
 <p align="center">
@@ -85,9 +85,10 @@ internet.
 
 | Platform | Download | Notes |
 | --- | --- | --- |
-| Windows (portable) | [plain-open-pdf.exe](https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest/download/plain-open-pdf.exe) | Runs without installation. |
+| Windows (portable) | `plain-open-pdf-<version>-portable.zip` from the [latest release](https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest) | Unzip and run `plain-open-pdf.exe`; nothing is installed. Release 1.4.1 and earlier offered `plain-open-pdf.exe` instead. |
 | Windows (installer) | [plain-open-pdf-setup.exe](https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest/download/plain-open-pdf-setup.exe) | |
 | Windows (Microsoft Store) | [Microsoft Store](https://apps.microsoft.com/detail/9N1PDPPM3CXL) | A one-time purchase of the same program, updated by the Store. |
+| iPad | [App Store](https://apps.apple.com/app/id6844919486) | PlainOpenPDF for iPad, a one-time purchase. A reader with search, notes saved inside the PDF, and text recognition; page editing and redaction are not on iPad yet. |
 
 The Windows builds are for x64 (64-bit). Checksums and release notes are on the
 [latest release](https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest).
