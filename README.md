@@ -16,7 +16,7 @@
 <p align="center">
   <a href="https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest"><img src="https://img.shields.io/github/v/release/PlainTxtOffice/plain-open-pdf?label=release" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-informational" alt="License: MIT"></a>
-  <a href="#download"><img src="https://img.shields.io/badge/platforms-Windows%20%7C%20iPad-informational" alt="Platforms: Windows, iPad"></a>
+  <a href="#download"><img src="https://img.shields.io/badge/platforms-Windows%20%7C%20iPad%20%7C%20Android-informational" alt="Platforms: Windows, iPad, Android tablets"></a>
 </p>
 
 <p align="center">
@@ -89,6 +89,7 @@ internet.
 | Windows (installer) | [plain-open-pdf-setup.exe](https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest/download/plain-open-pdf-setup.exe) | |
 | Windows (Microsoft Store) | [Microsoft Store](https://apps.microsoft.com/detail/9N1PDPPM3CXL) | A one-time purchase of the same program, updated by the Store. |
 | iPad | [App Store](https://apps.apple.com/app/id6844919486) | PlainOpenPDF for iPad, a one-time purchase. A reader with search, notes saved inside the PDF, and text recognition; page editing and redaction are not on iPad yet. |
+| Android tablets | [Google Play](https://play.google.com/store/apps/details?id=com.plaintxtoffice.plainopenpdf) | PlainOpenPDF for Android tablets, a one-time purchase. The same reader as on iPad; page editing and redaction are not on tablets yet. |
 
 The Windows builds are for x64 (64-bit). Checksums and release notes are on the
 [latest release](https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest).
