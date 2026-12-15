@@ -66,7 +66,7 @@ struct FeedbackSheet: View {
             Text(
                 """
                 Found a problem or have an idea? Report a Bug and Request a Feature open an email with the \
-                app's version and your macOS version filled in. For a bug, include what you did and what happened.
+                app's version and your macOS version filled in. For a bug, please include what you did and what happened.
                 """
             )
             .fixedSize(horizontal: false, vertical: true)

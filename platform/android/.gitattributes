@@ -1,0 +1,15 @@
+# Android sources and build files keep LF, the repository-wide convention.
+*.kt text eol=lf
+*.kts text eol=lf
+*.xml text eol=lf
+*.properties text eol=lf
+*.example text eol=lf
+*.keep text eol=lf
+*.pro text eol=lf
+.editorconfig text eol=lf
+.gitignore text eol=lf
+
+# The Unix wrapper script breaks under sh with CRLF; the batch file needs CRLF.
+gradlew text eol=lf
+*.bat text eol=crlf
+*.jar binary

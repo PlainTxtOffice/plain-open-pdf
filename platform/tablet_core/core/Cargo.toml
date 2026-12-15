@@ -1,0 +1,19 @@
+[package]
+name = "plain_open_pdf_tablet_core"
+description = "Document logic shared by the PlainOpenPDF iPad and Android tablet apps"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The project's own engines. They stay under platform/windows/ and are used in place.
+plain_open_pdf_engine = { path = "../../windows/plain_open_pdf_engine" }
+plain_ocr_engine = { path = "../../windows/plain_ocr_engine" }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = "warn"

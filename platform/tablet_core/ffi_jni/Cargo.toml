@@ -1,0 +1,18 @@
+[package]
+name = "plain_open_pdf_core_jni"
+description = "JNI interface that lets the PlainOpenPDF Android tablet app use the tablet core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "plain_open_pdf_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+plain_open_pdf_tablet_core = { path = "../core" }
+jni = "0.21"
+
+[lints]
+workspace = true

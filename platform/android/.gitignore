@@ -1,0 +1,28 @@
+*.iml
+.gradle
+/local.properties
+.idea/
+.DS_Store
+/build
+/app/build
+/captures
+.externalNativeBuild
+.cxx
+.kotlin/
+local.properties
+
+# Release signing: the upload keystore and its passwords never enter Git.
+/keystore.properties
+*.jks
+*.keystore
+/app/release/
+
+# The tablet core's libraries are built by
+# ../tablet_core/scripts/build-android.ps1, not committed.
+/app/src/main/jniLibs/
+
+# Play store images are generated; check each one before uploading it.
+/assets/store/
+
+# The root .gitignore ignores images; the generated launcher icons are committed.
+!/app/src/main/res/**/*.png

@@ -1,0 +1,17 @@
+[package]
+name = "plain_open_pdf_core_c"
+description = "C interface that lets the PlainOpenPDF iPad app use the tablet core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "plain_open_pdf_core"
+crate-type = ["staticlib"]
+
+[dependencies]
+plain_open_pdf_tablet_core = { path = "../core" }
+
+[lints]
+workspace = true

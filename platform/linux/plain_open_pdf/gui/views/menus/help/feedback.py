@@ -52,7 +52,7 @@ _INTRO = (
     "version and Linux version filled in. Open Contact Form opens the "
     "contact form in your browser. Nothing is sent unless you send it."
 )
-_BUG_HINT = "For a bug, include what you did and what happened."
+_BUG_HINT = "For a bug, please include what you did and what happened."
 _UNKNOWN_OS = "Unknown distribution"
 
 

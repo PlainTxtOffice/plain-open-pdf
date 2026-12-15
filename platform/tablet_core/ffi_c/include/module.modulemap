@@ -1,0 +1,4 @@
+module PlainOpenPDFCore {
+    header "plain_open_pdf_core.h"
+    export *
+}

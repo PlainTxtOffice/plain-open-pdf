@@ -1,0 +1,310 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "" : {
+
+    },
+    "%@ has changes that are not saved." : {
+
+    },
+    "%lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "About" : {
+
+    },
+    "About PlainOpenPDF" : {
+
+    },
+    "Bookmarks" : {
+
+    },
+    "Cancel" : {
+
+    },
+    "Close %@" : {
+
+    },
+    "Close Search" : {
+
+    },
+    "Copy" : {
+
+    },
+    "Discard" : {
+
+    },
+    "Done" : {
+
+    },
+    "Enter the password to open this PDF." : {
+
+    },
+    "Every page already has text." : {
+
+    },
+    "Export Notes…" : {
+
+    },
+    "Find in this PDF" : {
+
+    },
+    "Fit Width" : {
+
+    },
+    "Forget" : {
+
+    },
+    "Forget Saved Passwords" : {
+
+    },
+    "Forget Saved Passwords…" : {
+
+    },
+    "Go to page %lld" : {
+
+    },
+    "Keep Blank Space" : {
+
+    },
+    "Licence Notices" : {
+
+    },
+    "Link Not Opened" : {
+
+    },
+    "More" : {
+
+    },
+    "New text" : {
+
+    },
+    "Next Match" : {
+
+    },
+    "No editable text is selected. Text read from a scanned page cannot be replaced." : {
+
+    },
+    "No email app is set up on this iPad. Use the Web Form, or write to feedback@plaintxtoffice.com." : {
+
+    },
+    "Not found" : {
+
+    },
+    "Notes" : {
+
+    },
+    "Notes kept inside this PDF" : {
+
+    },
+    "OK" : {
+
+    },
+    "Open" : {
+
+    },
+    "Open a PDF to begin." : {
+
+    },
+    "Opening…" : {
+
+    },
+    "Page %lld" : {
+
+    },
+    "Page %lld of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Page %1$lld of %2$lld"
+          }
+        }
+      }
+    },
+    "Pages" : {
+
+    },
+    "Password" : {
+
+    },
+    "Password Required" : {
+
+    },
+    "PlainOpenPDF does not open this link: %@" : {
+
+    },
+    "Previous Match" : {
+
+    },
+    "Print…" : {
+
+    },
+    "Privacy Policy" : {
+
+    },
+    "Read %lld words on ^[%lld page](inflect: true). Search and selection now find them." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Read %1$lld words on ^[%2$lld page](inflect: true). Search and selection now find them."
+          }
+        }
+      }
+    },
+    "Reading page %lld of %lld…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reading page %1$lld of %2$lld…"
+          }
+        }
+      }
+    },
+    "Recognize Text in Document" : {
+
+    },
+    "Recognize Text on This Page" : {
+
+    },
+    "Remember Passwords" : {
+
+    },
+    "Replace" : {
+
+    },
+    "Replace Text" : {
+
+    },
+    "Replace Text…" : {
+
+    },
+    "Report a Bug" : {
+
+    },
+    "Report a Bug and Request a Feature open a draft to Plain Text Office in your email app, with your app version, iPadOS version and iPad model filled in." : {
+
+    },
+    "Request a Feature" : {
+
+    },
+    "Save" : {
+
+    },
+    "Save As…" : {
+
+    },
+    "Save as One Continuous Page" : {
+
+    },
+    "Save as One Continuous Page…" : {
+
+    },
+    "Saved %@." : {
+
+    },
+    "Saved. ^[%lld damaged part](inflect: true) of the PDF could not be read and was left out." : {
+
+    },
+    "Saves a copy with the pages joined into one tall page. Trimming leaves out the blank space above and below each page, and blank pages. The original is not changed." : {
+
+    },
+    "Search" : {
+
+    },
+    "Searching…" : {
+
+    },
+    "Send Feedback" : {
+
+    },
+    "Send Feedback…" : {
+
+    },
+    "Single Page View" : {
+
+    },
+    "Stop" : {
+
+    },
+    "Terms of Service" : {
+
+    },
+    "That password is not correct. Try again." : {
+
+    },
+    "The PDF could not be prepared for printing." : {
+
+    },
+    "The PDF could not be saved. Your changes are still open; try Save As." : {
+
+    },
+    "The continuous-page copy could not be saved. The open PDF is not changed." : {
+
+    },
+    "The file could not be read." : {
+
+    },
+    "The link couldn’t be opened." : {
+
+    },
+    "The new text stays on one line and is made smaller if it is longer. Leave it empty to remove the text." : {
+
+    },
+    "The notes could not be exported." : {
+
+    },
+    "The passwords saved for protected PDFs will be deleted from this iPad. The PDFs are not changed." : {
+
+    },
+    "The saved passwords were deleted." : {
+
+    },
+    "The text could not be replaced. The page is not changed." : {
+
+    },
+    "The web form couldn’t be opened. Use Report a Bug or Request a Feature to write an email instead." : {
+
+    },
+    "This PDF has no bookmarks." : {
+
+    },
+    "This file is not a PDF that PlainOpenPDF can open." : {
+
+    },
+    "Trim Blank Space" : {
+
+    },
+    "Unsaved Changes" : {
+
+    },
+    "Use the Web Form" : {
+
+    },
+    "Use the Web Form opens the feedback form in your browser, if you have no email app. Nothing is sent unless you send it." : {
+
+    },
+    "User Manual" : {
+
+    },
+    "Version %@" : {
+
+    },
+    "Website" : {
+
+    },
+    "Your documents, file names, notes and passwords are never added to the draft. For a bug, describe what you did and what happened." : {
+
+    }
+  },
+  "version" : "1.0"
+}

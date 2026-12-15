@@ -158,9 +158,50 @@ function Initialize-AipPolicy {
     Save-InstallerProject $xml $Path
 }
 
+# Upgrades install to the current folder, not the previous version's.
+# Advanced Installer's AI_RESTORE_LOCATION copies the installed product's
+# folder into APPDIR, and on a major upgrade that is the old version's folder,
+# so an app that once shipped elsewhere would stay there instead of moving to
+# Plain Text Office\<AppName>. Run it only for repair, change, and removal of
+# this same product, where it keeps a folder the user chose. The major upgrade
+# still removes the old version and its folder.
+$RestoreLocationCondition = 'APPDIR="" AND Installed'
+
+function Get-RestoreLocationRows {
+    param([xml]$Xml)
+    foreach ($sequence in @('MsiInstExSeqComponent', 'MsiInstallUISequenceComponent')) {
+        $rows = @(Get-AipRows $Xml $sequence | Where-Object { $_.Action -eq 'AI_RESTORE_LOCATION' })
+        if ($rows.Count -ne 1) { throw "AIP must contain one AI_RESTORE_LOCATION row in $sequence." }
+        $rows[0]
+    }
+}
+
+function Set-AipUpgradeLocation {
+    param([string]$Path)
+    [xml]$xml = Get-Content -LiteralPath $Path -Raw
+    $changed = $false
+    foreach ($row in (Get-RestoreLocationRows $xml)) {
+        if ($row.GetAttribute('Condition') -cne $RestoreLocationCondition) {
+            $row.SetAttribute('Condition', $RestoreLocationCondition)
+            $changed = $true
+        }
+    }
+    if ($changed) { Save-InstallerProject $xml $Path }
+}
+
+function Assert-AipUpgradeLocation {
+    param([xml]$Xml)
+    foreach ($row in (Get-RestoreLocationRows $Xml)) {
+        if ($row.GetAttribute('Condition') -cne $RestoreLocationCondition) {
+            throw 'AIP restores the previous version''s folder on upgrade. AI_RESTORE_LOCATION must run only when Installed.'
+        }
+    }
+}
+
 function Assert-InstallerProject {
     param([string]$Path, $Metadata, [string]$Architecture, [string]$Source)
     [xml]$xml = Get-Content -LiteralPath $Path -Raw
+    Assert-AipUpgradeLocation $xml
     $props = @{}
     foreach ($row in (Get-AipRows $xml 'MsiPropsComponent')) {
         $props[$row.GetAttribute('Property')] = $row.GetAttribute('Value')
@@ -332,9 +373,11 @@ if (-not (Test-Path -LiteralPath $projectFile)) {
     )
     foreach ($command in $commands) { Invoke-InstallerCli (@('/edit', $initialProject) + $command) }
     Set-InstallerIcons $initialProject $icon
+    Set-AipUpgradeLocation $initialProject
     Assert-InstallerProject $initialProject $metadata $architecture $SourceDirectory
     [IO.File]::Move($initialProject, $projectFile)
 }
+Set-AipUpgradeLocation $projectFile
 Assert-InstallerProject $projectFile $metadata $architecture $SourceDirectory
 Assert-NoProjectSigning $projectFile
 # Check the signing tools and the Azure sign-in before the build, not after.

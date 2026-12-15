@@ -49,7 +49,7 @@ _INTRO = (
     "Contact Form opens the "
     "contact form in your browser. Nothing is sent unless you send it."
 )
-_BUG_HINT = "For a bug, include what you did and what happened."
+_BUG_HINT = "For a bug, please include what you did and what happened."
 _WORD_BITS = 16
 _NO_PACKAGE = 15700  # APPMODEL_ERROR_NO_PACKAGE: not a packaged app.
 _PORTABLE_MARKER = "portable.marker"
