@@ -60,8 +60,8 @@ Domain modules never import outer layers, and adapters never import application
 workflows or GUI modules. Search rectangles cross boundaries as four-coordinate
 tuples in PDF units, not engine objects.
 
-Startup explicitly migrates legacy storage folders and selects portable or
-installed storage before importing logging and GUI consumers. A legacy folder
+Startup migrates legacy storage folders and chooses the data directory
+before importing logging and GUI consumers. A legacy folder
 that cannot be renamed, for example while an earlier build is still running,
 stays in use under its old name until a later start can rename it. Importing
 `config/path_handler.py` alone does not create or move storage folders.

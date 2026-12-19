@@ -2,17 +2,16 @@
 
 | Interface | Format | Script | Entrypoint and output | Download filename | Release status |
 | --- | --- | --- | --- | --- | --- |
-| GUI | Standalone | `standalone.ps1` | `plain_open_pdf/main.py` → `build/standalone/main.dist/plain-open-pdf.exe` | None; installer and portable zip input | Build target |
-| GUI | Portable | `make-portable-zip.ps1` (`windows-dev` plugin), after `standalone.ps1` | `build/standalone/main.dist` → `build/portable/plain-open-pdf-1.3.0-portable.zip` | `plain-open-pdf-1.3.0-portable.zip` | Build target; validate before publishing |
-| GUI | Installer | `../advanced_installer/build_installer.ps1` | Release `main.dist` → `build/installer/plain-open-pdf-1.3.0-setup.exe` | `plain-open-pdf-1.3.0-setup.exe` | Build target; installation testing required |
+| GUI | Standalone | `standalone.ps1` | `plain_open_pdf/main.py` → `build/standalone/main.dist/plain-open-pdf.exe` | None | Installer and Store input |
+| GUI | Installer | `../advanced_installer/build_installer.ps1 -Sign` | Release `main.dist` → `build/installer/plain-open-pdf-<version>-setup.exe` | `plain-open-pdf-setup.exe` | Signed Windows download |
 | GUI | Debug | `standalone-debug.ps1` | `plain_open_pdf/main.py` → `build/standalone-debug/main.dist/plain-open-pdf-debug.exe` | None | Local troubleshooting only |
 
 Plain Open PDF ships one desktop interface; there is no separate CLI download.
-Download names follow the version in `pyproject.toml`. Standalone executables
-use `plain-open-pdf.exe` for installation and shortcuts; the display title is
-PlainOpenPDF. The debug build is `plain-open-pdf-debug.exe`: Windows knows an
-application by its executable's file name, so a debug build with the same name
-would be taken for the installed application in Open With.
+Local installer names follow the version in `pyproject.toml`. Standalone
+executables use `plain-open-pdf.exe` for installation and shortcuts; the display
+title is PlainOpenPDF. The debug build is `plain-open-pdf-debug.exe`: Windows
+knows an application by its executable's file name, so a debug build with the
+same name would be taken for the installed application in Open With.
 
 Use PowerShell 7.3 or newer. Run from `platform/windows/`; scripts also resolve
 their inputs correctly from other working directories. The build interpreter
@@ -26,11 +25,6 @@ toolchain must be installed.
 ./scripts/nuitka/standalone.ps1
 ./scripts/nuitka/standalone-debug.ps1
 ```
-
-The portable zip is the signed `standalone.ps1` output (`main.dist`) zipped with
-`portable.marker`, `README.md`, and `LICENSE` by the `windows-dev` plugin's
-`make-portable-zip.ps1`, into `build/portable/`. Nuitka's onefile build is no
-longer used.
 
 The title, company, and copyright come from `[tool.plain-open-pdf.packaging]` in
 `pyproject.toml`. The application version comes from `[project]`. The title is
@@ -62,9 +56,7 @@ previous version.
 - `-UseCurrentDefaultPaths` is rejected: there is no bundled defaults file.
 
 Both standalone variants share `%LOCALAPPDATA%/plain-open-pdf`. Separate build
-folders do not isolate application settings. A portable copy (the zip, with
-`portable.marker` beside the executable) uses `plain-open-pdf-data` beside the
-executable, falling back to `%LOCALAPPDATA%/plain-open-pdf` when necessary.
+folders do not isolate application settings.
 
 The debug launcher opens a console alongside the GUI. It does not enable the
 compiler's `--debug` option or change application logging levels. Run its
@@ -172,9 +164,8 @@ The command never deletes or changes the payload.
 
 ## Distribution and installer
 
-- Ship the portable `build/portable/plain-open-pdf-<version>-portable.zip`,
-  made from a signed release `main.dist` and without any generated
-  `plain-open-pdf-data` folder.
+- Attach only the signed installer as `plain-open-pdf-setup.exe` to a Windows
+  GitHub release. Include its SHA-256 hash in the release notes.
 - Package the complete release `build/standalone/main.dist` folder for an
   installer. Keep the debug output for troubleshooting.
 - Keep build intermediates for reuse, but never distribute them, compilation
@@ -198,7 +189,3 @@ The Windows build workflow runs CI before building a free-Nuitka standalone
 artifact. It runs manually or on version tags once published. Use that
 unsigned artifact to check builds; produce Commercial distributions locally.
 Publishing uses the repository's `github-repo-upload` selection.
-
-New downloads use the versioned names above. Before publishing them, update the
-release's asset links, notes, and SHA-256 checksums together. Existing published
-download aliases are historical assets and are not renamed by these scripts.

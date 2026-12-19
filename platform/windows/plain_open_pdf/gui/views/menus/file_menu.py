@@ -32,6 +32,8 @@ def populate_file_menu(file_menu: QMenu, window: MenuWindow) -> None:
     file_menu.addAction(window._remember_passwords_action)
     file_menu.addAction(window._forget_passwords_action)
     file_menu.addSeparator()
+    file_menu.addAction(window._settings_action)
+    file_menu.addSeparator()
     file_menu.addAction(window._exit_action)
 
 
@@ -79,6 +81,10 @@ def add_file_menu_actions(window: MenuWindow) -> None:
     window._forget_passwords_action.triggered.connect(
         window._forget_saved_passwords,
     )
+
+    window._settings_action = QAction("Settings...", action_parent)
+    window._settings_action.setShortcut(QKeySequence("Ctrl+,"))
+    window._settings_action.triggered.connect(window._show_settings_dialog)
 
     window._exit_action = QAction("Exit", action_parent)
     window._exit_action.triggered.connect(window.close)

@@ -34,9 +34,11 @@ from PySide6.QtWidgets import (
     QListWidget,
     QMainWindow,
     QMessageBox,
+    QPushButton,
     QScrollArea,
     QSpinBox,
     QSplitter,
+    QStackedWidget,
     QStatusBar,
     QStyle,
     QTextEdit,
@@ -75,7 +77,10 @@ from plain_open_pdf.gui.views.dialogs.properties_dialog import (
     prompt_document_properties,
 )
 from plain_open_pdf.gui.views.menus.file_menu_bar import build_menu_bar
+from plain_open_pdf.gui.views.menus.help import feedback
 from plain_open_pdf.gui.views.menus.help.about_plain_open_pdf import (
+    APP_NAME,
+    DISTRIBUTION,
     show_about_plain_open_pdf_dialog,
 )
 from plain_open_pdf.gui.views.menus.toolbars import build_toolbar
@@ -100,6 +105,10 @@ from plain_open_pdf.gui.views.rendering.zoom.preview import (
     ZoomPreviewMixin,
 )
 from plain_open_pdf.gui.views.root_window.document_sync import DocumentSyncMixin
+from plain_open_pdf.gui.views.root_window.file_drop import (
+    FileDropMixin,
+    NotesTextEdit,
+)
 from plain_open_pdf.gui.views.root_window.navigation.bookmarks import (
     BookmarkNavigationMixin,
 )
@@ -155,6 +164,7 @@ class MainWindow(
     PageSelectionMixin,
     DocumentSyncMixin,
     DocumentTabsMixin,
+    FileDropMixin,
     FileRenameWorkflowMixin,
     OcrWorkflowMixin,
     PageGeometryMixin,
@@ -185,6 +195,7 @@ class MainWindow(
         _close_tab_action: QAction
         _remember_passwords_action: QAction
         _forget_passwords_action: QAction
+        _settings_action: QAction
         _exit_action: QAction
         _history_back_shortcut_action: QAction
         _history_forward_shortcut_action: QAction
@@ -213,6 +224,7 @@ class MainWindow(
         _thumbnails_left_side_action: QAction
         _browse_mouse_mode_action: QAction
         _text_selection_mouse_mode_action: QAction
+        _keyboard_shortcuts_action: QAction
         _about_action: QAction
         _mouse_mode_indicator: QToolButton
         _move_page_up_button: QToolButton
@@ -266,6 +278,9 @@ class MainWindow(
 
         if initial_path is not None:
             self._open_path_in_tab(initial_path)
+            if self._document.state.current_page_index:
+                # The scroll bars acquire their ranges when Qt shows the window.
+                QTimer.singleShot(0, self._scroll_to_current_page)
 
     def _initialize_state(self) -> None:
         """Initialize transient viewer state used by the window."""
@@ -358,6 +373,7 @@ class MainWindow(
         """Configure the top-level window frame."""
         self.setWindowTitle("PlainOpenPDF")
         self.resize(1100, 800)
+        self.setAcceptDrops(True)
 
     def _render_device_pixel_ratio(self) -> float:
         """Return the screen scale used for PDF rasterization."""
@@ -371,20 +387,12 @@ class MainWindow(
 
     def _build_document_view(self) -> None:
         """Build the central scrolling page surface."""
-        self._empty_state_label = QLabel("Open a PDF to begin.")
-        self._empty_state_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._empty_state_label.setMinimumSize(640, 480)
-
         self._document_container = QWidget()
         self._document_layout = QVBoxLayout()
         self._document_layout.setContentsMargins(24, 24, 24, 24)
         self._document_layout.setSpacing(20)
         self._document_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self._document_container.setLayout(self._document_layout)
-        self._document_layout.addWidget(
-            self._empty_state_label,
-            alignment=Qt.AlignmentFlag.AlignHCenter,
-        )
 
         self._document_scroll_area = QScrollArea()
         self._document_scroll_area.setWidget(self._document_container)
@@ -401,6 +409,41 @@ class MainWindow(
         self._document_scroll_area.horizontalScrollBar().valueChanged.connect(
             self._handle_document_scrolled,
         )
+
+        # The home screen sits beside the page area, not inside it: hiding
+        # its button there moves the focus to a page and scrolls to it.
+        self._empty_state = self._build_empty_state()
+        self._document_stack = QStackedWidget()
+        self._document_stack.addWidget(self._empty_state)
+        self._document_stack.addWidget(self._document_scroll_area)
+        # Keeps the home screen text from limiting how narrow the page area
+        # can get.
+        self._document_stack.setMinimumSize(
+            self._document_scroll_area.minimumSizeHint(),
+        )
+
+    def _build_empty_state(self) -> QWidget:
+        """Build the home screen shown while no PDF is open."""
+        empty_state = QWidget()
+        layout = QVBoxLayout(empty_state)
+        layout.setSpacing(12)
+        layout.addStretch()
+        for text in (
+            "Open a PDF to begin.",
+            "Or drop one here, or use Open With in your file manager.",
+        ):
+            label = QLabel(text)
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            label.setWordWrap(True)
+            layout.addWidget(label)
+        send = QPushButton("Send Feedback...")
+        send.setObjectName("homeFeedbackButton")
+        send.clicked.connect(
+            lambda: feedback.show_feedback_dialog(self, APP_NAME, DISTRIBUTION),
+        )
+        layout.addWidget(send, 0, Qt.AlignmentFlag.AlignHCenter)
+        layout.addStretch()
+        return empty_state
 
     def _build_side_panes(self) -> None:
         """Build the page thumbnails and bookmarks panes."""
@@ -508,7 +551,9 @@ class MainWindow(
         )
         self._apply_text_selection_mode()
 
-        self._notes_text = QTextEdit()
+        # Declared as QTextEdit because the menu protocol exposes it as
+        # a mutable (therefore invariant) member.
+        self._notes_text: QTextEdit = NotesTextEdit()
         self._notes_text.setAcceptRichText(False)
         self._notes_text.setMinimumHeight(180)
         self._notes_text.setPlaceholderText(
@@ -517,7 +562,7 @@ class MainWindow(
         self._notes_text.textChanged.connect(self._handle_notes_changed)
 
         content_splitter = QSplitter(Qt.Orientation.Vertical)
-        content_splitter.addWidget(self._document_scroll_area)
+        content_splitter.addWidget(self._document_stack)
         content_splitter.addWidget(self._page_text)
         content_splitter.addWidget(self._notes_text)
         content_splitter.setStretchFactor(0, 4)
@@ -634,6 +679,7 @@ class MainWindow(
                     self._document.open_document_with_password(
                         path,
                         password=password,
+                        initial_page_index=self._persistence.load_page_index(path),
                     )
                     break
                 except IncorrectPasswordError:
@@ -1150,20 +1196,32 @@ class MainWindow(
     def _show_about_dialog(self) -> None:
         show_about_plain_open_pdf_dialog(self)
 
+    def _close_reader(self, document: PdfDocument) -> None:
+        """Save each tab's page only after the user has accepted closing."""
+        if document.source_path is not None and document.state.has_pages():
+            self._persistence.save_page_index(
+                document.source_path,
+                document.state.current_page_index,
+            )
+        document.close_document()
+
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         """Prompt before closing a window with unsaved PDF edits."""
         if not self._confirm_close_all_tabs():
             event.ignore()
             return
 
+        self._retire_async_generations()
         for session in self._tab_sessions:
-            session.document.close_document()
+            self._close_reader(session.document)
         super().closeEvent(event)
 
     def _confirm_close_all_tabs(self) -> bool:
         """Prompt through each tab before closing the entire window."""
         original_index = self._active_tab_index
         for index in range(len(self._tab_sessions)):
+            if not self._tab_sessions[index].document.is_dirty():
+                continue
             self._activate_document_tab(index)
             if not self._confirm_unsaved_changes():
                 if 0 <= original_index < len(self._tab_sessions):

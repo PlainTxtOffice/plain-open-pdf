@@ -221,14 +221,21 @@ struct ViewerCommands: Commands {
     }
 }
 
-/// Help menu: feedback, the Privacy Policy and the Terms of Service.
+/// About in the app menu; Help menu: Keyboard Shortcuts, feedback, the
+/// Privacy Policy and the Terms of Service.
 struct HelpCommands: Commands {
     @FocusedValue(\.documentSession) private var session
     @Environment(\.openURL) private var openURL
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("About PlainOpenPDF") { openWindow(id: AboutWindow.id) }
+        }
         CommandGroup(replacing: .help) {
+            Button("Keyboard Shortcuts") { openWindow(id: KeyboardShortcuts.windowID) }
+                .keyboardShortcut("/")
+            Divider()
             Button("Send Feedback…") {
                 if let session {
                     session.showingFeedback = true

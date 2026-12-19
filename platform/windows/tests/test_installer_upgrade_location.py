@@ -71,6 +71,10 @@ def run_functions(folder, body, *arguments):
     )
 
 
+@pytest.mark.skipif(
+    not PROJECT.is_file() and not (WINDOWS_ROOT / "dev-docs").exists(),
+    reason="The public source omits the Advanced Installer project",
+)
 def test_committed_project_restores_location_only_for_the_installed_product():
     assert restore_conditions(PROJECT) == dict.fromkeys(SEQUENCES, CONDITION)
 

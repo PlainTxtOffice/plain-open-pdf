@@ -1,8 +1,8 @@
 # Microsoft Store Images
 
 The screenshots uploaded to the app's Microsoft Store listing in Partner
-Center (Store listing > Screenshots > Desktop), in listing order. They are
-committed so each release can reuse or regenerate them.
+Center (Store listing > Screenshots > Desktop), in listing order. They stay
+on this computer and Git ignores them; remake them with the steps below.
 
 | File | Headline | What the capture shows |
 | --- | --- | --- |

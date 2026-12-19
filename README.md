@@ -1,4 +1,4 @@
-<!-- last_updated: 2026-12-09 -->
+<!-- last_updated: 2026-12-19 -->
 <!-- Authoring guidance: dev-docs/specs/README_SPEC.instructions.md -->
 <!-- rumdl-disable MD033 MD041 -->
 <p align="center">
@@ -34,9 +34,7 @@ PlainOpenPDF is a reader for PDF files.
 Open a document from your file manager or the command line and start reading
 right away: pages render as you reach them instead of waiting for the whole
 file. To edit, redact a region, replace a line of text,
-reorder pages, and save the result back over the original. The portable build
-can be run from a flash drive and keeps its settings in a `plain-open-pdf-data`
-folder next to the program.
+reorder pages, and save the result back over the original.
 
 The program is open source from the PDF engine up. It opens, searches,
 renders, edits, and saves PDFs with its own PDF engine, and it recognizes the
@@ -53,6 +51,8 @@ internet.
   forwards the file to the running window
 - Read in continuous scrolling or single-page view, and navigate with page
   jumps, thumbnails, bookmarks, and links inside the PDF
+- On Windows, drop a PDF onto the window and resume on your last page the next
+  time you open it
 - Zoom to actual size, fit width, fit page, or with `Ctrl` + mouse wheel
 - Search the whole document as you type and copy selectable text
 - Redact a page region or replace the text it covers
@@ -85,19 +85,15 @@ internet.
 
 | Platform | Download | Notes |
 | --- | --- | --- |
-| Windows (portable) | `plain-open-pdf-<version>-portable.zip` from the [latest release](https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest) | Unzip and run `plain-open-pdf.exe`; nothing is installed. Release 1.4.1 and earlier offered `plain-open-pdf.exe` instead. |
-| Windows (installer) | [plain-open-pdf-setup.exe](https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest/download/plain-open-pdf-setup.exe) | |
+| Windows (installer) | [plain-open-pdf-setup.exe](https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest/download/plain-open-pdf-setup.exe) | Signed by Plain Text Office LLC for Windows x64. |
 | Windows (Microsoft Store) | [Microsoft Store](https://apps.microsoft.com/detail/9N1PDPPM3CXL) | A one-time purchase of the same program, updated by the Store. |
 | iPad | [App Store](https://apps.apple.com/app/id6844919486) | PlainOpenPDF for iPad, a one-time purchase. A reader with search, notes saved inside the PDF, and text recognition; page editing and redaction are not on iPad yet. |
 | Android tablets | [Google Play](https://play.google.com/store/apps/details?id=com.plaintxtoffice.plainopenpdf) | PlainOpenPDF for Android tablets, a one-time purchase. The same reader as on iPad; page editing and redaction are not on tablets yet. |
 
-The Windows builds are for x64 (64-bit). Checksums and release notes are on the
-[latest release](https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest).
-
-From version 1.1.2, the executables are signed by Plain Text Office LLC. To
-check a download another way, compare the output of
-`Get-FileHash -Algorithm SHA256 PATH_TO_DOWNLOAD` with
-[SHA256SUMS.txt](https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest/download/SHA256SUMS.txt).
+The
+[latest release notes](https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest)
+include the installer’s SHA-256 hash. See how to
+[verify your download](docs/USER_MANUAL.md#verify-a-windows-download).
 
 ## User Manual
 

@@ -44,7 +44,7 @@ def test_build_variant_flags(tmp_path, variant, commercial, sign):
         assert result.returncode == 0, result.stdout + result.stderr
     assert engine_build_interpreter(project) == str(shim)
     args = arguments(project)
-    # The portable download is a zip of the standalone folder, never onefile.
+    # The installer needs the full standalone folder.
     assert "--onefile" not in args
     assert "--standalone" in args
     assert [a for a in args if a.startswith("--windows-console-mode=")] == [

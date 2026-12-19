@@ -26,3 +26,7 @@ local.properties
 
 # The root .gitignore ignores images; the generated launcher icons are committed.
 !/app/src/main/res/**/*.png
+
+# Keep Android Studio inspection exports local.
+/problems/*
+!/problems/AGENTS.md

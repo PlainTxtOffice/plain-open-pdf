@@ -3,10 +3,19 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, fields
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal, get_args
 
 if TYPE_CHECKING:
     from plain_open_pdf.domains.document.models import PdfSearchMatch, Rectangle
+
+#: How the app is colored; ``system`` follows the Windows app mode.
+Appearance = Literal["system", "light", "dark"]
+APPEARANCES: tuple[Appearance, ...] = get_args(Appearance)
+
+
+def valid_appearance(value: object) -> Appearance:
+    """Return ``value`` as an appearance, or ``system`` when it isn't one."""
+    return next((item for item in APPEARANCES if item == value), "system")
 
 
 @dataclass(slots=True)
@@ -57,7 +66,7 @@ class RenderGenerations:
 
 @dataclass(slots=True)
 class PaneSettings:
-    """Persisted visibility and layout choices for secondary panes."""
+    """Persisted layout choices, options, and appearance."""
 
     bookmarks_visible: bool = True
     thumbnails_visible: bool = True
@@ -69,6 +78,7 @@ class PaneSettings:
     remember_passwords: bool = False
     #: Whether the mouse wheel over the document tabs switches tabs.
     switch_tabs_with_wheel: bool = False
+    appearance: Appearance = "system"
 
     @classmethod
     def from_dict(cls, raw: object) -> PaneSettings:
@@ -81,9 +91,10 @@ class PaneSettings:
             value = raw.get(setting_field.name)
             if isinstance(value, bool):
                 setattr(settings, setting_field.name, value)
+        settings.appearance = valid_appearance(raw.get("appearance"))
         return settings
 
-    def as_dict(self) -> dict[str, bool]:
+    def as_dict(self) -> dict[str, bool | str]:
         """Return settings as a JSON-serializable mapping."""
         return {
             setting_field.name: getattr(self, setting_field.name)

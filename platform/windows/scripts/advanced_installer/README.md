@@ -19,7 +19,7 @@ the UpgradeCode, so the installer upgrades an installed Open PDF in place.
 Rebuild the payload before running the installer script; payloads that still
 hold the pre-rename `Open PDF.exe` or `open-pdf.exe` are rejected.
 
-The current x64 output is `build/installer/plain-open-pdf-1.3.0-setup.exe`. The
+The x64 output is `build/installer/plain-open-pdf-<version>-setup.exe`. The
 filename follows the project version; architecture is validated from the payload
 rather than added to the name for this single-architecture download. The script
 prints the exact installer and AIP paths and reports the Authenticode status
@@ -87,6 +87,11 @@ that folder first. The persistent AIP keeps its Start menu folder built from
 `[ProductName]`. Only newly initialized test or first-release projects use
 `[ProgramMenuFolder]plain-open-pdf` instead. Creating an isolated test project
 never replaces the persistent release AIP.
+
+The persistent AIP's `OpenWith` component lists the app under File Explorer's
+Open with for `.pdf`, through the ProgID `PlainOpenPDF.Document` and the
+`.pdf\OpenWithProgids` key. It never sets the default app, and uninstalling
+removes both entries. `tests/test_open_with.py` checks these rows.
 
 Setup and Installed Apps both use `assets/plain_open_pdf.ico`, the same source
 as Nuitka. Both references are refreshed through Advanced Installer's supported

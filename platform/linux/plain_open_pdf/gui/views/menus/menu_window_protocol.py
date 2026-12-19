@@ -24,7 +24,9 @@ class MenuWindow(Protocol):
     _close_tab_action: QAction
     _remember_passwords_action: QAction
     _forget_passwords_action: QAction
+    _settings_action: QAction
     _exit_action: QAction
+    _find_action: QAction
     _actual_size_action: QAction
     _fit_width_action: QAction
     _fit_page_action: QAction
@@ -43,6 +45,7 @@ class MenuWindow(Protocol):
     _thumbnails_left_side_action: QAction
     _browse_mouse_mode_action: QAction
     _text_selection_mouse_mode_action: QAction
+    _keyboard_shortcuts_action: QAction
     _about_action: QAction
     _page_text: QTextEdit
     _notes_text: QTextEdit
@@ -112,5 +115,7 @@ class MenuWindow(Protocol):
     def _enter_pdf_edit_mode(self) -> None: ...
 
     def _remove_selected_text(self) -> None: ...
+
+    def _show_settings_dialog(self) -> None: ...
 
     def _show_about_dialog(self) -> None: ...

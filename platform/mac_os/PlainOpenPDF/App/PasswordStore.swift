@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Security
 
@@ -77,9 +78,29 @@ nonisolated struct KeychainPasswordStore: PasswordStore {
 @Observable
 final class AppSettings {
     static let rememberPasswordsKey = "rememberPasswords"
+    static let appearanceKey = "appearance"
 
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let apply: @MainActor (AppAppearance) -> Void
     let passwords: any PasswordStore
+
+    private func pageKey(for url: URL) -> String {
+        let path = Data(url.standardizedFileURL.path.utf8)
+        return "readingPage-" + Data(SHA256.hash(data: path)).base64EncodedString()
+    }
+
+    func readingPage(for url: URL) -> Int {
+        max(0, defaults.integer(forKey: pageKey(for: url)))
+    }
+
+    func rememberPage(_ page: Int, for url: URL) {
+        let key = pageKey(for: url)
+        if page > 0 {
+            defaults.set(page, forKey: key)
+        } else {
+            defaults.removeObject(forKey: key)
+        }
+    }
 
     /// Whether passwords of protected PDFs are kept in the Keychain. Off
     /// until the user turns it on.
@@ -87,9 +108,25 @@ final class AppSettings {
         didSet { defaults.set(rememberPasswords, forKey: Self.rememberPasswordsKey) }
     }
 
-    init(defaults: UserDefaults = .standard, passwords: any PasswordStore = KeychainPasswordStore()) {
+    /// How the app is colored: System, Light or Dark. Applied at start-up
+    /// and the moment it changes.
+    var appearance: AppAppearance {
+        didSet {
+            defaults.set(appearance.rawValue, forKey: Self.appearanceKey)
+            apply(appearance)
+        }
+    }
+
+    /// - `apply` recolors the app; tests pass one that only records.
+    init(
+        defaults: UserDefaults = .standard, passwords: any PasswordStore = KeychainPasswordStore(),
+        apply: @escaping @MainActor (AppAppearance) -> Void = applyAppearance
+    ) {
         self.defaults = defaults
         self.passwords = passwords
+        self.apply = apply
         rememberPasswords = defaults.bool(forKey: Self.rememberPasswordsKey)
+        appearance = AppAppearance(saved: defaults.string(forKey: Self.appearanceKey))
+        apply(appearance)
     }
 }

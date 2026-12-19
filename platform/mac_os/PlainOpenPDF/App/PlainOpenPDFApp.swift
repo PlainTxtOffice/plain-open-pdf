@@ -24,6 +24,17 @@ struct PlainOpenPDFApp: App {
             FeedbackSheet()
         }
         .windowResizability(.contentSize)
+        Window("About PlainOpenPDF", id: AboutWindow.id) {
+            AboutView()
+        }
+        .windowResizability(.contentSize)
+        Window("Keyboard Shortcuts", id: KeyboardShortcuts.windowID) {
+            KeyboardShortcutsView()
+        }
+        Settings {
+            SettingsView()
+                .environment(settings)
+        }
     }
 }
 

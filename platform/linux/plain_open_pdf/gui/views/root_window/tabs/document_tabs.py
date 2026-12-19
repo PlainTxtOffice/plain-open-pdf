@@ -64,6 +64,7 @@ class _DocumentTabsHost(Protocol):
     _document_tabs_toolbar: QToolBar
 
     def _new_document_reader(self) -> PdfDocument: ...
+    def _close_reader(self, document: PdfDocument) -> None: ...
     def _reset_render_request_scope(self) -> None: ...
     def _clear_page_labels(self) -> None: ...
     def _populate_bookmarks(self) -> None: ...
@@ -239,7 +240,7 @@ class DocumentTabsMixin:
         del action_blocker
         self._populate_bookmarks()
         self._populate_thumbnails()
-        self._refresh_document_view(scroll_to_page=False)
+        self._refresh_document_view(scroll_to_page=True)
 
     def _retire_async_generations(self: _DocumentTabsHost) -> None:
         """Invalidate background results produced for another tab session."""
@@ -312,7 +313,7 @@ class DocumentTabsMixin:
         if not self._confirm_unsaved_changes():
             return
 
-        self._document.close_document()
+        self._close_reader(self._document)
         self._tab_sessions.pop(index)
 
         self._sync.switching_document_tabs = True

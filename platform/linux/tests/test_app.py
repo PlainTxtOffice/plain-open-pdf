@@ -6,7 +6,6 @@ import math
 import os
 import sys
 
-from importlib import metadata
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -50,6 +49,7 @@ from PySide6.QtWidgets import QToolBar
 from PySide6.QtWidgets import QToolButton
 
 import plain_open_pdf.gui.views.root_window.window as app_module
+from plain_open_pdf.gui.views.menus.help.about_plain_open_pdf import AboutDialog
 from plain_open_pdf.adapters.persistence.passwords import DocumentPasswordStore
 import plain_open_pdf.gui.views.root_window.navigation.bookmarks as bookmarks_module
 import plain_open_pdf.gui.views.rendering.selection as selection_module
@@ -623,26 +623,17 @@ def test_file_menu_has_exit_and_help_menu_has_about(monkeypatch) -> None:
     _app()
     window = MainWindow()
 
-    about_calls: list[tuple[str, str]] = []
+    about_titles: list[str] = []
 
     monkeypatch.setattr(
-        QMessageBox,
-        "about",
-        staticmethod(
-            lambda _parent, title, text: about_calls.append((title, text)),
-        ),
+        AboutDialog,
+        "exec",
+        lambda dialog: about_titles.append(dialog.windowTitle()),
     )
 
     window._about_action.trigger()
 
-    version = metadata.version("plain-open-pdf")
-    assert about_calls == [
-        (
-            "About PlainOpenPDF",
-            f"PlainOpenPDF\n\nVersion {version}\n\n"
-            "A lightweight desktop PDF viewer and editor.",
-        ),
-    ]
+    assert about_titles == ["About PlainOpenPDF"]
 
     assert window._properties_action.text() == "Properties"
     assert window._rename_file_action.text() == "Rename File"
@@ -678,6 +669,7 @@ def test_file_menu_has_exit_and_help_menu_has_about(monkeypatch) -> None:
         "Close Tab",
         "Remember Passwords",
         "Forget Saved Passwords...",
+        "Settings...",
         "Exit",
     ]
     assert [
@@ -685,6 +677,7 @@ def test_file_menu_has_exit_and_help_menu_has_about(monkeypatch) -> None:
         for action in edit_menu.actions()
         if not action.isSeparator()
     ] == [
+        "Find",
         "Run OCR on Current Page",
         "Run OCR on Document",
         "Insert Blank Page Before",
@@ -1829,7 +1822,7 @@ def test_thumbnail_arrow_buttons_reorder_selected_page(tmp_path: Path) -> None:
     assert "page 2" in window._document.page_text(2)
 
 
-def test_find_is_the_only_remaining_keyboard_shortcut() -> None:
+def test_only_listed_actions_have_keyboard_shortcuts() -> None:
     _app()
     window = MainWindow()
 
@@ -3306,6 +3299,7 @@ def test_pane_visibility_persists_between_windows() -> None:
         "thumbnails_on_left": False,
         "remember_passwords": False,
         "switch_tabs_with_wheel": False,
+        "appearance": "system",
     }
 
     second_window = MainWindow()
@@ -3835,6 +3829,61 @@ def test_unsaved_changes_save_routes_to_save_as_when_needed(
         assert save_calls == ["save_as"]
     finally:
         window._document.close_document()
+
+
+def test_reopen_after_tab_and_window_close(tmp_path: Path) -> None:
+    app = _app()
+    first = tmp_path / "book.pdf"
+    other = tmp_path / "other" / first.name
+    other.parent.mkdir()
+    for path in (first, other):
+        _create_three_page_pdf(path)
+    original = first.read_bytes()
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window.show()
+    window.open_document_in_tab(first)
+    window._handle_page_selected(2)
+    window._document_tabs.tabCloseRequested.emit(0)
+    window.open_document_in_tab(other)
+    assert window._page_selector.value() == 1
+    window._handle_page_selected(3)
+    window.open_document_in_tab(first)
+    app.processEvents()
+    assert window._page_selector.value() == 2
+    assert window._visible_page_index() == 1
+    assert not window._document.can_go_back_history()
+    assert window.close()
+    assert first.read_bytes() == original
+
+    reopened = MainWindow(initial_path=other)
+    reopened.show()
+    app.processEvents()
+    assert reopened._page_selector.value() == 3
+    assert reopened._visible_page_index() == 2
+    reopened.open_document_in_tab(first)
+    assert reopened._page_selector.value() == 2
+    reopened._handle_page_selected(1)
+    assert reopened.close()
+    final = MainWindow(initial_path=first)
+    assert final._page_selector.value() == 1
+    final.close()
+
+
+def test_saved_page_clamps_to_shorter_pdf(tmp_path: Path) -> None:
+    _app()
+    path = tmp_path / "book.pdf"
+    _create_three_page_pdf(path)
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window.open_document_in_tab(path)
+    window._handle_page_selected(3)
+    window._close_current_tab()
+    path.unlink()
+    _create_sample_pdf(path)
+    window.open_document_in_tab(path)
+    assert window._page_selector.value() == 2
+    window.close()
 
 
 def test_opening_second_document_creates_new_tab_and_preserves_first_state(

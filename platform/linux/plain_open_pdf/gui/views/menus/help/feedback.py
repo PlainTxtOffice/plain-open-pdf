@@ -4,7 +4,7 @@
   screens: the email draft carries only a subject and a short app and system
   summary, and nothing is sent unless the user sends it from their email app.
 - Never add documents, file paths, settings, or other user content.
-- Open drafts and the contact form through ``QDesktopServices``, which hands
+- Open drafts and the feedback web form through ``QDesktopServices``, which hands
   them to the desktop's default handlers through the XDG portal or
   ``xdg-open``, as page links in this app already do.
 - Depend only on the standard library and PySide6 so the same file can be
@@ -36,24 +36,25 @@ from PySide6.QtWidgets import (
 )
 
 FEEDBACK_ADDRESS = "feedback@plaintxtoffice.com"
-CONTACT_URL = "https://plaintxtoffice.com/contact/"
+WEB_FORM_URL = "https://plaintxtoffice.com/feedback/"
 BUILD_INFO_NAME = "build-info.json"
 
 _EMAIL_FAILURE = (
-    "No email app is set up on this computer. Use Open Contact Form instead."
+    "No email app is set up on this computer. Use the Web Form instead."
 )
-_CONTACT_FAILURE = (
-    "The contact form couldn't be opened. Use Report a Bug or Request a "
+_WEB_FORM_FAILURE = (
+    "The web form couldn't be opened. Use Report a Bug or Request a "
     "Feature to write an email instead."
 )
 _INTRO = (
     "Found a problem or have an idea? Report a Bug and Request a Feature open "
     "a draft in your email app, addressed to Plain Text Office, with your app "
-    "version and Linux version filled in. Open Contact Form opens the "
-    "contact form in your browser. Nothing is sent unless you send it."
+    "version and Linux version filled in. Use the Web Form opens the "
+    "feedback form in your browser. Nothing is sent unless you send it."
 )
 _BUG_HINT = "For a bug, please include what you did and what happened."
 _UNKNOWN_OS = "Unknown distribution"
+_DARK_LIGHTNESS = 128
 
 
 class FeedbackKind(Enum):
@@ -178,13 +179,21 @@ def open_feedback_email(
     return QDesktopServices.openUrl(QUrl(url, QUrl.ParsingMode.StrictMode))
 
 
-def open_contact_form() -> bool:
-    """Open the contact form in the browser; return False when it fails."""
-    return QDesktopServices.openUrl(QUrl(CONTACT_URL))
+def open_web_form() -> bool:
+    """Open the feedback web form in the browser; return False on failure."""
+    return QDesktopServices.openUrl(QUrl(WEB_FORM_URL))
+
+
+def show_error_text(label: QLabel, message: str) -> None:
+    """Show ``message`` in a red that stays readable in light and dark."""
+    is_dark = label.palette().window().color().lightness() < _DARK_LIGHTNESS
+    label.setStyleSheet(f"color: {'#ff99a4' if is_dark else '#c42b1c'};")
+    label.setText(message)
+    label.show()
 
 
 class FeedbackDialog(QDialog):
-    """Offer a bug report, a feature request, or the contact form.
+    """Offer a bug report, a feature request, or the feedback web form.
 
     - Close after the email app or browser accepts the request; otherwise
       keep the dialog open and show what to try instead.
@@ -220,14 +229,13 @@ class FeedbackDialog(QDialog):
                 FeedbackKind.FEATURE_REQUEST,
             )
         )
-        contact = QPushButton("Open &Contact Form", self)
-        contact.setObjectName("feedbackContactFormButton")
-        contact.clicked.connect(self._open_contact_form)
-        layout.addWidget(contact)
+        web_form = QPushButton("Use the &Web Form", self)
+        web_form.setObjectName("feedbackWebFormButton")
+        web_form.clicked.connect(self._open_web_form)
+        layout.addWidget(web_form)
         self.error_label = QLabel(self)
         self.error_label.setObjectName("feedbackError")
         self.error_label.setWordWrap(True)
-        self.error_label.setStyleSheet("color: #c42b1c;")
         self.error_label.hide()
         layout.addWidget(self.error_label)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, self)
@@ -246,16 +254,15 @@ class FeedbackDialog(QDialog):
         opened = open_feedback_email(self._app_name, self._distribution, kind)
         self._finish(opened=opened, failure=_EMAIL_FAILURE)
 
-    def _open_contact_form(self) -> None:
-        self._finish(opened=open_contact_form(), failure=_CONTACT_FAILURE)
+    def _open_web_form(self) -> None:
+        self._finish(opened=open_web_form(), failure=_WEB_FORM_FAILURE)
 
     def _finish(self, *, opened: bool, failure: str) -> None:
         if opened:
             self.error_label.hide()
             self.accept()
             return
-        self.error_label.setText(failure)
-        self.error_label.show()
+        show_error_text(self.error_label, failure)
 
 
 def show_feedback_dialog(

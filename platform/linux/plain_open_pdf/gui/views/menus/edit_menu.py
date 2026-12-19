@@ -19,6 +19,9 @@ def populate_edit_menu(edit_menu: QMenu, window: MenuWindow) -> None:
     """Populate the Edit menu actions."""
     add_ocr_actions(window)
     add_page_actions(window)
+    # A shortcut works only while its action is in a menu or on a widget.
+    edit_menu.addAction(window._find_action)
+    edit_menu.addSeparator()
     edit_menu.addAction(window._run_ocr_page_action)
     edit_menu.addAction(window._run_ocr_document_action)
     edit_menu.addSeparator()

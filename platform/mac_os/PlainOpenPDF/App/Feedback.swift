@@ -10,9 +10,15 @@ nonisolated enum FeedbackKind: String, Sendable {
 /// Drafts feedback emails and holds the app's support addresses.
 nonisolated enum Feedback {
     static let address = "feedback@plaintxtoffice.com"
-    static let contactURL = URL(string: "https://plaintxtoffice.com/contact/")
+    /// The feedback form, for people without an email app.
+    static let webFormURL = URL(string: "https://plaintxtoffice.com/feedback/")
+    /// The app's own pages. The policy text lives there, not in the app, so
+    /// it cannot go out of date in an installed copy.
+    static let websiteURL = URL(string: "https://plaintxtoffice.com/apps/plain-open-pdf/")
     static let privacyURL = URL(string: "https://plaintxtoffice.com/apps/plain-open-pdf/privacy/")
     static let termsURL = URL(string: "https://plaintxtoffice.com/apps/plain-open-pdf/terms/")
+    static let manualURL = URL(
+        string: "https://github.com/PlainTxtOffice/plain-open-pdf/blob/main/docs/USER_MANUAL.md")
 
     static func subject(appName: String, kind: FeedbackKind) -> String {
         "\(appName) \(kind.rawValue) (macOS)"
@@ -52,8 +58,8 @@ nonisolated enum Feedback {
     }
 }
 
-/// Help > Send Feedback: report a bug, request a feature, or open the
-/// contact form, with the Privacy Policy beside them.
+/// Help > Send Feedback: report a bug, request a feature, or use the web
+/// form, with the Privacy Policy beside them.
 struct FeedbackSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -66,16 +72,23 @@ struct FeedbackSheet: View {
             Text(
                 """
                 Found a problem or have an idea? Report a Bug and Request a Feature open an email with the \
-                app's version and your macOS version filled in. For a bug, please include what you did and what happened.
+                app's version and your macOS version filled in. Use the Web Form opens the feedback form in your \
+                browser. Nothing is sent unless you send it. For a bug, please include what you did and what happened.
                 """
             )
             .fixedSize(horizontal: false, vertical: true)
             HStack {
                 Button("Report a Bug") { send(.bug) }
                 Button("Request a Feature") { send(.feature) }
-                Button("Open Contact Form") {
-                    open(Feedback.contactURL, failure: String(localized: "The contact form could not be opened."))
+                Button("Use the Web Form") {
+                    open(
+                        Feedback.webFormURL,
+                        failure: String(
+                            localized:
+                                "The web form could not be opened. Use Report a Bug or Request a Feature to write an email instead."
+                        ))
                 }
+                .accessibilityIdentifier("feedbackWebFormButton")
             }
             Button("Privacy Policy") {
                 open(Feedback.privacyURL, failure: String(localized: "The Privacy Policy could not be opened."))
@@ -101,7 +114,7 @@ struct FeedbackSheet: View {
         open(
             url,
             failure: String(
-                localized: "No email app is set up on this Mac. Use Open Contact Form instead."))
+                localized: "No email app is set up on this Mac. Use the Web Form instead."))
     }
 
     private func open(_ url: URL?, failure message: String) {

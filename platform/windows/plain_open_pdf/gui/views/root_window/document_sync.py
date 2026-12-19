@@ -18,6 +18,7 @@ if TYPE_CHECKING:
         QListWidget,
         QScrollArea,
         QSpinBox,
+        QStackedWidget,
         QTextEdit,
         QTreeWidget,
         QTreeWidgetItem,
@@ -43,7 +44,8 @@ class _DocumentSyncHost(Protocol):
     """Describe the main-window API required by DocumentSyncMixin."""
 
     _document: PdfDocument
-    _empty_state_label: QLabel
+    _empty_state: QWidget
+    _document_stack: QStackedWidget
     _bookmark_tree: QTreeWidget
     _thumbnail_list: QListWidget
     _page_text: QTextEdit
@@ -141,7 +143,7 @@ class DocumentSyncMixin:
     ) -> None:
         if not self._document.has_document():
             self._clear_page_labels()
-            self._empty_state_label.show()
+            self._document_stack.setCurrentWidget(self._empty_state)
             self._bookmark_tree.clearSelection()
             self._thumbnail_list.clearSelection()
             self._page_text.clear()
@@ -153,11 +155,17 @@ class DocumentSyncMixin:
             self._update_status_bar()
             return
 
+        # Resizing the shared scroll area can send the previous tab's
+        # scroll offset back into the new document before it is laid out.
+        previous = self._sync.scroll_position
+        self._sync.scroll_position = True
         try:
             self._build_page_placeholders()
         except PDF_IO_ERRORS as error:
             self._show_error(f"Failed to render page:\n{error}")
             return
+        finally:
+            self._sync.scroll_position = previous
 
         self._sync_current_page_ui(scroll_to_page=scroll_to_page)
 
@@ -167,7 +175,7 @@ class DocumentSyncMixin:
         self._sync.notes_text = False
 
     def _build_page_placeholders(self: _DocumentSyncHost) -> None:
-        self._empty_state_label.hide()
+        self._document_stack.setCurrentWidget(self._document_scroll_area)
         self._clear_page_labels()
         self._generations.render = self._next_generation_token()
         self._reset_render_request_scope()
@@ -194,6 +202,9 @@ class DocumentSyncMixin:
                 page_label,
                 alignment=Qt.AlignmentFlag.AlignHCenter,
             )
+            # A restored page needs its position before the next event loop.
+            if self._document.state.current_page_index:
+                page_label.show()
             self._page_labels.append(page_label)
 
         self._document_layout.activate()

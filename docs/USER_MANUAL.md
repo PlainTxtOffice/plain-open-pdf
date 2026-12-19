@@ -1,8 +1,8 @@
 ---
-last_updated: 2026-12-12
-version: 6.4.1
+last_updated: 2026-12-19
+version: 6.6.2
 product_versions:
-  windows: "1.4.1"
+  windows: "1.4.2"
   linux: "1.4.1"
   mac_os: "1.4.0"
   ios: "1.0.0"
@@ -18,8 +18,8 @@ Plain Open PDF is a desktop PDF viewer and editor. It provides a window
 for opening, viewing, searching, editing, printing, and saving PDF
 files, and it also accepts an optional PDF path on launch.
 
-Plain Open PDF for Windows is available as an installer and as a portable
-zip. PlainOpenPDF for macOS is an app written for the Mac, sold on the
+On Windows, install PlainOpenPDF from GitHub or the Microsoft Store.
+PlainOpenPDF for macOS is an app written for the Mac, sold on the
 Mac App Store. It views, searches, recognizes text, edits, saves, and prints
 PDFs as the Windows app does, with Mac menus and windows; [macOS](#macos)
 describes it. Plain Open PDF for Linux (in development) has the same windows,
@@ -37,91 +37,51 @@ Linux can change before it is released.
 | Requirement | Verified Value | Notes |
 | --- | --- | --- |
 | Operating system | Windows x64 (64-bit) | Linux (in development) is built for Ubuntu 24.04 x86-64 and needs a graphical desktop; it is meant to run under X11 or XWayland. macOS needs macOS 27.0 or later on a Mac with Apple silicon, the oldest version it has been tested on. |
-| Python | Not needed for the Windows downloads | The installer and the portable zip include everything Plain Open PDF needs to run. |
+| Python | Included on Windows | You do not need to install Python separately. |
 | OCR engine | Built in on Windows, macOS, and Linux | On Windows, from version 1.3.0, text recognition is part of the app, reads English, and needs nothing installed. On macOS and Linux (in development), text recognition is part of the app too, with the same engine; Linux no longer uses Tesseract. |
 <!-- Verified from: platform/linux/README.md; platform/linux/plain_open_pdf/adapters/ocr/engine.py [create_engine_ocr_backend]; platform/linux/plain_open_pdf/main.py [_create_default_ocr_backend]; README.md; GitHub release v1.0.1 notes; platform/windows/scripts/nuitka/onefile.ps1; platform/windows/scripts/advanced_installer/README.md; platform/windows/plain_open_pdf/adapters/ocr/engine.py [create_engine_ocr_backend]; platform/windows/plain_open_pdf/main.py [_create_default_ocr_backend]; platform/windows/plain_ocr_engine/README.md; platform/windows/pyproject.toml -->
 
 ### Windows Setup
 
-Download Plain Open PDF for Windows x64 (64-bit) from the
-[latest release](https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest).
-Choose the installer or the portable zip. They are the same program and
-differ in how you start it and where it keeps its settings, logs, and caches.
-
-| Download | What it is | Where it keeps its data |
-| --- | --- | --- |
-| `plain-open-pdf-setup.exe` | Installer. Installs Plain Open PDF for every account on the PC and adds a Start menu shortcut. | `%LOCALAPPDATA%/plain-open-pdf`, separately for each Windows account |
-| `plain-open-pdf-<version>-portable.zip` | Portable copy. One folder, zipped, that runs without installation, for example from a flash drive. Release 1.4.1 and earlier offered a single `plain-open-pdf.exe` instead. | A `plain-open-pdf-data` folder next to `plain-open-pdf.exe` in that folder |
-| `SHA256SUMS.txt` | Checksums for verifying the two downloads. | None |
-
-From version 1.1.2, the executables are signed by Plain Text Office LLC; earlier
-versions are unsigned. Windows can still show a SmartScreen prompt for a newly
-released download. The release notes also state that repairing an installation
-has not been tested.
-<!-- Verified from: GitHub release v1.0.1 assets and notes; platform/windows/scripts/advanced_installer/README.md; platform/windows/scripts/advanced_installer/build_installer.ps1; platform/windows/scripts/nuitka/README.md; platform/windows/plain_open_pdf/config/path_handler.py [resolve_storage, resolve_user_data_dir] -->
+For Windows x64, use the signed installer from GitHub or get PlainOpenPDF
+from the [Microsoft Store](https://apps.microsoft.com/detail/9N1PDPPM3CXL).
+If you bought the app from the Store, use the Store for updates.
 
 #### Install with the Windows Installer
 
-1. Download `plain-open-pdf-setup.exe`.
-1. Optionally check the file as described in
-   [Verify a Windows Download](#verify-a-windows-download).
-1. Run `plain-open-pdf-setup.exe` and follow its prompts. Setup needs
-   administrator approval; running Plain Open PDF afterwards does not.
-1. Start **Plain Open PDF** from the Start menu.
-1. Verify that the main window opens. If no PDF is opened on launch, the empty
-   state says `Open a PDF to begin.`
-<!-- Verified from: platform/windows/scripts/advanced_installer/README.md; platform/windows/scripts/advanced_installer/build_installer.ps1; platform/windows/pyproject.toml [tool.plain-open-pdf.packaging]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_build_document_view] -->
+1. Open the
+   [latest GitHub release](https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest).
+   Under **Assets**, download `plain-open-pdf-setup.exe`.
+1. [Verify the download](#verify-a-windows-download).
+1. If you are updating, save your work and close PlainOpenPDF.
+1. Run `plain-open-pdf-setup.exe` and follow the prompts. Setup needs
+   administrator approval. All Windows accounts on the PC can then use the app.
+1. Open **PlainOpenPDF** from the Start menu. The empty window says
+   `Open a PDF to begin.` Choose `Help > About PlainOpenPDF` to check the
+   version.
 
-#### Run the Windows Portable Copy
-
-1. Download `plain-open-pdf-<version>-portable.zip`.
-1. Optionally check the file as described in
-   [Verify a Windows Download](#verify-a-windows-download).
-1. Unzip it into a folder you can write to, such as a folder on a flash drive.
-   It holds one folder with `plain-open-pdf.exe`, `README.md`, `LICENSE`, and
-   the files the program needs. Keep them together.
-1. Run `plain-open-pdf.exe` in that folder. Nothing is installed.
-1. Verify that the main window opens. If no PDF is opened on launch, the empty
-   state says `Open a PDF to begin.`
-
-The portable copy creates its `plain-open-pdf-data` folder on first write,
-so a fresh folder needs no setup. If the folder next to the executable is
-read-only, Plain Open PDF stores its data in `%LOCALAPPDATA%/plain-open-pdf`
-instead and notes that in its log. An installed copy always uses
-`%LOCALAPPDATA%/plain-open-pdf`; nothing at runtime switches it to portable
-storage.
-
-Copying a portable folder to another machine carries the pane layout and OCR
-cache with it. Remembered PDF passwords do not travel: they are protected
-against the Windows account that stored them, so they fail to decrypt elsewhere
-and Plain Open PDF simply prompts again.
-<!-- Verified from: GitHub release v1.0.1 notes; platform/windows/plain_open_pdf/config/path_handler.py [IS_PORTABLE, resolve_storage, resolve_user_data_dir]; platform/windows/plain_open_pdf/application/startup.py [prepare_storage]; platform/windows/plain_open_pdf/adapters/persistence/passwords.py [DocumentPasswordStore]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_build_document_view]; platform/windows/tests/test_path_handler.py [test_portable_storage_sits_beside_the_executable] -->
+From version 1.4.2, upgrades use the current installation folder,
+`C:\Program Files\Plain Text Office\PlainOpenPDF` by default. If an old
+shortcut stops working, open the app from Start and pin it again.
+<!-- Verified from: platform/windows/scripts/advanced_installer/build_installer.ps1; platform/windows/tests/test_installer_upgrade_location.py; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_build_document_view] -->
 
 #### Verify a Windows Download
 
-From version 1.1.2, the executables carry a digital signature. To see it,
-right-click the download in File Explorer, choose **Properties**, and open the
-**Digital Signatures** tab; the signer is Plain Text Office LLC.
+1. In File Explorer, right-click `plain-open-pdf-setup.exe` and choose
+   **Properties > Digital Signatures**. Select **Plain Text Office LLC**
+   and click **Details**. Check that Windows reports a valid signature.
 
-You can also check that a download matches the published release by comparing
-its SHA-256 checksum with `SHA256SUMS.txt` from the same release.
-
-1. Download `SHA256SUMS.txt` from the
-   [latest release](https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest).
-
-1. Open PowerShell in the folder that holds the download and run:
+1. To check the file against the release, open PowerShell in the folder
+   where you saved it and run this command.
 
    ```powershell
-   Get-FileHash -Algorithm SHA256 plain-open-pdf-setup.exe
+   Get-FileHash -Algorithm SHA256 .\plain-open-pdf-setup.exe
    ```
 
-   For the portable zip, use its file name, such as
-   `plain-open-pdf-1.5.0-portable.zip`.
-
-1. Compare the `Hash` value with the entry for that file in `SHA256SUMS.txt`.
-   Letter case does not matter. If the values differ, download the file again
-   and do not run it.
-<!-- Verified from: GitHub release v1.0.1 assets and notes -->
+1. Compare the `Hash` value with the SHA-256 in the GitHub release notes
+   for that version. Letter case does not matter. If the signature is
+   missing or invalid, or the hashes differ, do not run the file.
+<!-- Verified from: platform/windows/scripts/nuitka/ReleaseSigning.psm1 [Assert-ReleaseSignature]; platform/windows/scripts/advanced_installer/build_installer.ps1 -->
 
 ### Linux (in development)
 
@@ -142,7 +102,9 @@ older versions have not been tested. Its source can also be built with Xcode;
 see `platform/mac_os/README.md` in the repository.
 
 Each PDF opens in its own window. Open one with `File > Open`, from Finder with
-**Open With**, or by dropping it on the Dock icon. The sidebar shows `Pages`,
+**Open With**, or by dropping it on the Dock icon. After version 1.4.0 you can
+also drop one PDF on a window: an empty window shows it, and a window that
+already shows a PDF opens it in a new window. The sidebar shows `Pages`,
 `Bookmarks`, or `Notes`, and the toolbar holds the page number, zoom, and the
 search field.
 
@@ -154,8 +116,11 @@ search field.
 | `Tools` | `Recognize Text on This Page`, `Recognize Text on All Pages`, `Stop Recognizing Text` |
 | `View` | `Zoom In`, `Zoom Out`, `Actual Size`, `Fit Width`, `Fit Page` |
 | `Go` | `Back`, `Forward`, `Next Page`, `Previous Page`, `First Page`, `Last Page` |
-| `Help` | `Send Feedback`, `Privacy Policy`, `Terms of Service` |
-<!-- Verified from: platform/mac_os/PlainOpenPDF/App/Commands.swift [FileCommands, ViewerCommands, HelpCommands]; platform/mac_os/PlainOpenPDF/Viewer/SidebarView.swift [SidebarView]; platform/mac_os/PlainOpenPDF/Viewer/DocumentView.swift [ViewerToolbar]; platform/mac_os/PlainOpenPDF.xcodeproj/project.xcproj [MACOSX_DEPLOYMENT_TARGET]; platform/mac_os/Info.plist [CFBundleDocumentTypes] -->
+| `Help` | `Keyboard Shortcuts` (after version 1.4.0), `Send Feedback`, `Privacy Policy`, `Terms of Service` |
+
+After version 1.4.0, `PlainOpenPDF > Settings` (`Cmd+,`) holds the Appearance
+choice; see [Settings and Preferences](#settings-and-preferences).
+<!-- Verified from: platform/mac_os/PlainOpenPDF/App/Commands.swift [FileCommands, ViewerCommands, HelpCommands]; platform/mac_os/PlainOpenPDF/Viewer/DocumentWindow.swift [DocumentWindow]; platform/mac_os/PlainOpenPDF/App/FileDrop.swift [singlePDF]; platform/mac_os/PlainOpenPDF/Viewer/SidebarView.swift [SidebarView]; platform/mac_os/PlainOpenPDF/Viewer/DocumentView.swift [ViewerToolbar]; platform/mac_os/PlainOpenPDF.xcodeproj/project.xcproj [MACOSX_DEPLOYMENT_TARGET]; platform/mac_os/Info.plist [CFBundleDocumentTypes] -->
 
 To edit on macOS:
 
@@ -282,10 +247,16 @@ same file opened from another place asks again.
 
 ## Starting the Program
 
-Plain Open PDF accepts one optional PDF path when it starts. The examples use
-the command name `plain-open-pdf`. With a Windows download, run the executable
-by its path instead, for example `./plain-open-pdf.exe path/to/file.pdf` from
-PowerShell in the unzipped portable folder.
+Plain Open PDF accepts one optional PDF path when it starts. For a default
+Windows installation from GitHub, run these commands in PowerShell.
+Replace `C:\Books\Sample.pdf` with the path to your PDF.
+
+```powershell
+$app = "$env:ProgramFiles\Plain Text Office\PlainOpenPDF\plain-open-pdf.exe"
+& $app "C:\Books\Sample.pdf"
+```
+
+The table uses `plain-open-pdf` as shorthand for the program's path.
 
 | Command | Purpose | Behavior |
 | --- | --- | --- |
@@ -352,19 +323,39 @@ the UI.
 Use `Help > About Plain Open PDF` to show the About dialog. On Windows, from
 version 1.3.0, the app shows its name without spaces, so the command is
 `Help > About PlainOpenPDF` and the window title, Start menu shortcut and
-installed program name read PlainOpenPDF. On macOS, **About PlainOpenPDF** is in
-the application menu, the **PlainOpenPDF** menu, instead of **Help**. Use
+installed program name read PlainOpenPDF. On Windows, from version 1.4.2, the
+About window shows the app icon, name, and version, with buttons for the
+website, Privacy Policy, Terms of Service, User Manual, and Send Feedback. On
+macOS, **About PlainOpenPDF** is in
+the application menu, the **PlainOpenPDF** menu, instead of **Help**. After
+macOS version 1.4.0, and on Linux (in development), the About window shows the
+app icon, name, version, and build, with links to the website, Privacy Policy,
+Terms of Service, User Manual, and Send Feedback. Use
 `Help > Send Feedback...` to report a bug or request a feature; see
 [Feedback](#feedback). On Windows, from version 1.2.0, `Help > Privacy Policy`
 and `Help > Terms of Service` open those pages of the Plain Text Office website
 in the default browser.
-<!-- Verified from: platform/mac_os/PlainOpenPDF/App/Commands.swift [HelpCommands]; platform/windows/plain_open_pdf/gui/views/menus/help/help_menu.py [populate_help_menu]; platform/windows/plain_open_pdf/gui/views/menus/help/about_plain_open_pdf.py [show_about_plain_open_pdf_dialog]; platform/windows/tests/test_app.py [test_file_menu_has_exit_and_help_menu_has_about]; platform/windows/plain_open_pdf/gui/views/menus/help/help_menu.py [PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL]; platform/windows/tests/test_feedback.py [test_help_menu_opens_the_privacy_policy_and_terms_pages] -->
+
+On Windows, from version 1.4.2, and on Linux (in development),
+`Help > Keyboard Shortcuts` (`Ctrl+/`) lists every keyboard shortcut in the
+app. On macOS, after version 1.4.0, it opens with `Cmd+/`. The list is read
+from the app's menus, so it always matches what the keys do.
+<!-- Verified from: platform/windows/plain_open_pdf/gui/views/dialogs/shortcuts_dialog.py [shortcut_rows, ShortcutsDialog]; platform/linux/plain_open_pdf/gui/views/dialogs/shortcuts_dialog.py [shortcut_rows]; platform/mac_os/PlainOpenPDF/App/KeyboardShortcuts.swift [rows]; platform/mac_os/PlainOpenPDF/App/AboutView.swift [AboutView]; platform/mac_os/PlainOpenPDF/App/Commands.swift [HelpCommands]; platform/windows/plain_open_pdf/gui/views/menus/help/help_menu.py [populate_help_menu]; platform/windows/plain_open_pdf/gui/views/menus/help/about_plain_open_pdf.py [show_about_plain_open_pdf_dialog]; platform/windows/tests/test_app.py [test_file_menu_has_exit_and_help_menu_has_about]; platform/windows/plain_open_pdf/gui/views/menus/help/help_menu.py [PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL]; platform/windows/tests/test_feedback.py [test_help_menu_opens_the_privacy_policy_and_terms_pages] -->
 
 ## Everyday Tasks
 
 ### Opening PDFs and Managing Tabs
 
 1. Use `File > Open` to choose a PDF from disk.
+1. On Windows, from version 1.4.2, drag one PDF from File Explorer onto the
+   window to open it. The file itself is not moved or changed. On Linux (in
+   development), drag one from your file manager the same way.
+1. On Windows, right-click a PDF in File Explorer and choose **Open with**, then
+   **PlainOpenPDF**. The Microsoft Store app offers this, and so does the
+   installer from version 1.4.2. PlainOpenPDF
+   never makes itself the default app for PDFs. On Linux (in development),
+   the desktop entry lists PlainOpenPDF under **Open With** for PDFs in the
+   same way.
 1. If a PDF is already open, opening a different file creates another tab.
 1. If you try to open a PDF that is already open in another tab, Plain Open PDF
    reuses the existing tab instead of creating a duplicate.
@@ -372,14 +363,20 @@ in the default browser.
    zoom, notes, and search state.
 1. Use `File > Close Tab`, `Ctrl+W`, or the close button on the tab itself to
    close the active tab.
+1. On Windows from version 1.4.2 and in the Linux and macOS development builds,
+   reopen the same PDF at the same location to return to the page you were
+   reading when you closed the tab or window or quit the app.
+   PlainOpenPDF remembers each file's page on this computer without changing
+   the PDF. Close it on page one to start there next time.
 1. On Windows from version 1.3.3, the mouse wheel over the tab bar no longer
    switches tabs unless `View > Switch Tabs With Mouse Wheel` is ticked. In
    earlier versions the wheel always switched tabs, with or without `Ctrl`.
-<!-- Verified from: platform/windows/plain_open_pdf/gui/views/root_window/window.py [_choose_pdf]; platform/windows/plain_open_pdf/gui/views/root_window/tabs/document_tabs.py [_open_path_in_tab]; platform/windows/plain_open_pdf/gui/views/root_window/tabs/document_tabs.py [_close_current_tab]; platform/windows/plain_open_pdf/gui/views/menus/file_menu.py [populate_file_menu]; platform/windows/tests/test_app.py [test_opening_second_document_creates_new_tab_and_preserves_first_state]; platform/windows/tests/test_app.py [test_opening_existing_document_path_reuses_existing_tab]; platform/windows/tests/test_app.py [test_drag_reordering_tabs_preserves_session_state] -->
+<!-- Verified from: platform/windows/tests/test_app.py [test_reopen_after_tab_and_window_close]; platform/windows/tests/test_open_with.py; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_choose_pdf]; platform/windows/plain_open_pdf/gui/views/root_window/tabs/document_tabs.py [_open_path_in_tab]; platform/windows/plain_open_pdf/gui/views/root_window/tabs/document_tabs.py [_close_current_tab]; platform/windows/plain_open_pdf/gui/views/menus/file_menu.py [populate_file_menu]; platform/windows/tests/test_app.py [test_opening_second_document_creates_new_tab_and_preserves_first_state]; platform/windows/tests/test_app.py [test_opening_existing_document_path_reuses_existing_tab]; platform/windows/tests/test_app.py [test_drag_reordering_tabs_preserves_session_state] -->
 
 ### Search and Zoom Controls
 
-1. Press `Ctrl+F` to show the search bar.
+1. Press `Ctrl+F` to show the search bar. On Windows, from version 1.4.2,
+   and on Linux (in development), `Edit > Find` does the same.
 1. Enter a query in the `Find` box. Results update as you type.
 1. Use `Previous Match` and `Next Match` to move through results.
 1. Press `Escape` or hide the search bar to clear the current query and matches.
@@ -508,33 +505,35 @@ rather than being stored in a separate sidecar file.
 
 ## Settings and Preferences
 
-Plain Open PDF does not expose a separate in-app settings screen. On Windows,
-where it keeps runtime configuration depends on which download you use. Linux
-(in development) and macOS use the standard per-user folders described in
-[Linux and macOS Storage](#linux-and-macos-storage).
+On Windows, from version 1.4.2, and on Linux (in development),
+`File > Settings...` (`Ctrl+,`) opens the Settings window. On macOS, after
+version 1.4.0, choose `PlainOpenPDF > Settings` (`Cmd+,`). Each choice applies
+and is saved at once.
 
-| Windows download | `data/` and `logs/` live under |
-| --- | --- |
-| Installer (`plain-open-pdf-setup.exe`) | `%LOCALAPPDATA%/plain-open-pdf` |
-| Portable zip | `plain-open-pdf-data` next to `plain-open-pdf.exe` |
-| Portable, read-only folder | `%LOCALAPPDATA%/plain-open-pdf` |
+| Setting | What It Does | Values | Default |
+| --- | --- | --- | --- |
+| Appearance | Sets light or dark colors for the app. PDF pages keep their own colors. | `System`, which follows the system setting, `Light`, `Dark` | `System` |
+| Remember Passwords | macOS only: the same choice as `File > Remember Passwords`. | On, Off | Off |
 
-Builds before 2026-10-28 used `%LOCALAPPDATA%/Open PDF` and `Open PDF Data`.
-Builds from before the app was renamed to Plain Open PDF used
-`%LOCALAPPDATA%/open-pdf` and `open-pdf-data`. Plain Open PDF renames an old
-folder to the new name on first launch when the new folder does not exist yet.
+The Settings window also has buttons for Send Feedback and About. Earlier
+Windows and macOS versions have no settings screen.
+<!-- Verified from: platform/windows/plain_open_pdf/gui/views/dialogs/settings_dialog.py [SettingsDialog]; platform/windows/plain_open_pdf/gui/views/appearance.py [apply_appearance]; platform/windows/tests/test_settings_and_help.py; platform/linux/plain_open_pdf/gui/views/dialogs/settings_dialog.py [SettingsDialog]; platform/linux/tests/test_settings_and_help.py; platform/mac_os/PlainOpenPDF/App/Appearance.swift [SettingsView]; platform/mac_os/PlainOpenPDFTests/SettingsAndHelpTests.swift -->
 
-An installed copy does not depend on its installation directory being
-writable. A portable copy writes nothing outside its own folder unless that
-folder is read-only, so it normally leaves no trace on a machine it is run
-from. Every storage directory is created on first write, so a fresh portable
-folder needs no setup.
-<!-- Verified from: platform/windows/plain_open_pdf/config/path_handler.py [DATA_DIR]; platform/windows/plain_open_pdf/config/path_handler.py [resolve_storage]; platform/windows/plain_open_pdf/config/path_handler.py [resolve_exe_dir]; platform/windows/plain_open_pdf/config/path_handler.py [resolve_user_data_dir]; platform/windows/plain_open_pdf/application/startup.py [prepare_storage]; platform/windows/plain_open_pdf/gui/views/root_window/persistence.py [PersistenceMixin]; platform/windows/plain_open_pdf/adapters/persistence/desktop.py [DesktopPersistence]; platform/windows/tests/test_path_handler.py [test_storage_root_prefers_portable_over_local_app_data] -->
+### Windows Storage
+
+The GitHub installer keeps settings, reading positions and logs separately
+for each Windows account under `%LOCALAPPDATA%\plain-open-pdf`. Paste that
+path into the File Explorer address bar to open the folder. See
+[Your Data Files](#your-data-files) for the contents.
+
+On first launch, if that folder does not exist, PlainOpenPDF looks for
+an older data folder named `Open PDF` or `open-pdf` under `%LOCALAPPDATA%`
+and tries to rename it.
+<!-- Verified from: platform/windows/plain_open_pdf/config/path_handler.py [resolve_storage, resolve_user_data_dir]; platform/windows/plain_open_pdf/application/startup.py [prepare_storage]; platform/windows/plain_open_pdf/adapters/persistence/desktop.py [DesktopPersistence]; platform/windows/tests/test_path_handler.py -->
 
 ### Linux and macOS Storage
 
-Linux (in development) and macOS have no portable mode. They keep their files
-in the user's own folders:
+Linux (in development) and macOS keep their files in the user's own folders.
 
 | Item | Linux (in development) | macOS |
 | --- | --- | --- |
@@ -562,6 +561,7 @@ survives renaming or moving the file. Neither app writes a password file.
 | `thumbnails_on_left` | `bool` | `false` | Restores which side pane is placed on the left side of the window. |
 | `remember_passwords` | `bool` | `false` | On Windows, from version 1.2.0, saves the password typed for a protected PDF. Set with `File > Remember Passwords`. |
 | `switch_tabs_with_wheel` | `bool` | `false` | On Windows, from version 1.3.3, lets the mouse wheel over the tab bar switch tabs. Set with `View > Switch Tabs With Mouse Wheel`. |
+| `appearance` | `str` | `system` | On Windows, from version 1.4.2, and Linux (in development), sets the app's colors to `system`, `light`, or `dark`. Set with `File > Settings...`. |
 | `passwords` | `object` | `{}` | Stores remembered document-password entries keyed by normalized document path. |
 <!-- Verified from: platform/windows/plain_open_pdf/gui/models/window_state.py [PaneSettings]; platform/windows/plain_open_pdf/adapters/persistence/passwords.py [DocumentPasswordStore] -->
 
@@ -593,15 +593,18 @@ shortcuts listed after them.
 | --- | --- |
 | `Ctrl+F` | Show the search bar and focus the `Find` box. |
 | `Ctrl+W` | Close the active document tab. |
+| `Ctrl+,` | Open Settings. Windows from version 1.4.2, and Linux. |
+| `Ctrl+/` | Show the list of keyboard shortcuts. Windows from version 1.4.2, and Linux. |
 | `Escape` | Hide the search bar while the `Find` box has focus. |
 | `Up` / `Down` | Step to the previous or next page while `Single Page View` is on and the document view has focus. |
 | `Ctrl` plus mouse wheel | Zoom the document view around the pointer. |
 <!-- Verified from: platform/windows/plain_open_pdf/gui/views/menus/toolbars.py [add_search_actions]; platform/windows/plain_open_pdf/gui/views/menus/file_menu.py [add_file_menu_actions]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [eventFilter]; platform/windows/plain_open_pdf/gui/views/rendering/zoom/interaction.py [_ctrl_wheel_zoom_target] -->
 
-On Windows and Linux (in development), `Ctrl+F` and `Ctrl+W` are the only
-assigned key sequences. Page stepping, zoom in and out, and history back and
-forward exist as actions without key sequences in this version.
-<!-- Verified from: platform/windows/plain_open_pdf/gui/views/menus/toolbars.py [build_toolbar]; platform/windows/tests/test_app.py [test_find_is_the_only_remaining_keyboard_shortcut]; platform/linux/plain_open_pdf/gui/views/menus/toolbars.py [build_toolbar]; platform/linux/plain_open_pdf/gui/views/menus/file_menu.py [add_file_menu_actions] -->
+On Windows in version 1.4.1 and earlier, `Ctrl+F` and `Ctrl+W` are the only
+assigned key sequences. Page stepping, zoom in and
+out, and history back and forward exist as actions without key sequences in this
+version.
+<!-- Verified from: platform/windows/plain_open_pdf/gui/views/menus/toolbars.py [build_toolbar]; platform/windows/tests/test_app.py [test_only_listed_actions_have_keyboard_shortcuts]; platform/linux/plain_open_pdf/gui/views/menus/toolbars.py [build_toolbar]; platform/linux/plain_open_pdf/gui/views/menus/file_menu.py [add_file_menu_actions] -->
 
 On macOS, the app uses the standard Mac shortcuts:
 
@@ -624,6 +627,8 @@ On macOS, the app uses the standard Mac shortcuts:
 | `Cmd+[` / `Cmd+]` | Go back or forward between jumps. |
 | `Cmd+Right` / `Cmd+Left` | Next or previous page. |
 | `Cmd+Up` / `Cmd+Down` | First or last page. |
+| `Cmd+,` | Open Settings. After version 1.4.0. |
+| `Cmd+/` | Show the list of keyboard shortcuts. After version 1.4.0. |
 | `Cmd+W` | Close the window. |
 | `Cmd+Q` | Quit PlainOpenPDF. |
 | `Cmd` plus mouse wheel, or pinch | Zoom the document view. |
@@ -634,6 +639,10 @@ On macOS, the app uses the standard Mac shortcuts:
 | Feature | What It Does | How to Access It |
 | --- | --- | --- |
 | Open from disk | Opens a PDF chosen from the file picker. | `File > Open` |
+| Drag and drop | On Windows, from version 1.4.2, on macOS, after version 1.4.0, and on Linux (in development), opens one PDF dropped on the window. | Drag a PDF from File Explorer, Finder, or your file manager onto the window. |
+| Open with | On Windows, lists PlainOpenPDF for PDFs in File Explorer: in the Microsoft Store app, and in the installer from version 1.4.2. | Right-click a PDF, then **Open with** |
+| Settings | On Windows, from version 1.4.2, on macOS, after version 1.4.0, and on Linux (in development), changes the app's appearance. | `File > Settings...`; on macOS, `PlainOpenPDF > Settings` |
+| Keyboard shortcut list | On Windows, from version 1.4.2, on macOS, after version 1.4.0, and on Linux (in development), lists every keyboard shortcut. | `Help > Keyboard Shortcuts` |
 | Optional launch file | Opens a PDF passed on startup. | `plain-open-pdf path/to/file.pdf` |
 | Single running app instance | Reuses the existing app window and forwards later launch requests. | Launch the app again while it is already running. |
 | Multi-document tabs | Opens additional PDFs in separate tabs, reuses an existing tab for the same path, and keeps per-tab state across drag reordering. | Open another file while one is already loaded. |
@@ -662,26 +671,27 @@ On macOS, the app uses the standard Mac shortcuts:
 | Remember passwords | On Windows, from version 1.2.0, saves the password of a protected PDF on this PC when turned on; off by default. | `File > Remember Passwords` |
 | Forget saved passwords | On Windows, from version 1.2.0, deletes every saved PDF password after confirmation. | `File > Forget Saved Passwords...` |
 | Privacy policy and terms | On Windows, from version 1.2.0, opens the app's privacy policy or terms of service page in the default browser. | `Help > Privacy Policy`, `Help > Terms of Service` |
-| About dialog | Shows the application name and a one-line description; on Windows from version 1.3.0, also the version number. | `Help > About Plain Open PDF`; on Windows from version 1.3.0, `Help > About PlainOpenPDF` |
-| Send feedback | Drafts a bug report or feature request email, or opens the contact page. | `Help > Send Feedback...` |
+| About dialog | Shows the application name and a one-line description; on Windows from version 1.3.0, also the version number, and from version 1.4.2, the app icon and links; the same on macOS after version 1.4.0 and on Linux (in development). | `Help > About Plain Open PDF`; on Windows from version 1.3.0, `Help > About PlainOpenPDF` |
+| Send feedback | Drafts a bug report or feature request email, or opens the contact page; on Windows from version 1.4.2, macOS after version 1.4.0, and Linux (in development), opens the web form instead of the contact page. | `Help > Send Feedback...` |
 | Layout persistence | Remembers pane visibility, text-selection mode, and which side pane is on the left. | Automatic between launches |
-<!-- Verified from: platform/windows/plain_open_pdf/gui/views/root_window/window.py [_choose_pdf]; platform/windows/plain_open_pdf/main.py [build_argument_parser]; platform/windows/plain_open_pdf/main.py [main]; platform/windows/plain_open_pdf/adapters/runtime/single_instance.py [SingleInstanceCoordinator]; platform/windows/tests/test_main.py [test_single_instance_coordinator_forwards_pdf_path]; platform/windows/plain_open_pdf/gui/views/root_window/tabs/document_tabs.py [_open_path_in_tab]; platform/windows/tests/test_app.py [test_opening_second_document_creates_new_tab_and_preserves_first_state]; platform/windows/tests/test_app.py [test_drag_reordering_tabs_preserves_session_state]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_set_single_page_view_enabled]; platform/windows/plain_open_pdf/gui/views/root_window/document_sync.py [_build_page_placeholders]; platform/windows/tests/test_app.py [test_single_page_view_shows_only_current_page]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_build_side_panes]; platform/windows/plain_open_pdf/gui/views/root_window/panes/thumbnails.py [ThumbnailNavigationMixin]; platform/windows/tests/test_reader.py [test_outline_items_returns_pdf_bookmarks]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_handle_notes_changed]; platform/windows/plain_open_pdf/application/document/session.py [update_notes]; platform/windows/tests/test_app.py [test_notes_pane_edits_are_saved_inside_pdf]; platform/windows/plain_open_pdf/gui/views/menus/toolbars.py [add_search_actions]; platform/windows/plain_open_pdf/gui/views/search/search_navigation.py [_run_search]; platform/windows/tests/test_app.py [test_search_updates_as_user_types]; platform/windows/plain_open_pdf/gui/views/rendering/page_surface.py [createStandardContextMenu]; platform/windows/tests/test_app.py [test_page_text_overlay_uses_word_boxes_for_selection]; platform/windows/plain_open_pdf/gui/views/root_window/navigation/bookmarks.py [_add_bookmark_from_selected_text]; platform/windows/tests/test_app.py [test_page_overlay_context_menu_includes_selection_actions]; platform/windows/plain_open_pdf/gui/views/menus/toolbars.py [add_pdf_edit_actions]; platform/windows/plain_open_pdf/gui/views/menus/edit_menu.py [populate_edit_menu]; platform/windows/plain_open_pdf/gui/views/workflows/text_editing.py [_remove_selected_text]; platform/windows/plain_open_pdf/gui/views/workflows/text_editing.py [_replace_selected_text]; platform/windows/plain_open_pdf/application/document/session.py [replace_text_span]; platform/windows/tests/test_text_editing.py [test_longer_replacement_shrinks_to_stay_on_one_line]; platform/windows/plain_open_pdf/gui/views/menus/edit_menu.py [add_page_actions]; platform/windows/plain_open_pdf/application/document/session.py [insert_blank_page]; platform/windows/tests/test_reader.py [test_inserted_page_matches_the_neighbour_page_size]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_move_current_page_by]; platform/windows/plain_open_pdf/application/document/session.py [move_page]; platform/windows/tests/test_app.py [test_thumbnail_arrow_buttons_reorder_selected_page]; platform/windows/plain_open_pdf/gui/views/root_window/navigation/bookmarks.py [_rename_bookmark_item]; platform/windows/plain_open_pdf/gui/views/root_window/navigation/bookmarks.py [_delete_bookmark_item]; platform/windows/plain_open_pdf/gui/views/root_window/panes/thumbnails.py [_rotate_thumbnail_page]; platform/windows/tests/test_app.py [test_thumbnail_context_menu_can_rotate_its_page]; platform/windows/plain_open_pdf/gui/views/root_window/panes/thumbnails.py [_delete_thumbnail_page]; platform/windows/tests/test_app.py [test_thumbnail_context_menu_can_delete_a_page]; platform/windows/plain_open_pdf/gui/views/menus/edit_menu.py [add_ocr_actions]; platform/windows/plain_open_pdf/gui/ocr/workflow.py [OcrWorkflowMixin]; platform/windows/plain_open_pdf/adapters/ocr/cache.py [OcrCache]; platform/windows/tests/test_app.py [test_ocr_page_action_updates_extracted_text_and_enables_actions]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_save]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_save_as]; platform/windows/plain_open_pdf/gui/views/workflows/file_rename.py [_rename_file]; platform/windows/plain_open_pdf/application/document/rename.py [DocumentFileRenamer]; platform/windows/tests/test_app.py [test_rename_file_replaces_old_path]; platform/windows/plain_open_pdf/gui/views/workflows/printing.py [_print_document]; platform/windows/tests/test_app.py [test_print_document_honors_selected_page_range]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_edit_document_properties]; platform/windows/plain_open_pdf/gui/views/dialogs/properties_dialog.py [DocumentPropertiesDialog]; platform/windows/plain_open_pdf/application/document/session.py [record_history_position]; platform/windows/plain_open_pdf/domains/document/pages/history.py [ScrollState]; platform/windows/tests/test_page_history.py [test_go_back_restores_the_position_not_just_the_page]; platform/windows/plain_open_pdf/config/crash_reporting.py [install_crash_handlers]; platform/windows/plain_open_pdf/gui/views/dialogs/crash_dialog.py [QtCrashNotifier]; platform/windows/tests/test_crash_reporting.py; platform/windows/plain_open_pdf/gui/views/menus/help/about_plain_open_pdf.py [show_about_plain_open_pdf_dialog]; platform/windows/tests/test_app.py [test_file_menu_has_exit_and_help_menu_has_about]; platform/windows/plain_open_pdf/gui/views/root_window/persistence.py [_persist_pane_visibility_settings]; platform/windows/tests/test_app.py [test_pane_visibility_persists_between_windows]; platform/windows/plain_open_pdf/gui/views/menus/file_menu.py [add_file_menu_actions]; platform/windows/plain_open_pdf/gui/views/menus/help/help_menu.py [populate_help_menu] -->
+<!-- Verified from: platform/windows/tests/test_app.py [test_reopen_after_tab_and_window_close]; platform/windows/tests/test_open_with.py; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_choose_pdf]; platform/windows/plain_open_pdf/main.py [build_argument_parser]; platform/windows/plain_open_pdf/main.py [main]; platform/windows/plain_open_pdf/adapters/runtime/single_instance.py [SingleInstanceCoordinator]; platform/windows/tests/test_main.py [test_single_instance_coordinator_forwards_pdf_path]; platform/windows/plain_open_pdf/gui/views/root_window/tabs/document_tabs.py [_open_path_in_tab]; platform/windows/tests/test_app.py [test_opening_second_document_creates_new_tab_and_preserves_first_state]; platform/windows/tests/test_app.py [test_drag_reordering_tabs_preserves_session_state]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_set_single_page_view_enabled]; platform/windows/plain_open_pdf/gui/views/root_window/document_sync.py [_build_page_placeholders]; platform/windows/tests/test_app.py [test_single_page_view_shows_only_current_page]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_build_side_panes]; platform/windows/plain_open_pdf/gui/views/root_window/panes/thumbnails.py [ThumbnailNavigationMixin]; platform/windows/tests/test_reader.py [test_outline_items_returns_pdf_bookmarks]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_handle_notes_changed]; platform/windows/plain_open_pdf/application/document/session.py [update_notes]; platform/windows/tests/test_app.py [test_notes_pane_edits_are_saved_inside_pdf]; platform/windows/plain_open_pdf/gui/views/menus/toolbars.py [add_search_actions]; platform/windows/plain_open_pdf/gui/views/search/search_navigation.py [_run_search]; platform/windows/tests/test_app.py [test_search_updates_as_user_types]; platform/windows/plain_open_pdf/gui/views/rendering/page_surface.py [createStandardContextMenu]; platform/windows/tests/test_app.py [test_page_text_overlay_uses_word_boxes_for_selection]; platform/windows/plain_open_pdf/gui/views/root_window/navigation/bookmarks.py [_add_bookmark_from_selected_text]; platform/windows/tests/test_app.py [test_page_overlay_context_menu_includes_selection_actions]; platform/windows/plain_open_pdf/gui/views/menus/toolbars.py [add_pdf_edit_actions]; platform/windows/plain_open_pdf/gui/views/menus/edit_menu.py [populate_edit_menu]; platform/windows/plain_open_pdf/gui/views/workflows/text_editing.py [_remove_selected_text]; platform/windows/plain_open_pdf/gui/views/workflows/text_editing.py [_replace_selected_text]; platform/windows/plain_open_pdf/application/document/session.py [replace_text_span]; platform/windows/tests/test_text_editing.py [test_longer_replacement_shrinks_to_stay_on_one_line]; platform/windows/plain_open_pdf/gui/views/menus/edit_menu.py [add_page_actions]; platform/windows/plain_open_pdf/application/document/session.py [insert_blank_page]; platform/windows/tests/test_reader.py [test_inserted_page_matches_the_neighbour_page_size]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_move_current_page_by]; platform/windows/plain_open_pdf/application/document/session.py [move_page]; platform/windows/tests/test_app.py [test_thumbnail_arrow_buttons_reorder_selected_page]; platform/windows/plain_open_pdf/gui/views/root_window/navigation/bookmarks.py [_rename_bookmark_item]; platform/windows/plain_open_pdf/gui/views/root_window/navigation/bookmarks.py [_delete_bookmark_item]; platform/windows/plain_open_pdf/gui/views/root_window/panes/thumbnails.py [_rotate_thumbnail_page]; platform/windows/tests/test_app.py [test_thumbnail_context_menu_can_rotate_its_page]; platform/windows/plain_open_pdf/gui/views/root_window/panes/thumbnails.py [_delete_thumbnail_page]; platform/windows/tests/test_app.py [test_thumbnail_context_menu_can_delete_a_page]; platform/windows/plain_open_pdf/gui/views/menus/edit_menu.py [add_ocr_actions]; platform/windows/plain_open_pdf/gui/ocr/workflow.py [OcrWorkflowMixin]; platform/windows/plain_open_pdf/adapters/ocr/cache.py [OcrCache]; platform/windows/tests/test_app.py [test_ocr_page_action_updates_extracted_text_and_enables_actions]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_save]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_save_as]; platform/windows/plain_open_pdf/gui/views/workflows/file_rename.py [_rename_file]; platform/windows/plain_open_pdf/application/document/rename.py [DocumentFileRenamer]; platform/windows/tests/test_app.py [test_rename_file_replaces_old_path]; platform/windows/plain_open_pdf/gui/views/workflows/printing.py [_print_document]; platform/windows/tests/test_app.py [test_print_document_honors_selected_page_range]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_edit_document_properties]; platform/windows/plain_open_pdf/gui/views/dialogs/properties_dialog.py [DocumentPropertiesDialog]; platform/windows/plain_open_pdf/application/document/session.py [record_history_position]; platform/windows/plain_open_pdf/domains/document/pages/history.py [ScrollState]; platform/windows/tests/test_page_history.py [test_go_back_restores_the_position_not_just_the_page]; platform/windows/plain_open_pdf/config/crash_reporting.py [install_crash_handlers]; platform/windows/plain_open_pdf/gui/views/dialogs/crash_dialog.py [QtCrashNotifier]; platform/windows/tests/test_crash_reporting.py; platform/windows/plain_open_pdf/gui/views/menus/help/about_plain_open_pdf.py [show_about_plain_open_pdf_dialog]; platform/windows/tests/test_app.py [test_file_menu_has_exit_and_help_menu_has_about]; platform/windows/plain_open_pdf/gui/views/root_window/persistence.py [_persist_pane_visibility_settings]; platform/windows/tests/test_app.py [test_pane_visibility_persists_between_windows]; platform/windows/plain_open_pdf/gui/views/menus/file_menu.py [add_file_menu_actions]; platform/windows/plain_open_pdf/gui/views/menus/help/help_menu.py [populate_help_menu] -->
 
 ## Your Data Files
 
-The `data/` and `logs/` paths below are relative to the Windows storage root,
-which [Settings and Preferences](#settings-and-preferences) lists for each
-Windows download. Linux (in development) uses the folders in
+The `data/` and `logs/` paths below are relative to
+`%LOCALAPPDATA%\plain-open-pdf` for the [Windows installer](#windows-storage).
+Linux (in development) uses the folders in
 [Linux and macOS Storage](#linux-and-macos-storage), with the same log file
 names and no `document-passwords.json`. macOS keeps only what
 that section lists.
 
 | Path or Output | Purpose | When Created or Updated |
 | --- | --- | --- |
-| `data/ui-state.json` | Stores pane visibility, mouse mode, and side-pane placement. Installed builds place this under `%LOCALAPPDATA%/plain-open-pdf`; portable builds place it next to the executable. | Updated when pane or layout settings change. |
-| `data/document-passwords.json` | Stores remembered PDF password entries as protected strings when platform support is available. Installed builds place this under `%LOCALAPPDATA%/plain-open-pdf`; portable builds place it next to the executable. | Updated after a password is remembered, moved by a rename, or removed. |
+| `data/ui-state.json` | Stores appearance, pane visibility, mouse mode and side-pane placement. | Updated when you change a preference. |
+| `data/reading-positions/` | Stores the last page for each PDF under a hash of its path. | Closing a tab or quitting saves the page. Closing on page one clears the entry. |
+| `data/document-passwords.json` | Stores remembered PDF password entries as protected strings when platform support is available. | Updated after a password is remembered, moved by a rename, or removed. |
 | `data/ocr-cache/*.json` | Caches OCR text and word boxes per source document so results survive reopening. | Written after an OCR run, and read when a document is opened. |
-| `logs/Plain_Open_PDF.log` | Main rotating application log file. Installed builds place this under `%LOCALAPPDATA%/plain-open-pdf`; portable builds place it next to the executable. | Created on app startup when logging is configured. |
+| `logs/Plain_Open_PDF.log` | Main rotating application log file. | Created on app startup when logging is configured. |
 | `logs/Plain_Open_PDF.1.log`, `logs/Plain_Open_PDF.2.log`, `logs/Plain_Open_PDF.3.log` | Rotated backup logs beside the main log. | Created when the main log rolls over. |
 | `path/you/opened.pdf` | The current source PDF. | Updated by `Save`, including edits that require a full in-place rewrite instead of an incremental append. |
 | `path/you/choose.pdf` | A saved copy of the active document, or the renamed document. | Created or replaced by `Save As` or `Rename File`. |
@@ -693,6 +703,8 @@ that section lists.
 | --- | --- | --- |
 | A PDF does not open and you are prompted for a password. | The PDF is encrypted. | Enter the correct password. If the first password is wrong, Plain Open PDF prompts again. If you cancel the prompt, the file is not opened. |
 | Windows asks for a PDF's password every time. | From version 1.2.0, `File > Remember Passwords` is off until you turn it on. | Turn on `File > Remember Passwords`, then open the PDF and enter its password once. |
+| A PDF opens on page one instead of the page you last read. | The file may have moved, or you may be using an earlier version. | On Windows, check for version 1.4.2 or later under `Help > About PlainOpenPDF`. Close the tab on the page you want, then reopen the PDF from the same folder with the same name. |
+| `Ctrl+F` does not show the search bar. | The shortcut failed in older Windows and Linux builds. | On Windows, update to 1.4.2 or later. Press `Ctrl+F` or choose `Edit > Find`. |
 | A link in a PDF does not open. | On Windows, from version 1.2.0, only web and email addresses and other PDFs open directly. A link to a program, a script, or a file on another computer is never opened. | Read the address or path in the message. For another kind of file, answer `Yes` when asked, or open the file yourself if you trust it. |
 | `Remove Content` warns that something is still in the file. | An image is only partly inside the region and could not be edited, or another page still shows the same image or graphic. | Select all of the image, on every page that shows it, and use `Remove Content` again before saving. |
 | A remembered password stops working. | The stored password entry is invalid or outdated. | Re-enter the password when prompted. The app forgets invalid remembered passwords and stores the new one after a successful open. |
@@ -712,10 +724,10 @@ that section lists.
 
 **Can I open a PDF directly from the command line?**
 
-Yes. Use `plain-open-pdf path/to/file.pdf`. With a Windows download, use the
-executable's path, such as `./plain-open-pdf.exe path/to/file.pdf` from
-PowerShell in the unzipped portable folder. macOS has no
-command; open PDFs from the app, Finder, or the Dock.
+Yes. On Windows, use the PowerShell example in
+[Starting the Program](#starting-the-program). On Linux, use
+`plain-open-pdf path/to/file.pdf`. On macOS, open PDFs from the app,
+Finder or the Dock.
 <!-- Verified from: platform/windows/pyproject.toml [project.scripts]; platform/windows/plain_open_pdf/main.py [build_argument_parser] -->
 
 **Can I run more than one main window at the same time?**
@@ -776,14 +788,14 @@ version.
 
 Send bug reports and feature requests to
 [feedback@plaintxtoffice.com](mailto:feedback@plaintxtoffice.com), through the
-[contact page](https://plaintxtoffice.com/contact/), or in
+[feedback form](https://plaintxtoffice.com/feedback/), or in
 [GitHub Issues](https://github.com/PlainTxtOffice/plain-open-pdf/issues).
 
 | Platform | How to open feedback |
 | --- | --- |
-| Windows | Choose `Help > Send Feedback...`. |
-| Linux (in development) | Choose `Help > Send Feedback...`. |
-| macOS | Choose `Help > Send Feedback...`. |
+| Windows | Choose `Help > Send Feedback...`. From version 1.4.2, also on the start screen, in `File > Settings...`, and in the About window. |
+| Linux (in development) | Choose `Help > Send Feedback...`, or use the button on the start screen, in `File > Settings...`, or in the About window. |
+| macOS | Choose `Help > Send Feedback...`. After version 1.4.0, also on the start screen, in Settings, and in the About window. |
 <!-- Verified from: platform/windows/plain_open_pdf/gui/views/menus/help/help_menu.py [populate_help_menu]; platform/linux/plain_open_pdf/gui/views/menus/help/help_menu.py [populate_help_menu]; platform/mac_os/PlainOpenPDF/App/Commands.swift [HelpCommands]; https://github.com/PlainTxtOffice/plain-open-pdf [has_issues, license MIT] -->
 
 In each app, choose `Help > Send Feedback...`. `Report a Bug` and
@@ -791,13 +803,16 @@ In each app, choose `Help > Send Feedback...`. `Report a Bug` and
 (<support@plaintxtoffice.com> in Windows 1.1.1 and earlier) in your email app,
 with your app version and system version filled in: the Windows version, the
 Linux distribution and kernel version on Linux (in development), or the macOS
-version on macOS. `Open Contact Form` opens the contact page in
-your browser. Nothing is sent unless you send it.
+version on macOS. `Open Contact Form` opens the contact page in your browser. On
+Windows, from version 1.4.2, on macOS, after version 1.4.0, and on Linux (in
+development), `Use the Web Form` takes its place and opens the
+[feedback form](https://plaintxtoffice.com/feedback/). Nothing is sent unless
+you send it.
 
-Say which platform you use and, on Windows, which download (installer or
-portable), what you were doing, and the text of any error message. If Plain Open
-PDF showed its crash dialog, the dialog names the log file that holds the
-details; the main log is `Plain_Open_PDF.log` in the logs folder that
+Include your platform and, on Windows, whether you used the GitHub installer or
+the Microsoft Store. Describe what you did and include any error message. If
+Plain Open PDF showed its crash dialog, the dialog names the log file that holds
+the details; the main log is `Plain_Open_PDF.log` in the logs folder that
 [Settings and Preferences](#settings-and-preferences) and
 [Linux and macOS Storage](#linux-and-macos-storage) list. The macOS app has no
 crash dialog or log file. Check a log for private file names before sharing it,

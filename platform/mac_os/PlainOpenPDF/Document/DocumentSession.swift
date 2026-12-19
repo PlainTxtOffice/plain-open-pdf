@@ -175,7 +175,10 @@ final class DocumentSession {
             selection = nil
             textRevision += 1
             thumbnails = [:]
-            currentPage = min(currentPage, max(pages.count - 1, 0))
+            let page = settings?.readingPage(for: url) ?? currentPage
+            if !pages.isEmpty {
+                show(page: min(page, pages.count - 1), top: nil)
+            }
             phase = .ready
         } catch EngineError.passwordRequired {
             phase = .passwordNeeded(wrong: password != nil)
@@ -202,6 +205,11 @@ final class DocumentSession {
     }
 
     // MARK: Navigation
+
+    func rememberPage() {
+        guard phase == .ready, pages.indices.contains(currentPage) else { return }
+        settings?.rememberPage(currentPage, for: url)
+    }
 
     /// Shows a page, clamped to the document.
     func go(toPage page: Int, top: Double? = nil) {

@@ -99,6 +99,28 @@ struct PageGeometryTests {
 
 @MainActor
 struct DocumentSessionTests {
+    @Test func reopensOnLastPageWithoutAddingAJump() async throws {
+        let url = try SamplePDF.file(pages: 3)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let suite = "pages-\(UUID().uuidString)"
+        let store = try #require(UserDefaults(suiteName: suite))
+        defer { store.removePersistentDomain(forName: suite) }
+        let settings = AppSettings(defaults: store) { _ in }
+        let first = DocumentSession(url: url, settings: settings)
+        await first.open()
+        first.goToLastPage()
+        first.rememberPage()
+
+        let next = DocumentSession(url: url, settings: AppSettings(defaults: store) { _ in })
+        await next.open()
+        #expect(next.currentPage == 2)
+        #expect(next.navigation?.page == 2)
+        #expect(next.backPages.isEmpty)
+        next.goToFirstPage()
+        next.rememberPage()
+        #expect(settings.readingPage(for: url) == 0)
+    }
+
     @Test func opensAFileAndNavigates() async throws {
         let url = try SamplePDF.file(pages: 3)
         defer { try? FileManager.default.removeItem(at: url) }

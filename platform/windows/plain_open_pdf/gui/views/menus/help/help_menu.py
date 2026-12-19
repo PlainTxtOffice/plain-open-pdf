@@ -7,8 +7,17 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 from PySide6.QtCore import QUrl
-from PySide6.QtGui import QAction, QDesktopServices
+from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
 
+from plain_open_pdf.gui.views.dialogs.shortcuts_dialog import (
+    show_shortcuts_dialog,
+)
+from plain_open_pdf.gui.views.menus.help.about_plain_open_pdf import (
+    APP_NAME,
+    DISTRIBUTION,
+    PRIVACY_POLICY_URL,
+    TERMS_OF_SERVICE_URL,
+)
 from plain_open_pdf.gui.views.menus.help.feedback import add_feedback_action
 
 if TYPE_CHECKING:
@@ -17,17 +26,12 @@ if TYPE_CHECKING:
 
     from plain_open_pdf.gui.views.menus.menu_window_protocol import MenuWindow
 
-APP_NAME = "PlainOpenPDF"
-DISTRIBUTION = "plain-open-pdf"
-#: The app's own pages on the website. The policy text lives there, not in
-#: the app, so it cannot go out of date in an installed copy.
-PRIVACY_POLICY_URL = "https://plaintxtoffice.com/apps/plain-open-pdf/privacy/"
-TERMS_OF_SERVICE_URL = "https://plaintxtoffice.com/apps/plain-open-pdf/terms/"
-
 
 def populate_help_menu(help_menu: QMenu, window: MenuWindow) -> None:
     """Populate the Help menu actions."""
     add_help_actions(window)
+    help_menu.addAction(window._keyboard_shortcuts_action)
+    help_menu.addSeparator()
     add_feedback_action(
         help_menu, cast("QWidget", window), APP_NAME, DISTRIBUTION
     )
@@ -54,6 +58,15 @@ def open_web_page(address: str) -> None:
 def add_help_actions(window: MenuWindow) -> None:
     """Create Help menu actions."""
     action_parent = cast("QObject", window)
+
+    window._keyboard_shortcuts_action = QAction(
+        "Keyboard Shortcuts",
+        action_parent,
+    )
+    window._keyboard_shortcuts_action.setShortcut(QKeySequence("Ctrl+/"))
+    window._keyboard_shortcuts_action.triggered.connect(
+        lambda: show_shortcuts_dialog(window.menuBar()),
+    )
 
     window._about_action = QAction("About PlainOpenPDF", action_parent)
     window._about_action.triggered.connect(

@@ -171,6 +171,7 @@ class PdfDocument:
         path: Path,
         *,
         password: str | None,
+        initial_page_index: int = 0,
     ) -> None:
         """Open a PDF using an optional password and reset navigation state."""
         self.close_document()
@@ -187,6 +188,7 @@ class PdfDocument:
         self._bump_render_revision()
         self.state.reset(page_count=self._document.page_count)
         if self.state.has_pages():
+            self.state.set_page(initial_page_index)
             self._push_current_page_history()
 
     def close_document(self) -> None:

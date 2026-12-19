@@ -110,13 +110,13 @@ def test_bug_button_drafts_email_and_closes(opened_urls: list[str]) -> None:
     assert dialog.result() == feedback.FeedbackDialog.DialogCode.Accepted
 
 
-def test_contact_button_opens_contact_form(opened_urls: list[str]) -> None:
+def test_web_form_button_opens_the_feedback_page(opened_urls: list[str]) -> None:
     _app()
     dialog = feedback.FeedbackDialog("PlainOpenPDF", "plain-open-pdf")
 
-    dialog.findChild(QPushButton, "feedbackContactFormButton").click()
+    dialog.findChild(QPushButton, "feedbackWebFormButton").click()
 
-    assert opened_urls == [feedback.CONTACT_URL]
+    assert opened_urls == ["https://plaintxtoffice.com/feedback/"]
     assert dialog.result() == feedback.FeedbackDialog.DialogCode.Accepted
 
 
@@ -130,16 +130,16 @@ def test_missing_email_app_keeps_dialog_open_with_alternative(
     dialog.findChild(QPushButton, "feedbackRequestFeatureButton").click()
 
     assert not dialog.error_label.isHidden()
-    assert "Open Contact Form" in dialog.error_label.text()
+    assert "Use the Web Form" in dialog.error_label.text()
     assert dialog.result() == feedback.FeedbackDialog.DialogCode.Rejected
 
 
-def test_failed_contact_form_suggests_email(monkeypatch) -> None:
+def test_failed_web_form_suggests_email(monkeypatch) -> None:
     _app()
     monkeypatch.setattr(QDesktopServices, "openUrl", lambda _url: False)
     dialog = feedback.FeedbackDialog("PlainOpenPDF", "plain-open-pdf")
 
-    dialog.findChild(QPushButton, "feedbackContactFormButton").click()
+    dialog.findChild(QPushButton, "feedbackWebFormButton").click()
 
     assert not dialog.error_label.isHidden()
     assert "Report a Bug" in dialog.error_label.text()
@@ -167,6 +167,8 @@ def test_help_menu_send_feedback_opens_dialog(monkeypatch) -> None:
     action = window.findChild(QAction, "sendFeedbackAction")
 
     assert labels == [
+        "Keyboard Shortcuts",
+        "-",
         "Send &Feedback...",
         "-",
         "Privacy Policy",
@@ -174,7 +176,7 @@ def test_help_menu_send_feedback_opens_dialog(monkeypatch) -> None:
         "-",
         "About PlainOpenPDF",
     ]
-    assert action is help_actions[0]
+    assert action is help_actions[2]
 
     action.trigger()
 

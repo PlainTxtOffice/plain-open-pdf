@@ -36,7 +36,7 @@ class UiPreferencesStore:
 
         return raw_settings if isinstance(raw_settings, dict) else {}
 
-    def save(self, settings: dict[str, bool]) -> None:
+    def save(self, settings: dict[str, bool | str]) -> None:
         """Persist desktop preferences as UTF-8 JSON."""
         self._path.parent.mkdir(parents=True, exist_ok=True)
         self._path.write_text(

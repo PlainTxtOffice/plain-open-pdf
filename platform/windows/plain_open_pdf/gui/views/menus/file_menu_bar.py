@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from plain_open_pdf.gui.views.dialogs.shortcuts_dialog import (
+    leave_room_for_keys,
+)
 from plain_open_pdf.gui.views.menus.edit_menu import populate_edit_menu
 from plain_open_pdf.gui.views.menus.file_menu import populate_file_menu
 from plain_open_pdf.gui.views.menus.help.help_menu import populate_help_menu
@@ -29,3 +32,6 @@ def build_menu_bar(window: MenuWindow) -> None:
 
     help_menu = menu_bar.addMenu("Help")
     populate_help_menu(help_menu, window)
+
+    for menu in (file_menu, edit_menu, view_menu, help_menu):
+        leave_room_for_keys(menu)

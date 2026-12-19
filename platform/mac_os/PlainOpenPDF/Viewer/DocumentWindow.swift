@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// One window: a document, or the start screen when it has none.
@@ -9,15 +10,27 @@ struct DocumentWindow: View {
     @State private var session: DocumentSession?
 
     var body: some View {
+        let quitting = NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)
         Group {
             if let session {
                 DocumentView(session: session)
+                    .onDisappear { session.rememberPage() }
+                    .onReceive(quitting) { _ in session.rememberPage() }
             } else {
-                StartView { open(OpenPanel.choosePDFs()) }
+                StartView(
+                    choose: { open(OpenPanel.choosePDFs()) },
+                    sendFeedback: { openWindow(id: FeedbackWindow.id) })
             }
         }
         .frame(minWidth: 520, minHeight: 360)
         .publishingMenuState(of: session)
+        // One PDF dropped from Finder opens here, or in a window of its own
+        // when this one already shows a document. The file is only read.
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let pdf = FileDrop.singlePDF(urls) else { return false }
+            open([pdf])
+            return true
+        }
         .navigationTitle(session?.title ?? String(localized: "PlainOpenPDF"))
         .task(id: url) {
             guard let url, session?.url != url else { return }
@@ -54,19 +67,22 @@ struct DocumentWindow: View {
 /// What an empty window shows.
 struct StartView: View {
     let choose: () -> Void
+    let sendFeedback: () -> Void
 
     var body: some View {
         ContentUnavailableView {
             Label("No PDF Open", systemImage: "doc.richtext")
         } description: {
-            Text("Open a PDF to read, search and edit it.")
+            Text("Open a PDF to read, search, and edit it, or drop one here.")
         } actions: {
             Button("Open PDF…", action: choose)
                 .keyboardShortcut(.defaultAction)
+            Button("Send Feedback…", action: sendFeedback)
+                .accessibilityIdentifier("homeFeedbackButton")
         }
     }
 }
 
 #Preview {
-    StartView {}
+    StartView(choose: {}, sendFeedback: {})
 }
