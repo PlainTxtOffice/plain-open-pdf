@@ -29,20 +29,14 @@
 
 ## About
 
-PlainOpenPDF is a reader for PDF files.
-Open a document from your file manager or the command line and start reading
-right away: pages render as you reach them instead of waiting for the whole
-file. To edit, redact a region, replace a line of text,
-reorder pages, and save the result back over the original.
+PlainOpenPDF is a completely open source reader and editor for PDF files.
+It was designed for efficiency while still having essential tools for editing.
+Pages render as you reach them instead of waiting for the whole
+file. It allows you to view and edit your PDF files quickly and intuitively.
 
-The program is open source from the PDF engine up. It opens, searches,
-renders, edits, and saves PDFs with its own PDF engine, and it recognizes the
-text of scanned pages with its own OCR engine and a model trained for it on
-generated pages. Both engines are written in Rust, are in this repository (the
-[PDF engine](platform/windows/plain_open_pdf_engine) and the
-[OCR engine](platform/windows/plain_ocr_engine)), and are under the MIT
-License with the rest of the code. The program does not connect to the
-internet.
+The program is open source, including the document and text recognition engines.
+Both the [PDF engine](platform/windows/plain_open_pdf_engine) and the
+[OCR engine](platform/windows/plain_ocr_engine) are written in Rust.
 
 ## Features
 
@@ -53,7 +47,7 @@ internet.
 - On Windows, drop a PDF onto the window and resume on your last page the next
   time you open it
 - Zoom to actual size, fit width, fit page, or with `Ctrl` + mouse wheel
-- Search the whole document as you type and copy selectable text
+- Search the whole document as you type
 - On Windows, select text across pages and copy it in reading order
 - On Windows, expand or collapse all bookmarks, adjust the spacing between
   thumbnails, and right-click a thumbnail to delete a page
@@ -61,8 +55,8 @@ internet.
 - Insert blank pages, reorder, rotate, or delete pages, and edit bookmarks
 - Edit document metadata and keep plain-text notes stored inside the PDF
 - Make scanned pages searchable with built-in text recognition (OCR) for
-  English, on one page or the whole document, with nothing to install
-- Save in place, save a copy, rename the file, or print all or part of it
+  English
+- Rename PDF files directly in the app
 - Remember passwords for encrypted PDFs using Windows protection
 
 ## App Screenshot
@@ -70,17 +64,9 @@ internet.
 <!-- rumdl-disable MD033 -->
 <p align="center">
   <a href="platform/windows/assets/screenshots/plain-open-pdf-main-window.png">
-    <img src="platform/windows/assets/screenshots/plain-open-pdf-main-window.png" alt="PlainOpenPDF main window on Windows, with bookmarks on the left, a sample report in the center, and page thumbnails on the right" width="640">
+    <img src="platform/windows/assets/screenshots/plain-open-pdf-main-window.png" alt="PlainOpenPDF on Windows showing the Plain Text Office annual report between a bookmark list and page thumbnails" width="640">
   </a>
 </p>
-<p align="center">The main window with bookmarks and thumbnails.</p>
-
-<p align="center">
-  <a href="platform/windows/assets/screenshots/plain-open-pdf-text-recognition.png">
-    <img src="platform/windows/assets/screenshots/plain-open-pdf-text-recognition.png" alt="PlainOpenPDF on Windows showing a scanned page, with the text it recognized listed in the pane below the page" width="640">
-  </a>
-</p>
-<p align="center">A scanned page, with the text recognized from it below.</p>
 <!-- rumdl-enable MD033 -->
 
 ## Download
@@ -106,24 +92,14 @@ troubleshooting.
 
 Send bug reports and feature requests to
 [feedback@plaintxtoffice.com](mailto:feedback@plaintxtoffice.com), through the
-[contact page](https://plaintxtoffice.com/contact/), or in
-[GitHub Issues](https://github.com/PlainTxtOffice/plain-open-pdf/issues). In the
-app, `Help > Send Feedback...` drafts the email in your email app (to
-<support@plaintxtoffice.com> in version 1.1.1 and earlier) with your app version
-and Windows version filled in, or opens the contact page. If PlainOpenPDF
-showed its crash dialog, include the log file it names.
+[feedback form](https://plaintxtoffice.com/feedback/), or in
+[GitHub Issues](https://github.com/PlainTxtOffice/plain-open-pdf/issues). On
+Windows, choose `Help > Send Feedback...` in the app.
 
 ## License
 
-PlainOpenPDF's original code is licensed under the [MIT License](LICENSE).
+The [MIT License](LICENSE) covers PlainOpenPDF's original code, including our
+PDF and OCR engines. It also covers the
+[OCR model we trained](platform/windows/plain_ocr_engine/README.md#the-built-in-model).
 
-PlainOpenPDF reads, renders, and edits PDFs with our own MIT-licensed PDF
-engine, and no longer uses PyMuPDF or MuPDF on any platform. It
-recognizes text with our own MIT-licensed OCR engine and a model we trained
-ourselves; see the
-[model notes](platform/windows/plain_ocr_engine/README.md#the-built-in-model).
-
-Third-party dependencies, such as Qt and PySide6 in the Windows app, retain
-their own licenses. This repository's MIT license does not replace those
-terms; distributing a build requires compliance with the licenses of the
-dependencies it includes.
+[Windows licensing details](platform/windows/README.md#licensing)

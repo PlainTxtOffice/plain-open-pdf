@@ -75,3 +75,16 @@ boundaries, alongside the behavioral regression tests.
 Pytest isolates temporary files and its cache by project and process account
 through `conftest.py`. Run it without a fixed `--basetemp` so Windows user
 and sandbox accounts do not share permission-sensitive test directories.
+
+## Licensing
+
+The Windows app uses [Qt](https://doc.qt.io/qt-6/licensing.html) and
+[PySide6](https://pypi.org/project/PySide6/). Each library keeps its own
+license. If you redistribute a Windows build, check the terms for the versions
+and modules it includes.
+
+If you distribute Qt under the GNU Lesser General Public License (LGPL), see
+[Qt's distribution guidance][lgpl] for the required notices, license texts,
+access to the matching source code, and how to let users replace the libraries.
+
+[lgpl]: https://www.qt.io/development/open-source-lgpl-obligations
