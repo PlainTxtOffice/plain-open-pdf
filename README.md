@@ -13,8 +13,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest"><img src="https://img.shields.io/github/v/release/PlainTxtOffice/plain-open-pdf?label=release" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-informational" alt="License: MIT"></a>
+  <a href="https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest"><img src="https://img.shields.io/github/v/release/PlainTxtOffice/plain-open-pdf?label=release&amp;color=0078D4" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-750014" alt="License: MIT"></a>
   <a href="#download"><img src="https://img.shields.io/badge/platforms-Windows%20%7C%20iPad%20%7C%20Android-informational" alt="Platforms: Windows, iPad, Android tablets"></a>
 </p>
 
@@ -74,7 +74,7 @@ Both the [PDF engine](platform/windows/plain_open_pdf_engine) and the
 | Platform | Download | Notes |
 | --- | --- | --- |
 | Windows (installer) | [plain-open-pdf-setup.exe](https://github.com/PlainTxtOffice/plain-open-pdf/releases/latest/download/plain-open-pdf-setup.exe) | Signed by Plain Text Office LLC for Windows x64. |
-| Windows (Microsoft Store) | [Microsoft Store](https://apps.microsoft.com/detail/9N1PDPPM3CXL) | A one-time purchase of the same program, updated by the Store. |
+| Windows (Microsoft Store) | [Microsoft Store](https://apps.microsoft.com/detail/9N1PDPPM3CXL) | A one-time purchase to support PlainTxtOffice's open source publishing. Provides automatic updates. |
 | iPad | [App Store](https://apps.apple.com/app/id6844919486) | PlainOpenPDF for iPad, a one-time purchase. A reader with search, notes saved inside the PDF, and text recognition; page editing and redaction are not on iPad yet. |
 | Android tablets | [Google Play](https://play.google.com/store/apps/details?id=com.plaintxtoffice.plainopenpdf) | PlainOpenPDF for Android tablets, a one-time purchase. The same reader as on iPad; page editing and redaction are not on tablets yet. |
 
