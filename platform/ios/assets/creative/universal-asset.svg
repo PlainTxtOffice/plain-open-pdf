@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="5244" height="2950" viewBox="0 0 5244 2950">
+  <title>PlainOpenPDF App Store header and search results</title>
+  <rect x="0" y="0" width="5244" height="2950" rx="0" fill="#A9142B"/>
+  <g id="margins" opacity="0.14">
+    <g transform="translate(390 1120)">
+      <circle cx="-140" cy="-120" r="510" stroke="#FFCCD3" stroke-width="160" fill="none"/><path d="M230 250L693 713" fill="none" stroke="#FFCCD3" stroke-width="160" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g transform="translate(4854 1830)">
+      <circle cx="-140" cy="-120" r="510" stroke="#FFCCD3" stroke-width="160" fill="none"/><path d="M230 250L693 713" fill="none" stroke="#FFCCD3" stroke-width="160" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </g>
+  <!-- Apple universal art safe area spans x 1921 to 3323 and y 660 to 1622. -->
+  <g id="artwork" transform="translate(2622 1141)">
+    <path d="M-200 -368H38L149 -258V23H-200Z" fill="#FFFFFF"/>
+    <path d="M38 -368V-258H149" fill="none" stroke="#A9142B" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M-129 -215H-30M-129 -143H-66M-129 -71H-65" fill="none" stroke="#A9142B" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="100" cy="-99" r="108" fill="#A9142B"/>
+    <circle cx="100" cy="-99" r="81" fill="#FFFFFF"/>
+    <circle cx="100" cy="-99" r="60" fill="#A9142B"/>
+    <path d="M161 -42L263 51" fill="none" stroke="#FFFFFF" stroke-width="31" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="0" y="210" text-anchor="middle" font-family="Arial" font-size="154" font-weight="700" fill="#FFFFFF">PlainOpenPDF</text>
+    <text x="0" y="366" text-anchor="middle" font-family="Arial" font-size="88" font-weight="400" fill="#FFCCD3">Read and search PDFs</text>
+  </g>
+</svg>

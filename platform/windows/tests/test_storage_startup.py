@@ -224,6 +224,26 @@ def test_portable_build_leaves_the_installed_user_folder_alone(storage_paths):
     assert not paths.USER_DATA_DIR.exists()
 
 
+def test_dev_never_adopts_or_falls_back_to_release_folders(storage_paths, monkeypatch):
+    from plain_open_pdf.config import edition
+
+    monkeypatch.setattr(edition, "current", edition.development("0123456789"))
+    monkeypatch.setattr(startup, "is_writable_dir", lambda path: False)
+    installed = paths.USER_DATA_DIR
+    legacy = installed.with_name("open-pdf")
+    legacy.mkdir(parents=True)
+    (legacy / "keep.txt").write_text("personal")
+    startup.prepare_storage()
+
+    assert paths.STORAGE_MODE == "dev"
+    assert paths.ROOT_DIR == installed.with_name("plain-open-pdf-dev")
+    assert paths.LOGS_DIR == paths.ROOT_DIR / "logs"
+    assert paths.DATA_DIR == paths.ROOT_DIR / "data"
+    assert startup.pre_rename_storage_root() is None
+    assert not installed.exists()
+    assert (legacy / "keep.txt").read_text() == "personal"
+
+
 def test_importing_compiled_paths_does_not_write(tmp_path, monkeypatch):
     def unexpected(*args, **kwargs):
         raise AssertionError("Path import must not create or move folders")

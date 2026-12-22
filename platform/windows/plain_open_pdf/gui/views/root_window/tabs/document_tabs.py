@@ -7,18 +7,22 @@ from typing import TYPE_CHECKING, Protocol, cast
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import QMainWindow, QTabBar, QToolBar
 
+from plain_open_pdf.config import edition
 from plain_open_pdf.gui.models.document_session import DocumentSession
-from plain_open_pdf.gui.models.window_state import OcrState, SearchState
+from plain_open_pdf.gui.models.window_state import OcrState
 
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from PySide6.QtCore import QTimer
     from PySide6.QtGui import QAction, QWheelEvent
     from PySide6.QtWidgets import QLineEdit, QWidget
 
     from plain_open_pdf.application.document.session import PdfDocument
+    from plain_open_pdf.gui.models.document_session import TabView
     from plain_open_pdf.gui.models.window_state import (
         RenderGenerations,
+        SearchState,
         SyncGuards,
     )
 
@@ -48,6 +52,7 @@ class _DocumentTabsHost(Protocol):
     """Describe the main-window API required by DocumentTabsMixin."""
 
     _document: PdfDocument
+    _tab_view: TabView
     _tab_sessions: list[DocumentSession]
     _active_tab_index: int
     _search: SearchState
@@ -56,20 +61,22 @@ class _DocumentTabsHost(Protocol):
     _sync: SyncGuards
     _search_bar: QWidget
     _search_input: QLineEdit
+    _search_debounce_timer: QTimer
     _single_page_view_enabled: bool
     _single_page_view_action: QAction
     _document_tabs: DocumentTabBar
+    _document_tabs_toolbar: QToolBar
 
     def _persist_pane_visibility_settings(self) -> None: ...
-    _document_tabs_toolbar: QToolBar
 
     def _new_document_reader(self) -> PdfDocument: ...
     def _close_reader(self, document: PdfDocument) -> None: ...
-    def _reset_render_request_scope(self) -> None: ...
-    def _clear_page_labels(self) -> None: ...
-    def _populate_bookmarks(self) -> None: ...
-    def _populate_thumbnails(self) -> None: ...
-    def _refresh_document_view(self, *, scroll_to_page: bool) -> None: ...
+    def _new_tab_view(self) -> TabView: ...
+    def _bind_tab_view(self, view: TabView) -> None: ...
+    def _unbind_tab_view(self) -> None: ...
+    def _show_tab_view(self) -> None: ...
+    def _remove_tab_view(self, view: TabView) -> None: ...
+    def _cancel_pending_renders(self) -> None: ...
     def _confirm_unsaved_changes(self) -> bool: ...
     def _open_document(self, path: Path) -> bool: ...
     # Positional-only: Qt declares setWindowTitle with an unnamed
@@ -96,8 +103,6 @@ class _DocumentTabsHost(Protocol):
     def _activate_document_tab(self, index: int) -> None: ...
 
     def _append_empty_tab(self) -> int: ...
-
-    def _capture_active_tab_session(self) -> DocumentSession: ...
 
     def _close_document_tab(self, index: int) -> None: ...
 
@@ -136,6 +141,8 @@ class _DocumentTabsHost(Protocol):
     def _store_active_tab_session(self) -> None: ...
 
     def _sync_active_tab_caption(self) -> None: ...
+
+    def _has_duplicate_filename(self, path: Path) -> bool: ...
 
     def _tab_title_for_session(
         self,
@@ -182,65 +189,52 @@ class DocumentTabsMixin:
 
     def _initialize_document_tabs(self: _DocumentTabsHost) -> None:
         """Seed the shell with one empty tab session."""
-        initial_session = self._capture_active_tab_session()
+        initial_session = DocumentSession(
+            view=self._tab_view,
+            document=self._document,
+            search=self._search,
+        )
         self._tab_sessions = [initial_session]
         self._active_tab_index = 0
         self._document_tabs.addTab(self._tab_title_for_session(initial_session))
         self._document_tabs.setCurrentIndex(0)
         self._sync_active_tab_caption()
 
-    def _capture_active_tab_session(self: _DocumentTabsHost) -> DocumentSession:
-        """Snapshot the active document state before leaving a tab."""
-        return DocumentSession(
-            document=self._document,
-            search_matches=list(self._search.matches),
-            search_match_index=self._search.match_index,
-            search_rectangles_by_page=dict(self._search.rectangles_by_page),
-            last_search_query=self._search.last_query,
-            search_bar_visible=not self._search_bar.isHidden(),
-            search_text=self._search_input.text(),
-            single_page_view_enabled=self._single_page_view_enabled,
-        )
-
     def _store_active_tab_session(self: _DocumentTabsHost) -> None:
-        """Persist the active tab's session before switching away from it."""
+        """Remember the shared controls before leaving a tab."""
         if 0 <= self._active_tab_index < len(self._tab_sessions):
-            self._tab_sessions[self._active_tab_index] = (
-                self._capture_active_tab_session()
-            )
+            session = self._tab_sessions[self._active_tab_index]
+            session.search_bar_visible = not self._search_bar.isHidden()
+            session.search_text = self._search_input.text()
+            session.search_pending = self._search_debounce_timer.isActive()
+            session.single_page_view_enabled = self._single_page_view_enabled
 
     def _restore_active_tab_session(
         self: _DocumentTabsHost,
         session: DocumentSession,
     ) -> None:
-        """Load one tab session into the shared viewer surface."""
-        self._document = session.document
-        self._single_page_view_enabled = session.single_page_view_enabled
-        self._search = SearchState(
-            matches=list(session.search_matches),
-            match_index=session.search_match_index,
-            rectangles_by_page=dict(session.search_rectangles_by_page),
-            last_query=session.last_search_query,
-        )
+        """Activate an existing view and refresh the shared window controls."""
+        self._unbind_tab_view()
         self._retire_async_generations()
-        self._clear_page_labels()
+        self._document = session.document
+        self._bind_tab_view(session.view)
+        self._single_page_view_enabled = session.single_page_view_enabled
+        self._search = session.search
 
-        search_input_blocker = QSignalBlocker(self._search_input)
-        self._search_input.setText(session.search_text)
-        del search_input_blocker
+        with QSignalBlocker(self._search_input):
+            self._search_input.setText(session.search_text)
 
         self._set_search_bar_visible(
             visible=session.search_bar_visible
             and self._document.has_document(),
         )
-        action_blocker = QSignalBlocker(self._single_page_view_action)
-        self._single_page_view_action.setChecked(
-            self._single_page_view_enabled,
-        )
-        del action_blocker
-        self._populate_bookmarks()
-        self._populate_thumbnails()
-        self._refresh_document_view(scroll_to_page=True)
+        if session.search_pending:
+            self._search_debounce_timer.start()
+        with QSignalBlocker(self._single_page_view_action):
+            self._single_page_view_action.setChecked(
+                self._single_page_view_enabled,
+            )
+        self._show_tab_view()
 
     def _retire_async_generations(self: _DocumentTabsHost) -> None:
         """Invalidate background results produced for another tab session."""
@@ -248,7 +242,7 @@ class DocumentTabsMixin:
         self._generations.search = self._next_generation_token()
         self._generations.thumbnail = self._next_generation_token()
         self._generations.render = self._next_generation_token()
-        self._reset_render_request_scope()
+        self._cancel_pending_renders()
         self._ocr = OcrState()
 
     def _next_generation_token(self: _DocumentTabsHost) -> int:
@@ -314,13 +308,14 @@ class DocumentTabsMixin:
             return
 
         self._close_reader(self._document)
-        self._tab_sessions.pop(index)
+        closed = self._tab_sessions.pop(index)
 
         self._sync.switching_document_tabs = True
         try:
             self._document_tabs.removeTab(index)
             if not self._tab_sessions:
                 blank_session = DocumentSession(
+                    view=self._new_tab_view(),
                     document=self._new_document_reader(),
                 )
                 self._tab_sessions.append(blank_session)
@@ -337,6 +332,7 @@ class DocumentTabsMixin:
 
         self._active_tab_index = next_index
         self._restore_active_tab_session(self._tab_sessions[next_index])
+        self._remove_tab_view(closed.view)
 
     def _close_current_tab(self: _DocumentTabsHost) -> None:
         """Close the currently selected tab from the File menu."""
@@ -346,22 +342,25 @@ class DocumentTabsMixin:
 
         self._close_document_tab(current_index)
 
+    def _has_duplicate_filename(self: _DocumentTabsHost, path: Path) -> bool:
+        """Return whether more than one open PDF has this filename."""
+        matches = sum(
+            1
+            for session in self._tab_sessions
+            if session.document.source_path is not None
+            and session.document.source_path.name == path.name
+        )
+        return matches > 1
+
     def _tab_title_for_session(
         self: _DocumentTabsHost,
         session: DocumentSession,
     ) -> str:
         """Return the label shown for one document tab."""
-        source_path = session.document.source_path
-        base_title = source_path.name if source_path is not None else "Start"
-        if source_path is not None:
-            duplicate_count = sum(
-                1
-                for tab_session in self._tab_sessions
-                if tab_session.document.source_path is not None
-                and tab_session.document.source_path.name == source_path.name
-            )
-            if duplicate_count > 1:
-                base_title = str(source_path)
+        path = session.document.source_path
+        base_title = path.name if path is not None else "Start"
+        if path is not None and self._has_duplicate_filename(path):
+            base_title = str(path)
         if session.document.is_dirty():
             return f"* {base_title}"
 
@@ -370,10 +369,7 @@ class DocumentTabsMixin:
     def _sync_active_tab_caption(self: _DocumentTabsHost) -> None:
         """Refresh all tab captions and the top-level window title.
 
-        - Reads live state directly; the active tab's stored session shares
-          its document object with ``self._document``, so no per-refresh
-          session capture is needed. Session persistence happens explicitly
-          via :meth:`_store_active_tab_session` on tab switch/move/close.
+        Each session owns its document throughout the tab's lifetime.
         """
         for index, session in enumerate(self._tab_sessions):
             self._document_tabs.setTabText(
@@ -394,12 +390,12 @@ class DocumentTabsMixin:
         """Reflect the active tab in the top-level window title."""
         source_path = self._document.source_path
         if source_path is None:
-            self.setWindowTitle("PlainOpenPDF")
+            self.setWindowTitle(edition.current.title)
             return
 
         dirty_prefix = "* " if self._document.is_dirty() else ""
         self.setWindowTitle(
-            f"PlainOpenPDF - {dirty_prefix}{source_path.name}",
+            f"{edition.current.title} - {dirty_prefix}{source_path.name}",
         )
 
     @staticmethod
@@ -425,6 +421,7 @@ class DocumentTabsMixin:
     def _append_empty_tab(self: _DocumentTabsHost) -> int:
         """Create a new blank tab session and return its index."""
         blank_session = DocumentSession(
+            view=self._new_tab_view(),
             document=self._new_document_reader(),
         )
         self._tab_sessions.append(blank_session)
@@ -441,7 +438,6 @@ class DocumentTabsMixin:
 
         created_tab_index: int | None = None
         if self._document.has_document():
-            self._store_active_tab_session()
             new_index = self._append_empty_tab()
             self._activate_document_tab(new_index)
             created_tab_index = new_index

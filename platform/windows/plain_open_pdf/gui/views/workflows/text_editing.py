@@ -23,6 +23,7 @@ if TYPE_CHECKING:
         PdfRedactionReport,
         PdfTextSpan,
     )
+    from plain_open_pdf.gui.models.document_session import TabView
     from plain_open_pdf.gui.models.window_state import SyncGuards
 
 
@@ -69,6 +70,7 @@ class _TextEditingHost(Protocol):
     """Describe the window operations required by this workflow."""
 
     _document: PdfDocument
+    _tab_view: TabView
 
     _page_labels: list[QLabel]
 
@@ -138,6 +140,10 @@ class TextEditingMixin:
     ) -> None:
         """Redact the current page-overlay word selection from the PDF."""
         if not self._document.has_document():
+            return
+
+        if self._tab_view.selection.spans_pages():
+            self._show_error("Select text on just one page to remove content.")
             return
 
         redaction_target = self._resolve_redaction_target(
@@ -223,6 +229,10 @@ class TextEditingMixin:
     ) -> None:
         """Rewrite the text span the current page selection covers."""
         if not self._document.has_document():
+            return
+
+        if self._tab_view.selection.spans_pages():
+            self._show_error("Select text on just one page to replace it.")
             return
 
         target = self._resolve_redaction_target(

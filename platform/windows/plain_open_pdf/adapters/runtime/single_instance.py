@@ -20,6 +20,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 _HEADER_SIZE = 4
 _MAX_MESSAGE_SIZE = 1024 * 1024
+_RECEIVED = b"1"
+_RECEIPT_TIMEOUT_MS = 10_000
 #: How often a launch held back by an open dialog is tried again.
 _HELD_LAUNCH_RETRY_MS = 250
 
@@ -81,7 +83,20 @@ class SingleInstanceCoordinator(QObject):
         frame = len(payload).to_bytes(_HEADER_SIZE, "big") + payload
         socket.write(frame)
         socket.flush()
-        socket.waitForBytesWritten(200)
+        # On Windows, a successful write can still be lost when the sender
+        # exits before the busy viewer has read its pipe. Keep the forwarding
+        # process alive until the viewer receives the frame. A loopback call
+        # on the listener's own thread cannot wait for its own event loop.
+        if self._server is None:
+            if not socket.bytesAvailable():
+                socket.waitForReadyRead(_RECEIPT_TIMEOUT_MS)
+            receipt = socket.read(1) if socket.bytesAvailable() else b""
+            if receipt != _RECEIVED:
+                # An older viewer might have opened the file without replying.
+                # Never retry an ambiguous delivery or start a second viewer.
+                logger.warning("The open window did not confirm the launch.")
+        else:
+            socket.waitForBytesWritten(200)
         socket.disconnectFromServer()
         socket.waitForDisconnected(200)
         socket.close()
@@ -139,6 +154,10 @@ class SingleInstanceCoordinator(QObject):
                 return
             payload = bytes(buffer[_HEADER_SIZE:frame_size])
             del buffer[:frame_size]
+            # A file can wait behind a modal dialog. Acknowledge its receipt
+            # before opening it or doing any expensive work on the GUI thread.
+            socket.write(_RECEIVED)
+            socket.flush()
             self._handle_launch_message(payload)
 
     def _finalize_connection(self, socket: QLocalSocket) -> None:
@@ -190,7 +209,7 @@ def _encode_launch_message(pdf_path: Path | None) -> bytes:
 def _decode_launch_message(payload: bytes) -> Mapping[str, object] | None:
     try:
         message = json.loads(payload.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
+    except UnicodeDecodeError, json.JSONDecodeError:
         logger.exception("Discarded malformed launch message")
         return None
     return message if isinstance(message, dict) else None

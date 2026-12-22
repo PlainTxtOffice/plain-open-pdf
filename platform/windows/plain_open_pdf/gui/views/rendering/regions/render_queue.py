@@ -163,6 +163,7 @@ class _PageRegionQueueHost(Protocol):
         request_token: int,
         rendered: RenderedRegion,
     ) -> None: ...
+    def _update_page_preview(self, page_index: int, image: QImage) -> None: ...
     def _apply_base_render(
         self,
         generation: int,
@@ -552,22 +553,24 @@ class PageRegionQueueMixin:
         request_token: int,
         image: QImage,
     ) -> None:
-        """Show a blurry whole-page render under the page's region.
-
-        - The image is stretched to the label's page area by giving it a
-          matching pixel ratio; the label keeps its size.
-        - Dropped when the label already holds an image with at least
-          as many pixels, and when the page's render failed meanwhile.
-        - During a zoom gesture the image joins the ones the gesture
-          resizes on every step.
-        """
+        """Show a blurry whole-page render under the page's region."""
         self._retire_pending_base_render(generation, page_index, request_token)
         if generation != self._generations.render:
             return
 
-        if page_index not in self._desired_page_indexes:
-            return
+        if page_index in self._desired_page_indexes:
+            self._update_page_preview(page_index, image)
 
+    def _update_page_preview(
+        self: _PageRegionQueueHost,
+        page_index: int,
+        image: QImage,
+    ) -> None:
+        """Fit a better preview to the current page without resizing it.
+
+        A base image or late whole-page render can improve the preview
+        during a wheel gesture. The final render still runs at settle.
+        """
         page_surface = self._page_surface(page_index)
         if page_surface is None or page_index in self._failed_page_indexes:
             return

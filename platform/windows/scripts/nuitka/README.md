@@ -2,9 +2,11 @@
 
 | Interface | Format | Script | Entrypoint and output | Download filename | Release status |
 | --- | --- | --- | --- | --- | --- |
-| GUI | Standalone | `standalone.ps1` | `plain_open_pdf/main.py` → `build/standalone/main.dist/plain-open-pdf.exe` | None | Installer and Store input |
+| GUI | Standalone | `standalone.ps1` | `plain_open_pdf/main.py` → `build/standalone/main.dist/plain-open-pdf.exe` | None | Unsigned for Store and tests, signed with `-Sign` for GitHub |
+| GUI | Microsoft Store | `../msix/build_msix.ps1` | Release `main.dist` → `build/msix/plain-open-pdf-<version>.msix` | None | Unsigned Store upload |
 | GUI | Installer | `../advanced_installer/build_installer.ps1 -Sign` | Release `main.dist` → `build/installer/plain-open-pdf-<version>-setup.exe` | `plain-open-pdf-setup.exe` | Signed Windows download |
 | GUI | Debug | `standalone-debug.ps1` | `plain_open_pdf/main.py` → `build/standalone-debug/main.dist/plain-open-pdf-debug.exe` | None | Local troubleshooting only |
+| GUI | Dev | `dev.ps1` | `plain_open_pdf/dev.py` → `build/dev/dev.dist/plain-open-pdf-dev.exe` | None | Local side-by-side testing |
 
 Plain Open PDF ships one desktop interface; there is no separate CLI download.
 Local installer names follow the version in `pyproject.toml`. Standalone
@@ -33,10 +35,11 @@ in Open With and Task Manager.
 The title is PlainOpenPDF, without spaces. Each variant writes
 `build/nuitka-<variant>-report-<tag>.xml` and retains
 `nuitka-<variant>-build.log` in its selected output directory, including both
-stdout and stderr. The tag is `test` without `-Sign` and the application
-version with it, so a test build never replaces a distribution build's report;
-`scripts/clean_builds.ps1` keeps the versioned reports of the current and the
-previous version.
+stdout and stderr. Unsigned builds use the report tag `test`, including
+the standalone build used for the Store. A later unsigned build of the same
+variant replaces that report. A signed GitHub build uses the application
+version as its report tag. Record the tested commit and file hashes before
+rebuilding.
 
 ## Options and storage
 
@@ -55,12 +58,44 @@ previous version.
   refused during a reset.
 - `-UseCurrentDefaultPaths` is rejected: there is no bundled defaults file.
 
-Both standalone variants share `%LOCALAPPDATA%/plain-open-pdf`. Separate build
-folders do not isolate application settings.
+The release and debug variants share `%LOCALAPPDATA%/plain-open-pdf`. Separate
+build folders do not isolate application settings.
 
 The debug launcher opens a console alongside the GUI. It does not enable the
 compiler's `--debug` option or change application logging levels. Run its
 executable from a terminal when startup output must remain visible after exit.
+
+## PlainOpenPDF Dev
+
+On the development PC, close only **PlainOpenPDF Dev**, commit the Windows
+build inputs and run this command from `platform/windows/` in PowerShell 7.
+
+```powershell
+./scripts/dev/refresh.ps1
+```
+
+The command requests scheduling advice, then uses the local build queue and
+capacity guard for one unsigned Nuitka build. It requires the Windows build
+tools and the owner's local Windows Dev and Codex Advisor tools. After the
+build it tests a staged copy offscreen, checks its files and refreshes the
+per-user installation. A running Dev app or an unexpected file in a previous
+installation blocks replacement. The Store edition can remain open.
+
+- Start **PlainOpenPDF Dev** from the Start menu. The blue DEV icon, title
+  and About dialog distinguish it from the Store edition. The title and
+  About dialog include the Git revision and UTC build time.
+- The program stays at
+  `%LOCALAPPDATA%\Plain Text Office\PlainOpenPDF Dev\plain-open-pdf-dev.exe`.
+  Updates preserve its settings, reading positions, remembered PDF passwords,
+  OCR cache and logs under `%LOCALAPPDATA%\plain-open-pdf-dev`.
+- Both editions can run at once. Another Dev launch goes to the Dev window.
+  Editing the same PDF in both windows still affects the same file.
+- In File Explorer, use **Open with** to try a PDF in Dev. To change the
+  default, open **Settings > Apps > Default apps**, search for `.pdf` and
+  choose **PlainOpenPDF Dev** or **PlainOpenPDF**. Refreshing Dev preserves
+  the choice. The script registers only the Dev handler for this user.
+- Regenerate the blue Windows icon with `./scripts/dev/make_icon.ps1` after
+  regenerating the rounded master artwork. This step requires ImageMagick.
 
 ## Commercial detection and signing
 
@@ -75,9 +110,10 @@ not encrypted.
 Constant protection uses your own salt when `NUITKA_DATA_HIDING_SALT` is set
 (in the session or as a user environment variable): at least 16 letters and
 digits. The salt is a secret. The scripts replace it with `***` in the build
-output and the build log, but a Nuitka crash report can still contain it, so
-never share one unread. A build with `-Sign` stops without the salt; other
-builds warn and use Nuitka's default. Set it once with:
+output and the build log. Generated compiler files and crash reports can
+contain it or other environment values. Keep those files private.
+Unsigned builds can fall back to Nuitka's default salt. Stop before
+distribution if the configured salt is missing. Set it once with:
 
 ```powershell
 [Environment]::SetEnvironmentVariable('NUITKA_DATA_HIDING_SALT', [guid]::NewGuid().ToString('N'), 'User')
@@ -92,22 +128,25 @@ fonts remain ordinary files, and no build bundles the portable marker.
 Traceback encryption is disabled until a key-management process is chosen.
 Existing private `.key` files remain excluded from Git and release payloads.
 
-Builds are unsigned unless you pass `-Sign`, because every signed file is a
-metered cloud signing. Build and test unsigned, then make the distribution
-build:
+### Release signing
 
-```powershell
-./scripts/nuitka/standalone.ps1 -Sign
-```
+Build with Nuitka Commercial and protection enabled for both release
+channels. Keep third-party signatures intact. Both routes use the same
+output directory by default. When preparing both, finish and verify the
+unsigned Store package before building the signed GitHub files.
 
-Signing uses Microsoft Artifact Signing, which keeps the certificate at
-Microsoft: there is no thumbprint and nothing in the Windows certificate
-store. A build without `-Sign` prints one unsigned warning, whatever the
-machine has configured. With `-Sign`, the scripts check Nuitka Commercial, the
-signing tools and the Azure sign-in before the compile and stop when one is
-missing, and after the compile they stop unless the executable carries a
-valid, timestamped signature from Plain Text Office LLC. The debug build is
-never signed and has no `-Sign` switch.
+- **Microsoft Store** — Run `standalone.ps1` without `-Sign`. Verify
+  `NotSigned` for `plain-open-pdf.exe` and `plain_open_pdf_engine.pyd`.
+  Run [build_msix.ps1](../msix/build_msix.ps1) with the product's Partner
+  Center identity. Verify that the MSIX is unsigned and the packaged
+  files match the tested folder. Never sign a Store upload. Microsoft
+  signs the package for distribution.
+- **GitHub Releases** — Get approval for the exact commit, version, files
+  and three metered signatures. Run `./scripts/nuitka/standalone.ps1 -Sign`.
+  The script signs the native PDF engine and the viewer. Verify both
+  before building the [installer](../advanced_installer/README.md) with
+  `-Sign`. Setup receives the third signature. Check for a valid timestamp
+  and Plain Text Office LLC as publisher on each file.
 
 The one-time machine setup (the Artifact Signing Client Tools, the settings
 file named by `ARTIFACT_SIGNING_METADATA`, and `az login`) is in
@@ -120,16 +159,8 @@ files here are the same in every Plain Text Office app; keep them unchanged:
   with Artifact Signing.
 - `artifact-signtool.cmd` starts that script for Nuitka's `signtool` plugin.
 
-The scripts never enable deep DLL signing.
-
-Nuitka signs only the executable it creates. A signed release build therefore
-also signs the PDF engine module, `plain_open_pdf_engine.pyd`:
-`standalone.ps1` passes `-Sign` to
-`scripts/engine/build.ps1`, which signs the module before Nuitka bundles it.
-The debug build and development runs of the engine script leave it unsigned.
-The other bundled DLLs keep their own publishers' signatures. A signed release
-build uses two metered cloud signings, one for the module and one for the
-executable.
+Leave signing off for Dev, debug and test builds. If a signing step fails,
+stop and request fresh approval before retrying.
 
 The Windows build reads PDFs with the project's own MIT-licensed engine and
 bundles no PyMuPDF or MuPDF files; see the repository README's license section.

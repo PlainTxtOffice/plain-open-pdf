@@ -7,6 +7,7 @@ from pathlib import Path
 from threading import Lock
 from typing import TYPE_CHECKING
 
+from PySide6 import QtGui
 from PySide6.QtCore import (
     QEvent,
     QObject,
@@ -36,6 +37,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QSlider,
     QSpinBox,
     QSplitter,
     QStackedWidget,
@@ -44,7 +46,6 @@ from PySide6.QtWidgets import (
     QTextEdit,
     QToolBar,
     QToolButton,
-    QTreeWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -62,13 +63,16 @@ from plain_open_pdf.domains.document.errors import (
     IncorrectPasswordError,
     PasswordRequiredError,
 )
+from plain_open_pdf.gui.models.document_session import TabView
 from plain_open_pdf.gui.models.window_state import (
+    MAX_THUMBNAIL_SPACING,
     OcrState,
     RenderGenerations,
     SearchState,
     SyncGuards,
 )
 from plain_open_pdf.gui.ocr.workflow import OcrWorkflowMixin
+from plain_open_pdf.gui.views.appearance import set_hint_text, set_initial_size
 from plain_open_pdf.gui.views.dialogs.continuous_page_dialog import (
     ask_continuous_page_options,
 )
@@ -84,6 +88,9 @@ from plain_open_pdf.gui.views.menus.help.about_plain_open_pdf import (
     show_about_plain_open_pdf_dialog,
 )
 from plain_open_pdf.gui.views.menus.toolbars import build_toolbar
+from plain_open_pdf.gui.views.rendering.document_selection import (
+    DocumentSelection,
+)
 from plain_open_pdf.gui.views.rendering.page_geometry import PageGeometryMixin
 from plain_open_pdf.gui.views.rendering.page_render_cache import (
     PageRenderCacheMixin,
@@ -114,6 +121,15 @@ from plain_open_pdf.gui.views.root_window.navigation.bookmarks import (
 )
 from plain_open_pdf.gui.views.root_window.navigation.view_panes import (
     ViewPaneMixin,
+)
+from plain_open_pdf.gui.views.root_window.panes.bookmark_pane import (
+    BookmarkPane,
+)
+from plain_open_pdf.gui.views.root_window.panes.edit_mode_bar import (
+    EditModeBar,
+)
+from plain_open_pdf.gui.views.root_window.panes.thumbnail_list import (
+    ThumbnailList,
 )
 from plain_open_pdf.gui.views.root_window.panes.thumbnails import (
     ThumbnailNavigationMixin,
@@ -298,8 +314,6 @@ class MainWindow(
         self._search_debounce_timer.timeout.connect(
             self._run_search,
         )
-        self._page_labels: list[QLabel] = []
-        self._visible_page_indexes: list[int] = []
         self._pending_zoom_scroll_restore: ZoomScrollRestore | None = None
         self._zoom_preview_gesture: ZoomPreviewGesture | None = None
         self._zoom_settle_timer = QTimer(self)
@@ -308,7 +322,6 @@ class MainWindow(
         self._zoom_settle_timer.timeout.connect(
             self._settle_zoom_preview,
         )
-        self._rendered_page_indexes: set[int] = set()
         self._pending_page_indexes: dict[int, int] = {}
         self._desired_page_indexes: set[int] = set()
         self._render_request_counter = 0
@@ -316,7 +329,6 @@ class MainWindow(
         self._render_scope_generation = 0
         self._render_scope_page_indexes: frozenset[int] = frozenset()
         self._initialize_region_state()
-        self._thumbnail_rendered_pages: set[int] = set()
         self._thumbnail_pending_pages: set[int] = set()
         self._thumbnail_rerender_timer = QTimer(self)
         self._thumbnail_rerender_timer.setSingleShot(True)
@@ -324,10 +336,8 @@ class MainWindow(
         self._thumbnail_rerender_timer.timeout.connect(
             self._rerender_thumbnails,
         )
-        self._words_loaded_pages: set[int] = set()
         self._page_top_offsets: list[int] = []
         self._page_bottom_offsets: list[int] = []
-        self._highlighted_page_index: int | None = None
         self._bookmark_item_by_page = {}
         self._bookmark_pages_sorted = []
         self._is_text_selection_mode = True
@@ -347,24 +357,17 @@ class MainWindow(
     def _initialize_region_state(self) -> None:
         """Initialize the bookkeeping for large pages rendered in part.
 
-        - `_sharp_regions` maps a page to the rectangle its region on
-          screen was rendered for; the rectangle is empty for a region
-          without scroll margins, which a wider one replaces.
         - `_pending_page_regions` maps a page to the region request still
           running: its token, its rectangle, and whether that includes
           the scroll margins.
         - `_pending_base_pages` maps a page to the token of the blurry
           whole-page request still running.
-        - `_region_page_indexes` names the pages whose label holds such
-          images, so they can be dropped far from the view.
         - `_failed_page_indexes` names the pages whose render failed
           since the pages were last laid out or zoomed. A large page in
           it shows its message and is not rendered again until then.
         """
-        self._sharp_regions: dict[int, QRect] = {}
         self._pending_page_regions: dict[int, tuple[int, QRect, bool]] = {}
         self._pending_base_pages: dict[int, int] = {}
-        self._region_page_indexes: set[int] = set()
         self._failed_page_indexes: set[int] = set()
 
     def _new_document_reader(self) -> PdfDocument:
@@ -373,8 +376,8 @@ class MainWindow(
 
     def _configure_window_shell(self) -> None:
         """Configure the top-level window frame."""
-        self.setWindowTitle("PlainOpenPDF")
-        self.resize(1100, 800)
+        self.setWindowTitle(APP_NAME)
+        set_initial_size(self, 1100, 800)
         self.setAcceptDrops(True)
 
     def _render_device_pixel_ratio(self) -> float:
@@ -387,41 +390,133 @@ class MainWindow(
 
         return max(screen.devicePixelRatio(), 1.0)
 
+    def _new_tab_view(self) -> TabView:
+        """Build one independently scrollable page area and thumbnail list."""
+        container = QWidget()
+        layout = QVBoxLayout(container)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(20)
+        layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        area = QScrollArea()
+        area.setWidget(container)
+        area.setWidgetResizable(True)
+        area.viewport().setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        area.viewport().installEventFilter(self)
+        self._document_stack.addWidget(area)
+        thumbnails = self._build_thumbnail_list()
+        self._thumbnail_stack.addWidget(thumbnails)
+        view = TabView(
+            area=area,
+            container=container,
+            layout=layout,
+            thumbnails=thumbnails,
+            pixel_ratio=self._render_device_pixel_ratio(),
+        )
+        view.selection = DocumentSelection(view, self._ensure_page_words_loaded)
+        return view
+
+    def _bind_tab_view(self, view: TabView) -> None:
+        """Point the window's rendering and navigation controls at one tab."""
+        pixel_ratio = self._render_device_pixel_ratio()
+        if view.pixel_ratio != pixel_ratio:
+            view.pixel_ratio = pixel_ratio
+            view.invalidate_page_images()
+        self._tab_view = view
+        self._document_scroll_area = view.area
+        self._document_container = view.container
+        self._document_layout = view.layout
+        self._page_labels = view.labels
+        self._visible_page_indexes = view.page_indexes
+        self._rendered_page_indexes = view.rendered_pages
+        self._region_page_indexes = view.region_pages
+        self._sharp_regions = view.sharp_regions
+        self._words_loaded_pages = view.words_loaded
+        self._highlighted_page_index = view.highlighted_page
+        self._thumbnail_list = view.thumbnails
+        self._thumbnail_rendered_pages = view.rendered_thumbnails
+        self._rebuild_page_geometry_cache()
+        self._tab_connections = (
+            view.area.verticalScrollBar().valueChanged.connect(
+                self._handle_document_scrolled,
+            ),
+            view.area.horizontalScrollBar().valueChanged.connect(
+                self._handle_document_scrolled,
+            ),
+            view.thumbnails.currentRowChanged.connect(
+                self._handle_thumbnail_selected,
+            ),
+            view.thumbnails.verticalScrollBar().valueChanged.connect(
+                self._handle_thumbnail_list_scrolled,
+            ),
+        )
+
+    def _unbind_tab_view(self) -> None:
+        """Stop the outgoing tab's controls from navigating its successor."""
+        for connection in self._tab_connections:
+            QObject.disconnect(connection)
+        self._clear_tab_selections()
+        view = self._tab_view
+        view.highlighted_page = self._highlighted_page_index
+        view.edit_mode = self._is_pdf_edit_mode
+        self._search_debounce_timer.stop()
+        self._thumbnail_pending_pages.clear()
+        self._trim_tab_thumbnails()
+        if self._thumbnail_rerender_timer.isActive():
+            self._thumbnail_rerender_timer.stop()
+            view.rendered_thumbnails.clear()
+        if self._zoom_preview_gesture is not None:
+            # A scaled preview still needs a sharp render when it returns.
+            self._cancel_zoom_preview()
+            view.invalidate_page_images()
+        self._cancel_pending_zoom_scroll_restore()
+        self._desired_page_indexes.clear()
+
+    def _show_tab_view(self) -> None:
+        """Resume the tab at its own scroll position, including page offsets."""
+        self._show_tab_bookmarks()
+        self._thumbnail_stack.setCurrentWidget(self._thumbnail_list)
+        if not self._document.has_document():
+            self._refresh_document_view(scroll_to_page=True)
+            return
+
+        previous = self._sync.scroll_position
+        self._sync.scroll_position = True
+        try:
+            self._document_stack.setCurrentWidget(self._document_scroll_area)
+        finally:
+            self._sync.scroll_position = previous
+        if self._tab_view.edit_mode != self._is_pdf_edit_mode:
+            self._apply_text_selection_mode()
+        self._sync_document_panels(scroll_to_page=False)
+        self._refresh_visible_thumbnails()
+
+    def _remove_tab_view(self, view: TabView) -> None:
+        """Release the closed tab's widgets and all their page images."""
+        self._document_stack.removeWidget(view.area)
+        self._thumbnail_stack.removeWidget(view.thumbnails)
+        view.area.deleteLater()
+        view.thumbnails.deleteLater()
+
     def _build_document_view(self) -> None:
-        """Build the central scrolling page surface."""
-        self._document_container = QWidget()
-        self._document_layout = QVBoxLayout()
-        self._document_layout.setContentsMargins(24, 24, 24, 24)
-        self._document_layout.setSpacing(20)
-        self._document_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        self._document_container.setLayout(self._document_layout)
-
-        self._document_scroll_area = QScrollArea()
-        self._document_scroll_area.setWidget(self._document_container)
-        self._document_scroll_area.setWidgetResizable(True)
-        self._document_scroll_area.viewport().setFocusPolicy(
-            Qt.FocusPolicy.StrongFocus,
-        )
-        self._document_scroll_area.viewport().installEventFilter(self)
-        self._document_scroll_area.verticalScrollBar().valueChanged.connect(
-            self._handle_document_scrolled,
-        )
-        # A large page shows a sharp image of its visible part only, so
-        # scrolling sideways can also bring unrendered parts into view.
-        self._document_scroll_area.horizontalScrollBar().valueChanged.connect(
-            self._handle_document_scrolled,
-        )
-
+        """Set up the home screen and stacks for the tab-owned views."""
         # The home screen sits beside the page area, not inside it: hiding
         # its button there moves the focus to a page and scrolls to it.
         self._empty_state = self._build_empty_state()
         self._document_stack = QStackedWidget()
         self._document_stack.addWidget(self._empty_state)
-        self._document_stack.addWidget(self._document_scroll_area)
+        self._thumbnail_stack = QStackedWidget()
+        self._bind_tab_view(self._new_tab_view())
         # Keeps the home screen text from limiting how narrow the page area
         # can get.
         self._document_stack.setMinimumSize(
             self._document_scroll_area.minimumSizeHint(),
+        )
+        self._edit_mode_bar = EditModeBar()
+        self._edit_mode_bar.read_button.clicked.connect(
+            self._set_browse_mouse_mode,
+        )
+        self._document_stack.currentChanged.connect(
+            self._update_mouse_mode_indicator,
         )
 
     def _build_empty_state(self) -> QWidget:
@@ -447,8 +542,8 @@ class MainWindow(
         layout.addStretch()
         return empty_state
 
-    def _build_side_panes(self) -> None:
-        """Build the page thumbnails and bookmarks panes."""
+    def _build_thumbnail_controls(self, scrollbar_width: int) -> QHBoxLayout:
+        """Keep page moves and the gap slider above the scrolling previews."""
         self._move_page_up_button = self._build_page_move_button(
             QStyle.StandardPixmap.SP_ArrowUp,
             "Move page up",
@@ -459,21 +554,86 @@ class MainWindow(
             "Move page down",
             self._move_current_page_down,
         )
-        thumbnail_button_row = QWidget()
-        thumbnail_button_layout = QHBoxLayout()
-        thumbnail_button_layout.setContentsMargins(0, 0, 0, 0)
-        thumbnail_button_layout.setSpacing(4)
-        thumbnail_button_layout.addWidget(self._move_page_up_button)
-        thumbnail_button_layout.addWidget(self._move_page_down_button)
-        thumbnail_button_layout.addStretch()
-        thumbnail_button_row.setLayout(thumbnail_button_layout)
+        self._thumbnail_spacing = QSlider(Qt.Orientation.Horizontal)
+        self._thumbnail_spacing.setRange(0, MAX_THUMBNAIL_SPACING)
+        self._thumbnail_spacing.setValue(
+            self._thumbnail_list.style().pixelMetric(
+                QStyle.PixelMetric.PM_LayoutVerticalSpacing,
+                None,
+                self._thumbnail_list,
+            ),
+        )
+        self._thumbnail_spacing.setAccessibleName("Thumbnail spacing")
+        self._thumbnail_spacing.setToolTip("Spacing between page thumbnails")
+        self._thumbnail_spacing.valueChanged.connect(
+            self._change_thumbnail_spacing,
+        )
+        self._thumbnail_spacing.sliderReleased.connect(
+            self._persist_pane_visibility_settings,
+        )
+        gap = QLabel("Gap")
+        gap.setBuddy(self._thumbnail_spacing)
+        row = QHBoxLayout()
+        # Leave a visible gap before the scrollbar, even in a narrow pane.
+        row.setContentsMargins(0, 0, scrollbar_width + 8, 0)
+        row.setSpacing(4)
+        row.addWidget(self._move_page_up_button)
+        row.addWidget(self._move_page_down_button)
+        row.addSpacing(4)
+        row.addWidget(gap)
+        # Share extra width with the gap so the track stays clear of the edge.
+        row.addWidget(self._thumbnail_spacing, 6)
+        row.addStretch(1)
+        return row
 
-        self._thumbnail_list = QListWidget()
-        self._thumbnail_list.setFrameShape(QFrame.Shape.NoFrame)
+    def _build_side_panes(self) -> None:
+        """Build the page thumbnails and bookmarks panes."""
+        scrollbar_width = (
+            self._thumbnail_list.verticalScrollBar().sizeHint().width()
+        )
+        controls = self._build_thumbnail_controls(scrollbar_width)
+        self._update_thumbnail_grid_size()
+        thumbnail_pane_width = (
+            self._thumbnail_item_size().width() + scrollbar_width
+        )
+        self._thumbnail_pane: QWidget = _PreferredWidthPane(
+            thumbnail_pane_width,
+        )
+        self._thumbnail_pane.setMinimumWidth(thumbnail_pane_width)
+        thumbnail_layout = QVBoxLayout()
+        thumbnail_layout.setContentsMargins(0, 0, 0, 0)
+        thumbnail_layout.setSpacing(4)
+        thumbnail_layout.addLayout(controls)
+        thumbnail_layout.addWidget(self._thumbnail_stack)
+        self._thumbnail_pane.setLayout(thumbnail_layout)
+
+        self._bookmark_pane = BookmarkPane()
+        self._bookmark_pane.expand_button.clicked.connect(
+            lambda: self._set_bookmarks_expanded(expanded=True),
+        )
+        self._bookmark_pane.collapse_button.clicked.connect(
+            lambda: self._set_bookmarks_expanded(expanded=False),
+        )
+        self._bookmark_tree = self._bookmark_pane.tree
+        self._bookmark_tree.setContextMenuPolicy(
+            Qt.ContextMenuPolicy.CustomContextMenu,
+        )
+        self._bookmark_tree.itemActivated.connect(
+            self._handle_bookmark_selected,
+        )
+        self._bookmark_tree.itemClicked.connect(self._handle_bookmark_selected)
+        self._bookmark_tree.customContextMenuRequested.connect(
+            self._show_bookmark_context_menu,
+        )
+
+    def _build_thumbnail_list(self) -> QListWidget:
+        """Build the thumbnail strip for one open tab."""
+        thumbnails = ThumbnailList()
+        thumbnails.setFrameShape(QFrame.Shape.NoFrame)
         # The default windows11 scrollbar collapses to a hairline inside
         # its reserved gutter, which reads as dead padding next to the
         # thumbnails. Style it slim with an always-visible handle instead.
-        self._thumbnail_list.setStyleSheet(
+        thumbnails.setStyleSheet(
             """
             QListWidget QScrollBar:vertical {
                 background: transparent;
@@ -498,67 +658,30 @@ class MainWindow(
             }
             """,
         )
-        thumbnail_pane_width = (
-            self._thumbnail_item_size().width()
-            + self._thumbnail_list.verticalScrollBar().sizeHint().width()
-        )
-        self._thumbnail_list.setHorizontalScrollBarPolicy(
+        thumbnails.setHorizontalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff,
         )
         # Keep the scrollbar gutter reserved: icons scale with viewport
         # width, so a scrollbar that comes and goes would oscillate the
         # icon size (and recurse through the resize event filter).
-        self._thumbnail_list.setVerticalScrollBarPolicy(
+        thumbnails.setVerticalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAlwaysOn,
         )
-        self._thumbnail_list.setViewMode(QListView.ViewMode.IconMode)
-        self._thumbnail_list.setFlow(QListView.Flow.TopToBottom)
-        self._thumbnail_list.setWrapping(False)
-        self._thumbnail_list.setMovement(QListView.Movement.Static)
-        self._thumbnail_list.setResizeMode(QListView.ResizeMode.Adjust)
-        self._thumbnail_list.setSpacing(8)
-        self._thumbnail_list.setIconSize(self._thumbnail_icon_size())
-        self._update_thumbnail_grid_size()
-        self._thumbnail_list.setContextMenuPolicy(
+        thumbnails.setViewMode(QListView.ViewMode.IconMode)
+        thumbnails.setFlow(QListView.Flow.TopToBottom)
+        thumbnails.setWrapping(False)
+        thumbnails.setMovement(QListView.Movement.Static)
+        thumbnails.setResizeMode(QListView.ResizeMode.Adjust)
+        thumbnails.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
+        thumbnails.setIconSize(self._thumbnail_icon_size())
+        thumbnails.setContextMenuPolicy(
             Qt.ContextMenuPolicy.CustomContextMenu,
         )
-        self._thumbnail_list.currentRowChanged.connect(
-            self._handle_thumbnail_selected,
-        )
-        self._thumbnail_list.customContextMenuRequested.connect(
+        thumbnails.customContextMenuRequested.connect(
             self._show_thumbnail_context_menu,
         )
-        self._thumbnail_list.verticalScrollBar().valueChanged.connect(
-            self._handle_thumbnail_list_scrolled,
-        )
-        self._thumbnail_list.viewport().installEventFilter(self)
-
-        # Declared as QWidget because _ViewPaneHost exposes it as a mutable
-        # (therefore invariant) QWidget member; nothing here needs the
-        # _PreferredWidthPane subclass API beyond its sizeHint override.
-        self._thumbnail_pane: QWidget = _PreferredWidthPane(
-            thumbnail_pane_width,
-        )
-        self._thumbnail_pane.setMinimumWidth(thumbnail_pane_width)
-        thumbnail_layout = QVBoxLayout()
-        thumbnail_layout.setContentsMargins(0, 0, 0, 0)
-        thumbnail_layout.setSpacing(4)
-        thumbnail_layout.addWidget(thumbnail_button_row)
-        thumbnail_layout.addWidget(self._thumbnail_list)
-        self._thumbnail_pane.setLayout(thumbnail_layout)
-
-        self._bookmark_tree = QTreeWidget()
-        self._bookmark_tree.setHeaderHidden(True)
-        self._bookmark_tree.setContextMenuPolicy(
-            Qt.ContextMenuPolicy.CustomContextMenu,
-        )
-        self._bookmark_tree.itemActivated.connect(
-            self._handle_bookmark_selected,
-        )
-        self._bookmark_tree.itemClicked.connect(self._handle_bookmark_selected)
-        self._bookmark_tree.customContextMenuRequested.connect(
-            self._show_bookmark_context_menu,
-        )
+        thumbnails.viewport().installEventFilter(self)
+        return thumbnails
 
     def _build_content_splitter(self) -> QSplitter:
         """Build the document view and extracted-text content pane.
@@ -569,14 +692,14 @@ class MainWindow(
         """
         self._page_text = QTextEdit()
         self._page_text.setReadOnly(True)
-        self._page_text.setMinimumHeight(180)
         self._page_text.setContextMenuPolicy(
             Qt.ContextMenuPolicy.CustomContextMenu,
         )
         self._page_text.customContextMenuRequested.connect(
             self._show_page_text_context_menu,
         )
-        self._page_text.setPlaceholderText(
+        set_hint_text(
+            self._page_text,
             "Extracted text for the current page appears here.",
         )
         self._apply_text_selection_mode()
@@ -585,14 +708,21 @@ class MainWindow(
         # a mutable (therefore invariant) member.
         self._notes_text: QTextEdit = NotesTextEdit()
         self._notes_text.setAcceptRichText(False)
-        self._notes_text.setMinimumHeight(180)
-        self._notes_text.setPlaceholderText(
+        set_hint_text(
+            self._notes_text,
             "Plain-text document notes are stored inside this PDF.",
         )
         self._notes_text.textChanged.connect(self._handle_notes_changed)
 
+        document_pane = QWidget()
+        layout = QVBoxLayout(document_pane)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(self._edit_mode_bar)
+        layout.addWidget(self._document_stack, 1)
+
         content_splitter = QSplitter(Qt.Orientation.Vertical)
-        content_splitter.addWidget(self._document_stack)
+        content_splitter.addWidget(document_pane)
         content_splitter.addWidget(self._page_text)
         content_splitter.addWidget(self._notes_text)
         content_splitter.setStretchFactor(0, 4)
@@ -608,7 +738,7 @@ class MainWindow(
     ) -> None:
         """Attach the side panes and document view to the window."""
         main_splitter = QSplitter(Qt.Orientation.Horizontal)
-        main_splitter.addWidget(self._bookmark_tree)
+        main_splitter.addWidget(self._bookmark_pane)
         main_splitter.addWidget(content_splitter)
         main_splitter.addWidget(self._thumbnail_pane)
         main_splitter.setStretchFactor(0, 0)
@@ -640,7 +770,7 @@ class MainWindow(
 
         self._search_input = QLineEdit()
         self._search_input.setClearButtonEnabled(True)
-        self._search_input.setPlaceholderText("Search text")
+        set_hint_text(self._search_input, "Find")
         self._search_input.installEventFilter(self)
         self._search_input.textChanged.connect(
             self._handle_search_text_changed,
@@ -650,6 +780,19 @@ class MainWindow(
         self._mouse_mode_indicator.setAutoRaise(True)
         self._mouse_mode_indicator.clicked.connect(self._toggle_mouse_mode)
         self._update_mouse_mode_indicator()
+
+    def _update_mouse_mode_indicator(self) -> None:
+        """Keep the toolbar and the cue above the active PDF in sync."""
+        mode_name = "Edit PDF" if self._is_pdf_edit_mode else "Read"
+        other_mode = "Read" if self._is_pdf_edit_mode else "Edit PDF"
+        self._mouse_mode_indicator.setText(f"Mode: {mode_name}")
+        self._mouse_mode_indicator.setToolTip(
+            f"Switch to {other_mode} mode",
+        )
+        self._edit_mode_bar.setVisible(
+            self._is_pdf_edit_mode
+            and self._document_stack.currentWidget() is not self._empty_state,
+        )
 
     def createPopupMenu(self) -> None:  # type: ignore[override]  # noqa: N802
         """Offer no menu that hides the tool bar or the document tabs.
@@ -706,7 +849,9 @@ class MainWindow(
                     self._document.open_document_with_password(
                         path,
                         password=password,
-                        initial_page_index=self._persistence.load_page_index(path),
+                        initial_page_index=self._persistence.load_page_index(
+                            path,
+                        ),
                     )
                     break
                 except IncorrectPasswordError:
@@ -906,7 +1051,7 @@ class MainWindow(
         part_word = "part" if count == 1 else "parts"
         QMessageBox.warning(
             self,
-            "PlainOpenPDF",
+            APP_NAME,
             f"The PDF was saved, but {count} damaged {part_word} of it "
             "could not be read and are not in the saved file.\n\n"
             "Pages that showed correctly here are not affected. Keep a "
@@ -950,7 +1095,7 @@ class MainWindow(
         if result.pages > 1:
             QMessageBox.information(
                 self,
-                "PlainOpenPDF",
+                APP_NAME,
                 "This document is too long for one page: many PDF readers "
                 f"stop at 200 inches. The copy has {result.pages} tall pages.",
             )
@@ -1047,10 +1192,20 @@ class MainWindow(
         if not self._document.is_dirty():
             return True
 
+        path = self._document.source_path
+        question = "Save changes to the current PDF before continuing?"
+        if path is not None:
+            question = f"Save changes to “{path.name}”?"
+            if self._has_duplicate_filename(path):
+                question += f"\n\n{path}"
+            # QMessageBox detects rich text even in literal filenames.
+            if QtGui.Qt.mightBeRichText(question):
+                question = QtGui.Qt.convertFromPlainText(question)
+
         response = QMessageBox.question(
             self,
             "Unsaved Changes",
-            "Save changes to the current PDF before continuing?",
+            question,
             (
                 QMessageBox.StandardButton.Save
                 | QMessageBox.StandardButton.Discard
@@ -1175,6 +1330,7 @@ class MainWindow(
         self._single_page_view_action.setEnabled(has_document)
         self._rotate_right_action.setEnabled(has_document)
         self._page_selector.setEnabled(has_document)
+        self._thumbnail_spacing.setEnabled(self._document.state.page_count > 1)
         page_index = self._document.state.current_page_index
         self._move_page_up_button.setEnabled(has_document and page_index > 0)
         self._move_page_down_button.setEnabled(
@@ -1213,7 +1369,7 @@ class MainWindow(
 
     def _show_error(self, message: str) -> None:
         logger.error("%s", message)
-        QMessageBox.critical(self, "PlainOpenPDF", message)
+        QMessageBox.critical(self, APP_NAME, message)
 
     def _show_about_dialog(self) -> None:
         show_about_plain_open_pdf_dialog(self)

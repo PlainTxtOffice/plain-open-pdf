@@ -59,6 +59,15 @@ def validate(dist: Path, project: Path, executable: str) -> list[str]:
         problems.append("ExecutableName must be an .exe filename without directories.")
     elif not (dist / executable).is_file() or not (dist / executable).stat().st_size:
         problems.append(f"Missing or empty release executable: {executable}")
+    dev_stamp = dist / "assets" / "dev-build.txt"
+    dev_exe = "plain-open-pdf-dev.exe"
+    if executable.casefold() == dev_exe:
+        if not dev_stamp.is_file() or not dev_stamp.read_text(encoding="utf-8").strip():
+            problems.append("Dev build identification is missing.")
+        if (dist / "plain-open-pdf.exe").exists():
+            problems.append("Release executable in the Dev distribution.")
+    elif dev_stamp.exists() or (dist / dev_exe).exists():
+        problems.append("Dev files in a non-Dev distribution.")
     # Pre-rename executable names: the product was "Open PDF" before it
     # became Plain Open PDF, so a payload holding one was not rebuilt cleanly.
     for stale in ("Open PDF.exe", "open-pdf.exe"):

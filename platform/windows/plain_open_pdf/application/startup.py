@@ -6,6 +6,7 @@ from plain_open_pdf.adapters.runtime.storage import (
     adopt_legacy_folder,
     is_writable_dir,
 )
+from plain_open_pdf.config import edition
 from plain_open_pdf.config import path_handler as paths
 
 if TYPE_CHECKING:
@@ -23,6 +24,11 @@ def prepare_storage() -> None:
     - A pre-rename folder that cannot be renamed stays the storage root for
       this run; `pre_rename_storage_root` reports that.
     """
+    if edition.current.build is not None:
+        # Dev never adopts an old release folder or falls back to Store data.
+        root = paths.USER_DATA_DIR.parent / paths.DEV_DATA_DIR_NAME
+        paths.configure_storage("dev", root)
+        return
     portable_root = None
     if paths.IS_COMPILED and paths.IS_PORTABLE:
         portable_root = adopt_legacy_folder(
@@ -44,7 +50,7 @@ def prepare_storage() -> None:
 
 def pre_rename_storage_root() -> Path | None:
     """Return the storage root when it still has a pre-rename name."""
-    if paths.STORAGE_MODE == "development":
+    if paths.STORAGE_MODE in ("development", "dev"):
         return None
     legacy_names = (
         *paths.LEGACY_APP_DATA_DIR_NAMES,

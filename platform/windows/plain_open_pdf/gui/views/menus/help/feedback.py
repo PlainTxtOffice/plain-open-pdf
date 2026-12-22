@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import cast
 from urllib.parse import quote
 
-from PySide6.QtCore import QUrl, qVersion
+from PySide6.QtCore import QCoreApplication, QUrl, qVersion
 from PySide6.QtGui import QAction, QDesktopServices
 from PySide6.QtWidgets import (
     QDialog,
@@ -101,6 +101,7 @@ def install_kind() -> str:
     """Return how this copy of the app was installed.
 
     - ``Microsoft Store`` when Windows runs it as a packaged app.
+    - ``Dev`` with the build date and revision for local development builds.
     - ``Portable`` when the build bundles ``portable.marker``, which only the
       portable build does.
     - ``Installer`` for any other compiled build, and ``Source`` when the app
@@ -110,6 +111,9 @@ def install_kind() -> str:
         return "Source"
     if has_package_identity():
         return "Microsoft Store"
+    application = QCoreApplication.instance()
+    if application and (build := application.property("developmentBuild")):
+        return f"Dev ({build})"
     folder = Path(__file__).resolve().parent
     for _ in range(_MARKER_SEARCH_DEPTH):
         if (folder / _PORTABLE_MARKER).is_file():
@@ -266,7 +270,6 @@ class FeedbackDialog(QDialog):
         layout.addWidget(intro)
         hint = QLabel(_BUG_HINT, self)
         hint.setWordWrap(True)
-        hint.setEnabled(False)
         layout.addWidget(hint)
         layout.addWidget(
             self._button(
@@ -295,9 +298,7 @@ class FeedbackDialog(QDialog):
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
-    def _button(
-        self, label: str, name: str, kind: FeedbackKind
-    ) -> QPushButton:
+    def _button(self, label: str, name: str, kind: FeedbackKind) -> QPushButton:
         button = QPushButton(label, self)
         button.setObjectName(name)
         button.clicked.connect(lambda: self._send_email(kind))

@@ -23,6 +23,9 @@ To open a PDF at startup, pass its path:
 .venv/Scripts/python.exe -m plain_open_pdf.main "C:/Users/YourName/Documents/report.pdf"
 ```
 
+To run a local copy alongside the Microsoft Store app, see
+[PlainOpenPDF Dev](scripts/nuitka/README.md#plainopenpdf-dev).
+
 Application modules live in `plain_open_pdf/` and use imports such as
 `plain_open_pdf.config.path_handler`. The window icon and bundled fonts live in
 `assets/`; README screenshots live in `assets/screenshots/` and are excluded

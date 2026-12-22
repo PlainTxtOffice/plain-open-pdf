@@ -38,7 +38,7 @@ frame) under a headline, on the icon's red gradient.
   everything below it is the capture.
 - Sample documents are fictional and contain no personal information.
 - A headline must describe what its capture shows and match the Store
-  listing's feature list in `dev-docs/store_listings/microsoft_store.md`.
+  listing's feature list in `dev-docs/store_listings/microsoft_store.csv`.
 - The search scene is written but skipped: the search bar does not appear in
   a shown window (see the note in `store_screenshot.py`). Add its frame, parked
   in the Figma file as `pending-search-light`, once the app is fixed.

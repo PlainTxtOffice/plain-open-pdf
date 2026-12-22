@@ -12,6 +12,7 @@ if TYPE_CHECKING:
 
 type StorageMode = Literal[
     "development",
+    "dev",
     "portable",
     "portable-fallback",
     "installed",
@@ -19,6 +20,7 @@ type StorageMode = Literal[
 
 # Keep in sync with app-data-dir in pyproject.toml; a test checks the match.
 APP_DATA_DIR_NAME = "plain-open-pdf"
+DEV_DATA_DIR_NAME = "plain-open-pdf-dev"
 PORTABLE_DATA_DIR_NAME = f"{APP_DATA_DIR_NAME}-data"
 # Pre-rename names, newest first: the product was "Open PDF" until 2026-11-17,
 # and builds before 2026-10-28 used the spaced names. Compiled builds rename

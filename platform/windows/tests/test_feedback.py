@@ -13,6 +13,7 @@ import pytest
 from PySide6.QtGui import QAction
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QLabel
 from PySide6.QtWidgets import QMenu
 from PySide6.QtWidgets import QPushButton
 
@@ -92,6 +93,20 @@ def test_mailto_names_feature_requests_and_encodes_reserved_characters() -> None
 def test_version_comes_from_installed_metadata() -> None:
     assert feedback.app_version("plain-open-pdf") == metadata.version("plain-open-pdf")
     assert feedback.app_version("no-such-distribution") == "unknown"
+
+
+def test_bug_report_hint_uses_the_normal_text_color() -> None:
+    _app()
+    dialog = feedback.FeedbackDialog("PlainOpenPDF", "plain-open-pdf")
+    hint = next(
+        label
+        for label in dialog.findChildren(QLabel)
+        if label.text() == "For a bug, please include what you did and what happened."
+    )
+
+    assert hint.isEnabled()
+    assert hint.palette().windowText() == dialog.palette().windowText()
+    dialog.close()
 
 
 def test_bug_button_drafts_email_and_closes(opened_urls: list[str]) -> None:

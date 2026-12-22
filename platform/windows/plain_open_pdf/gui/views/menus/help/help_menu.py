@@ -68,7 +68,7 @@ def add_help_actions(window: MenuWindow) -> None:
         lambda: show_shortcuts_dialog(window.menuBar()),
     )
 
-    window._about_action = QAction("About PlainOpenPDF", action_parent)
+    window._about_action = QAction(f"About {APP_NAME}", action_parent)
     window._about_action.triggered.connect(
         window._show_about_dialog,
     )

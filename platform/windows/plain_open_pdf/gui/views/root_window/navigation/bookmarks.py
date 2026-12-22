@@ -28,6 +28,10 @@ if TYPE_CHECKING:
     from plain_open_pdf.domains.document.models import (
         PdfOutlineItem,
     )
+    from plain_open_pdf.gui.models.document_session import TabView
+    from plain_open_pdf.gui.views.root_window.panes.bookmark_pane import (
+        BookmarkPane,
+    )
 
 
 logger = logging.getLogger(__name__)
@@ -39,8 +43,10 @@ class _BookmarkNavigationHost(Protocol):
     """Describe the window operations required by this workflow."""
 
     _document: PdfDocument
+    _tab_view: TabView
 
     _bookmark_tree: QTreeWidget
+    _bookmark_pane: BookmarkPane
 
     _page_text: QTextEdit
 
@@ -89,6 +95,10 @@ class _BookmarkNavigationHost(Protocol):
 
     def _populate_bookmarks(self) -> None: ...
 
+    def _show_tab_bookmarks(self) -> None: ...
+
+    def _sync_bookmark_selection(self) -> None: ...
+
     def _prompt_for_bookmark_title(
         self,
         current_title: str,
@@ -128,15 +138,38 @@ class BookmarkNavigationMixin(PageLinkNavigationMixin):
         self._sync_current_page_ui(scroll_to_page=True)
 
     def _populate_bookmarks(self: _BookmarkNavigationHost) -> None:
+        """Read the outline when the document opens or its bookmarks change."""
+        self._tab_view.outline = (
+            self._document.outline_items()
+            if self._document.has_document()
+            else []
+        )
+        self._show_tab_bookmarks()
+
+    def _set_bookmarks_expanded(
+        self: _BookmarkNavigationHost,
+        *,
+        expanded: bool,
+    ) -> None:
+        """Change all branches in this tab without navigating the PDF."""
+        self._tab_view.bookmarks_expanded = expanded
+        if expanded:
+            self._bookmark_tree.expandAll()
+        else:
+            self._bookmark_tree.collapseAll()
+        self._sync_bookmark_selection()
+
+    def _show_tab_bookmarks(self: _BookmarkNavigationHost) -> None:
+        """Fill the shared tree without asking the engine for the outline."""
         self._bookmark_tree.clear()
         self._clear_bookmark_page_cache()
-        self._bookmark_tree.setRootIsDecorated(False)
+        self._bookmark_pane.set_nested(nested=False)
         if not self._document.has_document():
             return
 
         # Word's own marks stay in the file but are not listed. Each
         # listed item keeps its place in the outline for rename and delete.
-        all_items = self._document.outline_items()
+        all_items = self._tab_view.outline
         outline_items = [
             item for item in all_items if not item.is_word_hidden_bookmark
         ]
@@ -153,9 +186,6 @@ class BookmarkNavigationMixin(PageLinkNavigationMixin):
             self._bookmark_tree.addTopLevelItem(placeholder)
             return
 
-        self._bookmark_tree.setRootIsDecorated(
-            any(item.level > 1 for item in outline_items),
-        )
         parent_stack: dict[int, QTreeWidgetItem] = {}
         for outline_item in outline_items:
             tree_item = QTreeWidgetItem([outline_item.title])
@@ -175,7 +205,13 @@ class BookmarkNavigationMixin(PageLinkNavigationMixin):
                 parent_stack=parent_stack,
             )
 
-        self._bookmark_tree.expandToDepth(1)
+        self._bookmark_pane.set_nested(
+            nested=self._bookmark_tree.topLevelItemCount() < len(outline_items),
+        )
+        if self._tab_view.bookmarks_expanded is None:
+            self._bookmark_tree.expandToDepth(1)
+        elif self._tab_view.bookmarks_expanded:
+            self._bookmark_tree.expandAll()
         self._rebuild_bookmark_page_cache()
 
     def _insert_bookmark_item(

@@ -10,11 +10,19 @@ from importlib import metadata
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QDesktopServices, QPalette, QStyleHints
+from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtGui import (
+    QColor,
+    QDesktopServices,
+    QPalette,
+    QScreen,
+    QStyleHints,
+)
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
+    QDialogButtonBox,
+    QHeaderView,
     QLabel,
     QMenu,
     QPushButton,
@@ -27,6 +35,9 @@ from plain_open_pdf.gui.app import MainWindow
 from plain_open_pdf.gui.models.window_state import PaneSettings
 from plain_open_pdf.gui.views import appearance
 from plain_open_pdf.gui.views.dialogs import settings_dialog, shortcuts_dialog
+from plain_open_pdf.gui.views.dialogs.properties_dialog import (
+    DocumentPropertiesDialog,
+)
 from plain_open_pdf.gui.views.menus.help import about_plain_open_pdf as about
 from plain_open_pdf.gui.views.menus.help import feedback
 
@@ -98,6 +109,11 @@ def shown_window(tmp_path):
     return viewer
 
 
+@pytest.mark.parametrize("saved", [None, -1, 49, True, False, "12", 2.5, []])
+def test_invalid_thumbnail_spacing_uses_the_platform_default(saved):
+    assert PaneSettings.from_dict({"thumbnail_spacing": saved}).thumbnail_spacing is None
+
+
 # Appearance
 
 
@@ -116,6 +132,66 @@ def test_unknown_appearance_falls_back_to_system(saved):
 )
 def test_appearance_maps_to_the_qt_scheme(choice, scheme):
     assert appearance.color_scheme(choice) == scheme
+
+
+def test_viewer_and_properties_fit_a_scaled_screen(monkeypatch, tmp_path):
+    # 1920 x 1080 at 200%, minus the taskbar and window title.
+    work_area = QRect(1920, 0, 960, 492)
+    monkeypatch.setattr(QScreen, "availableGeometry", lambda _screen: work_area)
+    viewer = shown_window(tmp_path)
+    viewer._page_text.show()
+    viewer._notes_text.show()
+    viewer._find_action.trigger()
+    viewer._edit_pdf_action.trigger()
+    QApplication.processEvents()
+
+    assert viewer.width() <= 960
+    assert viewer.height() <= 460
+    assert viewer._search_input.isVisible()
+    assert viewer._edit_mode_bar.isVisible()
+    assert viewer._document_scroll_area.viewport().height() > 0
+    for pane in (viewer._page_text, viewer._notes_text):
+        assert pane.isVisible()
+        assert pane.viewport().height() >= pane.fontMetrics().height()
+
+    dialog = DocumentPropertiesDialog(
+        current_info_dict={},
+        current_custom_info_dict={},
+        current_xmp_xml="",
+        parent=viewer,
+    )
+    dialog.show()
+    QApplication.processEvents()
+    assert dialog.height() <= 460
+    assert dialog.rect().contains(dialog.findChild(QDialogButtonBox).geometry())
+    dialog.close()
+    viewer.close()
+
+
+def test_empty_field_hints_follow_theme_changes(window):
+    dialog = DocumentPropertiesDialog(
+        current_info_dict={},
+        current_custom_info_dict={},
+        current_xmp_xml="",
+    )
+    for text, base in (("#ffffff", "#2d2d2d"), ("#000000", "#ffffff")):
+        for field in (
+            window._page_text,
+            window._notes_text,
+            window._search_input,
+            dialog._xmp_input,
+        ):
+            palette = field.palette()
+            palette.setColor(QPalette.ColorRole.Base, QColor(base))
+            palette.setColor(QPalette.ColorRole.Text, QColor(text))
+            field.setPalette(palette)
+            hint = field.palette().color(QPalette.ColorRole.PlaceholderText)
+            assert field.placeholderText()
+            assert hint.name() == text
+            # Black at 54% opacity is the minimum for 4.5:1 on white.
+            assert 0.54 <= hint.alphaF() < 1
+            assert field.palette().color(QPalette.ColorRole.Text) == QColor(text)
+    dialog.close()
 
 
 def test_appearance_is_one_row_of_three_choices():
@@ -336,6 +412,38 @@ def test_keyboard_shortcuts_opens_the_list(window, monkeypatch):
     window._keyboard_shortcuts_action.trigger()
 
     assert shown == [shortcuts_dialog.shortcut_rows(window.menuBar())]
+
+
+def test_shortcut_columns_fit_and_allow_dragging(window, application):
+    rows = shortcuts_dialog.shortcut_rows(window.menuBar())
+    dialog = shortcuts_dialog.ShortcutsDialog(rows, window)
+    dialog.show()
+    application.processEvents()
+    try:
+        table = dialog.table
+        header = table.horizontalHeader()
+        metrics = table.fontMetrics()
+        interactive = QHeaderView.ResizeMode.Interactive
+        for column in range(3):
+            assert header.sectionResizeMode(column) == interactive
+            widest = max(metrics.horizontalAdvance(row[column]) for row in rows)
+            assert header.sectionSize(column) >= widest + metrics.height()
+
+        width = header.sectionSize(0)
+        handle = QPoint(width - 1, header.height() // 2)
+        end = handle + QPoint(30, 0)
+        button = Qt.MouseButton.LeftButton
+        QTest.mousePress(header.viewport(), button, pos=handle)
+        QTest.mouseMove(header.viewport(), end)
+        QTest.mouseRelease(header.viewport(), button, pos=end)
+        application.processEvents()
+        assert header.sectionSize(0) > width
+        resized = header.sectionSize(0)
+        dialog.resize(dialog.width() + 100, dialog.height())
+        application.processEvents()
+        assert header.sectionSize(0) == resized
+    finally:
+        dialog.close()
 
 
 def test_pressing_ctrl_f_shows_the_search_bar(tmp_path):

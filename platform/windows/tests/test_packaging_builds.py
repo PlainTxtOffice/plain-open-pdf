@@ -99,6 +99,35 @@ def test_plugin_name_must_start_a_line(tmp_path):
     assert not any("protection" in a or "data-hiding" in a for a in args)
 
 
+def test_dev_build_has_separate_inputs_and_outputs(tmp_path):
+    project, shim = make_project(tmp_path)
+    stamp = "123456789a | 2026-12-20 14:00 UTC"
+    result = run_script(
+        project, shim, "standalone.ps1", "-Compiler", "msvc", "-DevBuild", stamp,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    options = arguments(project)
+    assert options[-1] == "plain_open_pdf/dev.py"
+    assert "--windows-console-mode=disable" in options
+    assert "--output-filename=plain-open-pdf-dev.exe" in options
+    assert "--file-description=PlainOpenPDF Dev" in options
+    assert "--product-name=PlainOpenPDF Dev" in options
+    assert any(arg.endswith("plain_open_pdf_dev.ico=assets/plain_open_pdf.ico") for arg in options)
+    assert not engine_signing_requested(project)
+    assert not (project / "build" / "standalone").exists()
+    dist = project / "build" / "dev" / "dev.dist"
+    assert (dist / "assets" / "dev-build.txt").read_text().strip() == stamp
+
+
+@pytest.mark.parametrize("option", ["-Console", "-Sign", "-ResetRuntimeDefaults"])
+def test_dev_build_rejects_unsafe_combinations(tmp_path, option):
+    project, shim = make_project(tmp_path)
+    result = run_script(project, shim, "standalone.ps1", "-DevBuild", "123456789a", option)
+    assert result.returncode != 0
+    assert "Dev builds have dedicated outputs" in result.stderr
+    assert engine_build_interpreter(project) is None
+
+
 @pytest.mark.parametrize("variant", ["standalone", "standalone-debug"])
 @pytest.mark.parametrize("commercial", ["yes", "protection"])
 def test_salt_must_be_letters_and_digits(tmp_path, variant, commercial):

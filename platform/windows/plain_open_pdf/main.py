@@ -25,6 +25,7 @@ from plain_open_pdf.application.startup import (
     pre_rename_storage_root,
     prepare_storage,
 )
+from plain_open_pdf.config import edition
 from plain_open_pdf.config.crash_reporting import install_crash_handlers
 from plain_open_pdf.config.path_handler import ASSETS_DIR
 from plain_open_pdf.gui.views.dialogs.crash_dialog import QtCrashNotifier
@@ -37,14 +38,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-_APP_NAME = "PlainOpenPDF"
-# The log file keeps the name it had before the display name lost its
-# spaces, so an update goes on writing to the same file.
-_LOG_NAME = "PlainOpenPDF"
-_APP_USER_MODEL_ID = "plainopenpdf.viewer.0"
 _APP_ICON_PATH = ASSETS_DIR / "plain_open_pdf.ico"
 _APP_FONT_DIRECTORY = ASSETS_DIR / "fonts"
-_SINGLE_INSTANCE_SERVER_NAME = "plainopenpdf.viewer.primary"
 
 
 def _single_instance_server_name() -> str:
@@ -61,7 +56,7 @@ def _single_instance_server_name() -> str:
             os.getpid(),
             ctypes.byref(session),
         )
-    return f"{_SINGLE_INSTANCE_SERVER_NAME}.{user[:16]}.{session.value}"
+    return f"{edition.current.server}.{user[:16]}.{session.value}"
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
@@ -72,7 +67,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
 
     """
     parser = argparse.ArgumentParser(
-        description="PlainOpenPDF desktop viewer",
+        description=f"{edition.current.name} desktop viewer",
     )
     parser.add_argument(
         "pdf_path",
@@ -90,7 +85,7 @@ def _claim_windows_taskbar_identity() -> None:
 
     with contextlib.suppress(AttributeError, OSError):
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
-            _APP_USER_MODEL_ID,
+            edition.current.app_id,
         )
 
 
@@ -123,7 +118,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     from plain_open_pdf.gui.app import MainWindow  # noqa: PLC0415
 
-    configure_logging(_LOG_NAME)
+    configure_logging(edition.current.name)
     pre_rename_root = pre_rename_storage_root()
     if pre_rename_root is not None:
         logger.warning(
@@ -131,13 +126,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             "retries once no other running copy of the app uses it.",
             pre_rename_root,
         )
-    log_path = application_log_path(_LOG_NAME)
+    log_path = application_log_path(edition.current.name)
     install_crash_handlers(log_path=log_path)
     _claim_windows_taskbar_identity()
     _configure_qt_font_directory()
 
     application = QApplication(list(argv) if argv is not None else sys.argv)
-    application.setApplicationName(_APP_NAME)
+    application.setApplicationName(edition.current.name)
+    if edition.current.build:
+        application.setProperty("developmentBuild", edition.current.build)
     install_crash_handlers(
         notify=QtCrashNotifier(application).notify,
         log_path=log_path,

@@ -8,6 +8,16 @@ param(
     [string]$AdvancedInstaller = $env:ADVINST_COM,
     [switch]$Sign
 )
+
+# Use the optional local build queue once, including for direct terminal runs.
+$queueHook = Join-Path $HOME '.agents/pc-hooks/queue-build.ps1'
+if (Test-Path -LiteralPath $queueHook -PathType Leaf -ErrorAction Stop) {
+    $buildRequest = @{ ScriptPath = $PSCommandPath; Parameters = $PSBoundParameters }
+    & $queueHook $buildRequest
+    if ($buildRequest.ContainsKey('ExitCode')) { exit $buildRequest.ExitCode }
+    if (-not $buildRequest['RunHere']) { throw 'Missing PC build reservation.' }
+}
+
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 # Installer input validation.

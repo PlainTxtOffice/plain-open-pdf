@@ -24,6 +24,17 @@ def test_clean_dist_passes_validation(tmp_path):
     assert "Clean distribution" in result.stdout
 
 
+@pytest.mark.parametrize("name", ["assets/dev-build.txt", "plain-open-pdf-dev.exe"])
+def test_dev_files_are_never_release_inputs(tmp_path, name):
+    project, _ = make_project(tmp_path)
+    stray = clean_dist(project) / name
+    stray.parent.mkdir(exist_ok=True)
+    stray.write_bytes(b"Dev")
+    result = run_script(project, sys.executable, "validate_release.ps1")
+    assert result.returncode == 1
+    assert "Dev files" in result.stdout
+
+
 def test_validation_reports_runtime_data_and_private_inputs(tmp_path):
     project, _ = make_project(tmp_path)
     dist = clean_dist(project)

@@ -15,13 +15,19 @@ if TYPE_CHECKING:
     from plain_open_pdf.application.document.session import PdfDocument
 
 
+# Keep the paper background and frame off Qt's tooltip label so its
+# background and text both come from the system theme.
 _DEFAULT_PAGE_BORDER_STYLE = (
-    "background: white;border: 1px solid #d0d0d0;padding: 4px;"
+    "PageSurfaceLabel {"
+    "background: white; border: 1px solid #d0d0d0; padding: 4px;"
+    "}"
 )
 # Border plus padding is 5px a side in both styles, half of
 # PAGE_CONTENT_CHROME: a larger sum would crop the page image.
 _CURRENT_PAGE_BORDER_STYLE = (
-    "background: white;border: 3px solid #9aa0a6;padding: 2px;"
+    "PageSurfaceLabel {"
+    "background: white; border: 3px solid #9aa0a6; padding: 2px;"
+    "}"
 )
 
 

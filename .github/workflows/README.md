@@ -1,36 +1,35 @@
 ---
-last_updated: 2026-12-08
+last_updated: 2026-12-22
 version: 0.1.3
 description: Platform workflow entrypoints, native runners, setup, and build artifacts.
 ---
 
 # GitHub Workflows
 
-These workflows validate and build Plain Open PDF on GitHub-hosted machines
-after publication. Local development and release builds still run on your own
-platform machines.
+The public repository runs Windows checks on GitHub-hosted machines.
+Linux and macOS are in development. Their source and workflow files stay
+in the development repository. The descriptions below cover all three
+platforms and identify which workflows are public.
 
 | Platform | Workflow | Runner | Checks and output |
 | --- | --- | --- | --- |
 | Windows | [CI](ci.yml), [build](windows-build.yml) | Windows | Python lint, types, tests, Markdown; Nuitka standalone artifact |
-| Linux | `linux-build.yml` | Ubuntu 24.04 x86-64 | Engine module build, Python checks, desktop keyring and GUI tests; Nuitka standalone archive |
-| macOS | `macos-build.yml` | `xcode-27` (macOS 27.0, Apple silicon) | Engine bridge Rust checks, Swift format check, app unit tests; a test summary |
+| Linux | `linux-build.yml` (unpublished) | Ubuntu 24.04 x86-64 | Engine module build, Python checks, desktop keyring and GUI tests; Nuitka standalone archive |
+| macOS | `macos-build.yml` (unpublished) | `xcode-27` (macOS 27.0, Apple silicon) | Engine bridge Rust checks, Swift format check, app unit tests; a test summary |
 
-The Linux sources and workflow are published, from 2026-12-10, when Linux
-moved from PyMuPDF to the Plain Open PDF engine; there is no Linux download
-yet. The macOS sources and workflow are published. Android and iOS workflows
-are not present in this repository.
+There are no Android or iOS workflows in this repository.
 
 ## Triggers and artifacts
 
 - Windows CI runs on pushes to `main`, pull requests, manual requests, and
   calls from another workflow. The Windows build runs manually or on `v*`
   tags and requires CI to pass first.
-- Linux runs on pushes to `main` and pull requests affecting its platform, the
-  engine crates, workflow, shared source icon, or license. It also supports
-  **Run workflow**; it has no tag trigger.
-- macOS runs on pushes to `main` and pull requests affecting its platform or
-  workflow, on `v*` tags, and through **Run workflow**.
+- The unpublished Linux workflow defines triggers for pushes to `main` and
+  pull requests affecting its platform, engine crates, workflow, shared
+  source icon, or license. It also defines a manual trigger.
+- The unpublished macOS workflow defines triggers for pushes to `main`
+  and pull requests affecting its platform, engine crates, or workflow.
+  It also defines triggers for `v*` tags and manual runs.
 
 Build artifacts are retained for 30 days. These workflows do not create
 GitHub releases or submit applications to stores. Windows and macOS build
@@ -94,8 +93,9 @@ app was built for, and the test counts.
 
 The `github-repo-upload` selection includes the Windows workflows and the
 Windows sources, build scripts, and dependency configuration. The Windows
-installer project is intentionally excluded. The Linux and macOS sources are
-included, with their workflows.
+installer project stays local. The current selection excludes Linux and
+macOS source files and their workflows. Earlier GitHub commits still
+contain the files published at the time.
 
 Validate workflow syntax with `actionlint` and review each platform's commands.
 Local checks do not establish native runtime or packaging support; the hosted

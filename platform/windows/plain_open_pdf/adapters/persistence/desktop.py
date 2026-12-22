@@ -35,7 +35,7 @@ class DesktopPersistence:
         """Return raw persisted desktop preferences."""
         return self._preferences.load()
 
-    def save_preferences(self, settings: dict[str, bool | str]) -> None:
+    def save_preferences(self, settings: dict[str, bool | int | str]) -> None:
         """Persist desktop preferences."""
         self._preferences.save(settings)
 

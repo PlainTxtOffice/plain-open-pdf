@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 
     from plain_open_pdf.application.document.session import PdfDocument
     from plain_open_pdf.domains.document.pages.history import ScrollState
+    from plain_open_pdf.gui.models.document_session import TabView
     from plain_open_pdf.gui.models.window_state import (
         RenderGenerations,
         SyncGuards,
@@ -44,6 +45,7 @@ class _DocumentSyncHost(Protocol):
     """Describe the main-window API required by DocumentSyncMixin."""
 
     _document: PdfDocument
+    _tab_view: TabView
     _empty_state: QWidget
     _document_stack: QStackedWidget
     _bookmark_tree: QTreeWidget
@@ -112,6 +114,8 @@ class _DocumentSyncHost(Protocol):
         scroll_to_page: bool,
     ) -> None: ...
 
+    def _sync_document_panels(self, *, scroll_to_page: bool) -> None: ...
+
     def _sync_page_selector(self) -> None: ...
 
     def _sync_thumbnail_selection(self) -> None: ...
@@ -155,8 +159,7 @@ class DocumentSyncMixin:
             self._update_status_bar()
             return
 
-        # Resizing the shared scroll area can send the previous tab's
-        # scroll offset back into the new document before it is laid out.
+        # Ignore scrollbar changes while the new layout is incomplete.
         previous = self._sync.scroll_position
         self._sync.scroll_position = True
         try:
@@ -167,8 +170,15 @@ class DocumentSyncMixin:
         finally:
             self._sync.scroll_position = previous
 
-        self._sync_current_page_ui(scroll_to_page=scroll_to_page)
+        self._sync_document_panels(scroll_to_page=scroll_to_page)
 
+    def _sync_document_panels(
+        self: _DocumentSyncHost,
+        *,
+        scroll_to_page: bool,
+    ) -> None:
+        """Update the current page controls and notes for a live layout."""
+        self._sync_current_page_ui(scroll_to_page=scroll_to_page)
         self._sync.notes_text = True
         self._notes_text.setPlainText(self._document.notes_text())
         self._notes_text.setEnabled(True)
@@ -179,7 +189,7 @@ class DocumentSyncMixin:
         self._clear_page_labels()
         self._generations.render = self._next_generation_token()
         self._reset_render_request_scope()
-        self._visible_page_indexes = self._page_indexes_for_current_view()
+        self._visible_page_indexes[:] = self._page_indexes_for_current_view()
 
         for page_index in self._visible_page_indexes:
             page_width, page_height = self._document.page_display_size(
@@ -212,6 +222,7 @@ class DocumentSyncMixin:
         self._rebuild_page_geometry_cache()
 
     def _clear_page_labels(self: _DocumentSyncHost) -> None:
+        self._tab_view.selection.finish()
         # Preview gesture state points at labels that are about to go away.
         self._cancel_zoom_preview()
         for page_label in self._page_labels:
@@ -261,6 +272,7 @@ class DocumentSyncMixin:
         if self._zoom_preview_gesture is not None:
             return
 
+        self._tab_view.selection.follow_scroll()
         self._refresh_visible_pages()
         visible_page_index = self._visible_page_index()
         if visible_page_index is None:
@@ -297,6 +309,14 @@ class DocumentSyncMixin:
             self._bookmark_tree.clearSelection()
             return
 
+        # Scrolling to a hidden child would undo Collapse All. Follow its
+        # visible parent until the reader opens that branch again.
+        if self._tab_view.bookmarks_expanded is False:
+            parent = matched_item.parent()
+            while parent is not None:
+                if not parent.isExpanded():
+                    matched_item = parent
+                parent = parent.parent()
         self._bookmark_tree.setCurrentItem(matched_item)
         self._bookmark_tree.scrollToItem(matched_item)
 

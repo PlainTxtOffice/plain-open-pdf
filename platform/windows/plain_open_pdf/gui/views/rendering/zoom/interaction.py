@@ -62,7 +62,7 @@ class _ZoomInteractionHost(Protocol):
     _page_bottom_offsets: list[int]
 
     def _cancel_zoom_preview(self) -> None: ...
-    def _refresh_document_view(self, *, scroll_to_page: bool) -> None: ...
+    def _refresh_zoomed_view(self, *, scroll_to_page: bool) -> None: ...
     def _label_index_for_page(
         self,
         page_index: int | None,
@@ -220,14 +220,15 @@ class ZoomInteractionMixin:
         updated_zoom: float,
         anchor_position: QPointF | None,
     ) -> None:
-        # A discrete zoom rebuilds the page labels a preview gesture was
-        # rescaling, so any settle pending for that gesture is now stale.
-        self._cancel_zoom_preview()
+        # A no-op leaves the wheel preview waiting for its final render.
         if updated_zoom == previous_zoom:
             return
 
+        # A discrete zoom rebuilds the labels the gesture was rescaling.
+        self._cancel_zoom_preview()
+
         if anchor_position is None:
-            self._refresh_document_view(scroll_to_page=True)
+            self._refresh_zoomed_view(scroll_to_page=True)
             return
 
         scroll_restore = self._capture_zoom_scroll_restore(
@@ -236,7 +237,7 @@ class ZoomInteractionMixin:
             updated_zoom=updated_zoom,
         )
 
-        self._refresh_document_view(scroll_to_page=False)
+        self._refresh_zoomed_view(scroll_to_page=False)
 
         scroll_restore.render_generation = self._generations.render
         self._pending_zoom_scroll_restore = scroll_restore

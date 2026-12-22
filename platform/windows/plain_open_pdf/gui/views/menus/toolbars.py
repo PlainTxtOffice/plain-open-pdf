@@ -300,7 +300,6 @@ def add_search_actions(window: _ToolbarWindow, toolbar: QToolBar) -> None:
     search_bar_layout.setContentsMargins(0, 0, 0, 0)
     search_bar_layout.setSpacing(4)
 
-    window._search_input.setPlaceholderText("Find")
     window._search_input.setMinimumWidth(220)
     search_bar_layout.addWidget(window._search_input)
 

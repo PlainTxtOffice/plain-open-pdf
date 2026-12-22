@@ -96,7 +96,7 @@ class DocumentPasswordStore:
             return {}
         try:
             raw_passwords = json.loads(self._path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        except OSError, json.JSONDecodeError:
             logger.exception(
                 "Could not read document passwords from %s",
                 self._path,

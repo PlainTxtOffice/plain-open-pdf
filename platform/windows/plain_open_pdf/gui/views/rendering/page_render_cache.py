@@ -26,6 +26,9 @@ if TYPE_CHECKING:
     from plain_open_pdf.domains.document.models import Rectangle
     from plain_open_pdf.gui.models.window_state import RenderGenerations
     from plain_open_pdf.gui.views.rendering.regions.geometry import RegionPlan
+    from plain_open_pdf.gui.views.rendering.zoom.preview import (
+        ZoomPreviewGesture,
+    )
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +53,7 @@ class _PageRenderCacheHost(Protocol):
     _pending_base_pages: dict[int, int]
     _region_page_indexes: set[int]
     _failed_page_indexes: set[int]
+    _zoom_preview_gesture: ZoomPreviewGesture | None
 
     def _visible_label_range(self) -> tuple[int, int]: ...
     def _geometry_cache_is_ready(self) -> bool: ...
@@ -74,6 +78,7 @@ class _PageRenderCacheHost(Protocol):
         page_index: int,
         plan: RegionPlan,
     ) -> None: ...
+    def _update_page_preview(self, page_index: int, image: QImage) -> None: ...
     def _clear_page_region(self, page_index: int) -> None: ...
     def _ensure_page_links_loaded(self, page_index: int) -> None: ...
     def _search_rectangles_for_page(
@@ -143,6 +148,8 @@ class _PageRenderCacheHost(Protocol):
     ) -> None: ...
 
     def _sync_render_request_scope(self) -> None: ...
+
+    def _cancel_pending_renders(self) -> None: ...
 
 
 class PageRenderCacheMixin:
@@ -245,13 +252,18 @@ class PageRenderCacheMixin:
             )
 
     def _reset_render_request_scope(self: _PageRenderCacheHost) -> None:
+        """Retire unfinished work and invalidate the old layout's regions."""
+        self._cancel_pending_renders()
+        self._sharp_regions.clear()
+
+    def _cancel_pending_renders(self: _PageRenderCacheHost) -> None:
+        """Cancel requests while preserving regions painted on a hidden tab."""
         with self._render_request_lock:
             self._render_scope_generation = self._generations.render
             self._render_scope_page_indexes = frozenset()
             self._pending_page_indexes.clear()
             self._pending_page_regions.clear()
             self._pending_base_pages.clear()
-            self._sharp_regions.clear()
             self._failed_page_indexes.clear()
 
     def _is_page_render_pending(
@@ -309,6 +321,13 @@ class PageRenderCacheMixin:
             return
 
         if page_index not in self._desired_page_indexes:
+            return
+
+        # A whole page requested before the next wheel burst can finish
+        # during it. Resizing even an offscreen page to that old image
+        # height would move every page below it away from the cursor.
+        if self._zoom_preview_gesture is not None:
+            self._update_page_preview(page_index, image)
             return
 
         page_pixmap = QPixmap.fromImage(image)

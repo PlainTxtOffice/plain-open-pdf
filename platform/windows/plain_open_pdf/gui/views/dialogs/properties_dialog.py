@@ -22,6 +22,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from plain_open_pdf.gui.views.appearance import set_hint_text, set_initial_size
+
 type DocumentPropertyValues = tuple[
     dict[str, str],
     dict[str, str],
@@ -73,7 +75,6 @@ class DocumentPropertiesDialog(QDialog):
         self._current_info_dict = current_info_dict
         self._accepted_values: DocumentPropertyValues | None = None
         self.setWindowTitle("Properties")
-        self.resize(720, 560)
 
         layout = QVBoxLayout(self)
         tabs = QTabWidget(self)
@@ -93,6 +94,7 @@ class DocumentPropertiesDialog(QDialog):
         buttons.accepted.connect(self._accept_if_valid)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        set_initial_size(self, 720, self.sizeHint().height())
 
     def _build_info_tab(self) -> QWidget:
         info_tab = QWidget(self)
@@ -158,7 +160,7 @@ class DocumentPropertiesDialog(QDialog):
         layout = QVBoxLayout(xmp_tab)
         self._xmp_input = QTextEdit(xmp_tab)
         self._xmp_input.setAcceptRichText(False)
-        self._xmp_input.setPlaceholderText("No XMP metadata present.")
+        set_hint_text(self._xmp_input, "No XMP metadata present.")
         self._xmp_input.setPlainText(current_xmp_xml)
         layout.addWidget(self._xmp_input)
         return xmp_tab

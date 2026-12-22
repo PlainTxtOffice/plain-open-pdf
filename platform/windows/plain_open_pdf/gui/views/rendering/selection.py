@@ -17,7 +17,6 @@ if TYPE_CHECKING:
         QMenu,
         QStatusBar,
         QTextEdit,
-        QToolButton,
         QWidget,
     )
 
@@ -25,6 +24,7 @@ if TYPE_CHECKING:
     from plain_open_pdf.domains.document.models import (
         PdfPageLink,
     )
+    from plain_open_pdf.gui.models.document_session import TabView
 
 
 logger = logging.getLogger(__name__)
@@ -37,6 +37,7 @@ class _PageSelectionHost(Protocol):
     """Describe the window operations required by this workflow."""
 
     _document: PdfDocument
+    _tab_view: TabView
 
     _page_text: QTextEdit
 
@@ -49,8 +50,6 @@ class _PageSelectionHost(Protocol):
     _is_pdf_edit_mode: bool
 
     _edit_selection_summary: str
-
-    _mouse_mode_indicator: QToolButton
 
     _rendered_page_indexes: set[int]
 
@@ -86,6 +85,8 @@ class _PageSelectionHost(Protocol):
     ) -> None: ...
 
     def _apply_text_selection_mode(self) -> None: ...
+
+    def _refresh_document_view(self, *, scroll_to_page: bool) -> None: ...
 
     def _bookmark_title_from_text(
         self,
@@ -239,7 +240,44 @@ class PageSelectionMixin:
         else:
             self._enter_pdf_edit_mode()
 
+    def _clear_tab_selections(self: _PageSelectionHost) -> None:
+        """Drop text and edit selections before the page widgets are hidden."""
+        self._tab_view.selection.finish()
+        self._edit_selection_summary = ""
+        for label in self._page_labels:
+            if isinstance(label, PageSurfaceLabel):
+                label.text_layer().clear_selection()
+
+    def _refresh_zoomed_view(
+        self: _PageSelectionHost,
+        *,
+        scroll_to_page: bool,
+    ) -> None:
+        """Carry word selections across a zoom that rebuilds the labels.
+
+        - Only a change of scale guarantees the same text and word order.
+          Document edits and tab changes keep their normal selection reset.
+        """
+        selections: dict[int, tuple[int, int]] = {}
+        for index, label in enumerate(self._page_labels):
+            if isinstance(label, PageSurfaceLabel):
+                bounds = label.text_layer().selected_word_range()
+                if bounds is not None:
+                    selections[self._visible_page_indexes[index]] = bounds
+
+        self._refresh_document_view(scroll_to_page=scroll_to_page)
+
+        for page_index, bounds in selections.items():
+            label_index = self._label_index_for_page(page_index)
+            if label_index is None or label_index >= len(self._page_labels):
+                continue
+            label = self._page_labels[label_index]
+            if isinstance(label, PageSurfaceLabel):
+                self._ensure_page_words_loaded(page_index)
+                label.text_layer().select_word_range(*bounds)
+
     def _apply_text_selection_mode(self: _PageSelectionHost) -> None:
+        self._tab_view.selection.finish()
         if self._is_text_selection_mode:
             interaction_flags = (
                 Qt.TextInteractionFlag.TextSelectableByMouse
@@ -273,14 +311,6 @@ class PageSelectionMixin:
 
         self._update_mouse_mode_indicator()
 
-    def _update_mouse_mode_indicator(self: _PageSelectionHost) -> None:
-        mode_name = "Edit PDF" if self._is_pdf_edit_mode else "Read"
-        other_mode = "Read" if self._is_pdf_edit_mode else "Edit PDF"
-        self._mouse_mode_indicator.setText(f"Mode: {mode_name}")
-        self._mouse_mode_indicator.setToolTip(
-            f"Switch to {other_mode} mode",
-        )
-
     def _show_page_text_context_menu(
         self: _PageSelectionHost,
         position: QPoint,
@@ -309,7 +339,7 @@ class PageSelectionMixin:
         # Word boxes are loaded lazily (see _ensure_page_words_loaded) when
         # the page enters the render window, so opening/zooming a large PDF
         # does not extract text for every page up front.
-        # Page labels are rebuilt on every zoom change, so a new label takes
+        # A discrete zoom rebuilds the labels, so a new label takes
         # the current mode: without this, a zoom in Edit PDF mode left pages
         # that ignored the drag while the tool bar still showed the mode.
         # A rebuilt label has no rectangle, so nothing is selected.
@@ -320,6 +350,7 @@ class PageSelectionMixin:
             page_label.set_text_selection_enabled(
                 enabled=self._is_text_selection_mode,
             )
+        page_label.text_layer().document_selection = self._tab_view.selection
         page_label.link_activated.connect(self._handle_page_link_activated)
         page_label.text_layer().edit_region_selected.connect(
             lambda position, current_page_index=page_index, current_label=page_label: (  # noqa: E501
@@ -346,9 +377,8 @@ class PageSelectionMixin:
     ) -> None:
         """Load text-overlay word boxes for one page on first need.
 
-        - No-op outside text-selection mode or if already loaded for the
-          current label generation (the set is cleared when labels rebuild,
-          so a zoom change reloads at the new scale).
+        - Rebuilt labels load words on demand. Wheel zoom reuses each
+          label and the overlay maps the same PDF points at its new zoom.
         """
         if not self._is_text_selection_mode:
             return
@@ -389,8 +419,8 @@ class PageSelectionMixin:
         position: QPoint,
     ) -> None:
         text_layer = page_label.text_layer()
-        selected_text = page_label.selected_text()
-        selected_rectangles = page_label.selected_redaction_rectangles()
+        multiple = self._tab_view.selection.spans_pages()
+        selected_text = "" if multiple else page_label.selected_text()
         menu = text_layer.createStandardContextMenu()
         if self._is_pdf_edit_mode:
             # Copy and Select All act on words, which this mode does not
@@ -410,7 +440,7 @@ class PageSelectionMixin:
                 ),
             )
 
-        if selected_rectangles:
+        if not multiple and page_label.selected_redaction_rectangles():
             if bookmark_title is None:
                 menu.addSeparator()
             replace_text_action = menu.addAction("Replace Text...")

@@ -14,9 +14,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from plain_open_pdf.config import edition
 from plain_open_pdf.gui.views.menus.help import feedback
 
-APP_NAME = "PlainOpenPDF"
+APP_NAME = edition.current.name
 DISTRIBUTION = "plain-open-pdf"
 #: The app's own pages on the website. The policy text lives there, not in
 #: the app, so it cannot go out of date in an installed copy.
@@ -45,7 +46,10 @@ def version_text() -> str:
 
     - The Windows build number is the version itself, so one line shows both.
     """
-    return f"Version {feedback.app_version(DISTRIBUTION)}"
+    version = f"Version {feedback.app_version(DISTRIBUTION)}"
+    if edition.current.build:
+        return f"{version}\n{edition.current.build}"
+    return version
 
 
 class AboutDialog(QDialog):

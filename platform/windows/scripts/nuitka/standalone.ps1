@@ -8,6 +8,7 @@ param(
     [switch]$UseCurrentDefaultPaths,
     [switch]$ResetRuntimeDefaults,
     [switch]$Console,
+    [string]$DevBuild,
     [switch]$Sign,
     [ValidateSet('msvc', 'clang', 'mingw64')]
     [string]$Compiler = 'clang',
@@ -19,6 +20,15 @@ param(
     [switch]$LowMemory,
     [switch]$ShowBackendCommands
 )
+
+# Use the optional local build queue once, including for direct terminal runs.
+$queueHook = Join-Path $HOME '.agents/pc-hooks/queue-build.ps1'
+if (Test-Path -LiteralPath $queueHook -PathType Leaf -ErrorAction Stop) {
+    $buildRequest = @{ ScriptPath = $PSCommandPath; Parameters = $PSBoundParameters }
+    & $queueHook $buildRequest
+    if ($buildRequest.ContainsKey('ExitCode')) { exit $buildRequest.ExitCode }
+    if (-not $buildRequest['RunHere']) { throw 'Missing PC build reservation.' }
+}
 
 function Resolve-ProjectPath {
     param([string]$ProjectRoot, [string]$Path)
@@ -55,7 +65,11 @@ function Get-BuildConfiguration {
     }
     # Windows knows an application by its executable's file name, so the
     # debug build gets its own, or it would be taken for the installed one.
-    $suffix = if ($Variant -eq 'standalone-debug') { '-debug' } else { '' }
+    $suffix = switch ($Variant) {
+        'standalone-debug' { '-debug' }
+        'dev' { '-dev' }
+        default { '' }
+    }
     if (-not $OutputFilename) { $OutputFilename = "$($metadata.project.name)$suffix.exe" }
     if ([IO.Path]::GetFileName($OutputFilename) -ne $OutputFilename -or
         [IO.Path]::GetExtension($OutputFilename) -ne '.exe') {
@@ -63,6 +77,10 @@ function Get-BuildConfiguration {
     }
     if (-not $OutputDirectory) { $OutputDirectory = "build/$Variant" }
     $icon = Join-Path $ProjectRoot 'assets/plain_open_pdf.ico'
+    if ($Variant -eq 'dev') {
+        $product.title += ' Dev'
+        $icon = Join-Path $ProjectRoot 'assets/plain_open_pdf_dev.ico'
+    }
     if (-not (Test-Path -LiteralPath $icon -PathType Leaf)) {
         throw "Missing icon: $icon. Generate it from assets/icons/icon.svg at the repository root."
     }
@@ -317,7 +335,10 @@ $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 # The console variant gets its own default folder so it never overwrites
 # the release folder that the installer packages.
-$variant = if ($Console) { 'standalone-debug' } else { 'standalone' }
+if ($DevBuild -and ($Console -or $Sign -or $ResetRuntimeDefaults -or $OutputFilename -or $OutputDirectory)) {
+    throw 'Dev builds have dedicated outputs and never sign, reset settings or open a console.'
+}
+$variant = if ($DevBuild) { 'dev' } elseif ($Console) { 'standalone-debug' } else { 'standalone' }
 $config = Get-BuildConfiguration $projectRoot $PythonExecutable $OutputDirectory $OutputFilename $variant -Sign:$Sign
 Write-Host "Building $($config.Title): $variant"
 if ($UseCurrentDefaultPaths) {
@@ -341,15 +362,23 @@ if (-not $Console) {
 # module it bundles.
 if ($Sign) { $engineArguments.Sign = $true }
 & (Join-Path $PSScriptRoot '../engine/build.ps1') @engineArguments
-Show-PersistedData $config -ResetRuntimeDefaults:$ResetRuntimeDefaults
+if (-not $DevBuild) { Show-PersistedData $config -ResetRuntimeDefaults:$ResetRuntimeDefaults }
 $consoleMode = if ($Console) { 'force' } else { 'disable' }
 $compilerArguments = Get-CompilerArguments $config $Compiler $MsvcVersion
 $nuitkaArguments = @(Get-NuitkaArguments $config $consoleMode $compilerArguments $Jobs $Lto `
     -LowMemory:$LowMemory -ShowBackendCommands:$ShowBackendCommands -Commercial:$Commercial -DebugBuild:$Console -SigningArguments $signingArguments `
     -ProtectionPlugin $protectionPlugin -Salt $salt)
-$nuitkaArguments += @('--standalone', 'plain_open_pdf/main.py')
+$entrypoint = 'main'
+if ($DevBuild) {
+    $entrypoint = 'dev'
+    [IO.Directory]::CreateDirectory($config.Output) | Out-Null
+    $stamp = Join-Path $config.Output 'dev-build.txt'
+    [IO.File]::WriteAllText($stamp, "$DevBuild`n")
+    $nuitkaArguments += "--include-data-files=$stamp=assets/dev-build.txt"
+}
+$nuitkaArguments += @('--standalone', "plain_open_pdf/$entrypoint.py")
 Invoke-Nuitka $config $nuitkaArguments $projectRoot $salt
-$distPath = Join-Path $config.Output 'main.dist'
+$distPath = Join-Path $config.Output "$entrypoint.dist"
 if ($Sign) { Assert-ReleaseSignature -Path (Join-Path $distPath $config.Filename) }
 Invoke-PrivacyScan $config $projectRoot $distPath
 $validateScript = Join-Path $PSScriptRoot 'validate_release.ps1'

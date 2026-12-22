@@ -1,5 +1,4 @@
-<!-- last_updated: 2026-12-19 -->
-<!-- Authoring guidance: dev-docs/specs/README_SPEC.instructions.md -->
+<!-- last_updated: 2026-12-22 -->
 <!-- rumdl-disable MD033 MD041 -->
 <p align="center">
   <img src="assets/icons/icon-github-readme.svg" alt="PlainOpenPDF logo: a white printer on a red tile, printing a page with a peeled corner" width="96">
@@ -55,6 +54,9 @@ internet.
   time you open it
 - Zoom to actual size, fit width, fit page, or with `Ctrl` + mouse wheel
 - Search the whole document as you type and copy selectable text
+- On Windows, select text across pages and copy it in reading order
+- On Windows, expand or collapse all bookmarks, adjust the spacing between
+  thumbnails, and right-click a thumbnail to delete a page
 - Redact a page region or replace the text it covers
 - Insert blank pages, reorder, rotate, or delete pages, and edit bookmarks
 - Edit document metadata and keep plain-text notes stored inside the PDF

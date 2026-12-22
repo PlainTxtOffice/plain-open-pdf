@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence
+from PySide6.QtGui import QKeySequence, QShowEvent
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,
@@ -27,6 +27,7 @@ if TYPE_CHECKING:
 PANE_KEYS = (
     ("Window", "Close PlainOpenPDF", "Alt+F4"),
     ("Find box", "Hide the search bar", "Esc"),
+    ("Page view", "Copy selected text", "Ctrl+C"),
     ("Page view", "Previous page, in Single Page View", "Up"),
     ("Page view", "Next page, in Single Page View", "Down"),
     ("Page view", "Zoom in or out", "Ctrl+Mouse Wheel"),
@@ -94,6 +95,7 @@ class ShortcutsDialog(QDialog):
         self.table.setHorizontalHeaderLabels(["Place", "Command", "Shortcut"])
         self.table.setAccessibleName("Keyboard shortcuts")
         self.table.verticalHeader().hide()
+        self.table.setWordWrap(False)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(
             QAbstractItemView.SelectionBehavior.SelectRows,
@@ -102,13 +104,32 @@ class ShortcutsDialog(QDialog):
             for column, value in enumerate(values):
                 self.table.setItem(row, column, QTableWidgetItem(value))
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(self.table)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, self)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        self._columns_sized = False
+
+    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802
+        """Fit the columns once and leave subsequent sizing to the reader."""
+        super().showEvent(event)
+        if self._columns_sized:
+            return
+        self._columns_sized = True
+
+        # The Windows style can elide even the widest cell at its size
+        # hint. Allow extra room for its insets at the current font size.
+        self.table.resizeColumnsToContents()
+        header = self.table.horizontalHeader()
+        padding = self.table.fontMetrics().height()
+        for column in range(header.count()):
+            header.resizeSection(column, header.sectionSize(column) + padding)
+
+        spare = self.table.viewport().width() - header.length()
+        if spare > 0:
+            header.resizeSection(1, header.sectionSize(1) + spare)
 
 
 def show_shortcuts_dialog(menu_bar: QMenuBar) -> None:

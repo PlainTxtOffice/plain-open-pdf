@@ -27,7 +27,7 @@ class UiPreferencesStore:
 
         try:
             raw_settings = json.loads(self._path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        except OSError, json.JSONDecodeError:
             logger.exception(
                 "Could not read UI preferences from %s",
                 self._path,
@@ -36,7 +36,7 @@ class UiPreferencesStore:
 
         return raw_settings if isinstance(raw_settings, dict) else {}
 
-    def save(self, settings: dict[str, bool | str]) -> None:
+    def save(self, settings: dict[str, bool | int | str]) -> None:
         """Persist desktop preferences as UTF-8 JSON."""
         self._path.parent.mkdir(parents=True, exist_ok=True)
         self._path.write_text(

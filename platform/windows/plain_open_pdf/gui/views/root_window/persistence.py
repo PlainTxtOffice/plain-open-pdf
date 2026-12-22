@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from PySide6.QtGui import QAction
-    from PySide6.QtWidgets import QStatusBar
+    from PySide6.QtWidgets import QSlider, QStatusBar
 
     from plain_open_pdf.adapters.persistence.desktop import DesktopPersistence
     from plain_open_pdf.gui.models.window_state import Appearance
@@ -33,6 +33,7 @@ class _PersistenceHost(Protocol):
     _is_restoring_pane_visibility: bool
     _is_text_selection_mode: bool
     _thumbnails_on_left: bool
+    _thumbnail_spacing: QSlider
     _appearance: Appearance
     _bookmarks_pane_action: QAction
     _thumbnails_pane_action: QAction
@@ -66,6 +67,8 @@ class PersistenceMixin:
         try:
             self._bookmarks_pane_action.setChecked(settings.bookmarks_visible)
             self._thumbnails_pane_action.setChecked(settings.thumbnails_visible)
+            if settings.thumbnail_spacing is not None:
+                self._thumbnail_spacing.setValue(settings.thumbnail_spacing)
             self._text_pane_action.setChecked(settings.text_visible)
             self._notes_pane_action.setChecked(settings.notes_visible)
             self._remember_passwords_action.setChecked(
@@ -99,6 +102,7 @@ class PersistenceMixin:
             notes_visible=self._notes_pane_action.isChecked(),
             text_selection_mode=self._is_text_selection_mode,
             thumbnails_on_left=self._thumbnails_on_left,
+            thumbnail_spacing=self._thumbnail_spacing.value(),
             remember_passwords=self._remember_passwords_action.isChecked(),
             switch_tabs_with_wheel=(
                 self._switch_tabs_with_wheel_action.isChecked()

@@ -1,9 +1,10 @@
 # Advanced Installer Builds
 
-Run from `platform/windows/` using PowerShell 7.3 or newer:
+For an unsigned test installer, run from `platform/windows/` using
+PowerShell 7.3 or newer.
 
 ```powershell
-$env:ADVINST_COM = 'C:\Program Files (x86)\Caphyon\Advanced Installer 24.2.1\bin\x86\AdvancedInstaller.com'
+$env:ADVINST_COM = 'C:\Program Files (x86)\Caphyon\Advanced Installer 24.3\bin\x86\AdvancedInstaller.com'
 ./scripts/nuitka/standalone.ps1
 ./scripts/advanced_installer/build_installer.ps1
 ```
@@ -11,8 +12,8 @@ $env:ADVINST_COM = 'C:\Program Files (x86)\Caphyon\Advanced Installer 24.2.1\bin
 The build needs licensed Advanced Installer Professional, the project
 `.venv/Scripts/python.exe` with Python 3.12 or newer, and the complete release
 Nuitka payload. Follow the [Nuitka README](../nuitka/README.md) for compilation,
-Commercial features, privacy checks, and application signing. Recompile after
-changing application code or version; the installer script does not compile it.
+Commercial features, privacy checks, and release signing. Recompile after
+changing application code or version. The installer script does not compile it.
 The standalone payload must contain `plain-open-pdf.exe`. The persistent AIP's
 file and shortcut references have been updated to this filename while retaining
 the UpgradeCode, so the installer upgrades an installed Open PDF in place.
@@ -95,8 +96,8 @@ removes both entries. `tests/test_open_with.py` checks these rows.
 
 Setup and Installed Apps both use `assets/plain_open_pdf.ico`, the same source
 as Nuitka. Both references are refreshed through Advanced Installer's supported
-commands after validating the existing project. This requires Advanced Installer
-23.4 or newer; the locally configured version is 24.2.1.
+commands after validating the existing project. The current installer project
+was saved with Advanced Installer 24.3.
 
 The script rejects architecture and identity mismatches, duplicate payload
 entries, missing standalone dependencies, invalid MSI versions, and executable
@@ -104,27 +105,34 @@ versions that differ from `pyproject.toml`. Console debug and portable builds
 are rejected. The existing release validator also rejects runtime data and
 private inputs. Keep the complete `.dist` folder intact and smoke-test a copy.
 
-The persistent AIP holds no signing settings: Advanced Installer builds the
+The persistent AIP holds no signing settings. Advanced Installer builds the
 setup file unsigned, and the script refuses an AIP whose own signing is
-switched on. With `-Sign` the script then signs the finished setup file with
-Microsoft Artifact Signing, the same service that signs the executable:
+switched on. For GitHub Releases, get approval for the exact commit, version
+and three signatures. First run `./scripts/nuitka/standalone.ps1 -Sign`.
+Verify the signatures on `plain-open-pdf.exe` and `plain_open_pdf_engine.pyd`
+in `build/standalone/main.dist`. Then build the installer with the third
+signature.
 
 ```powershell
 ./scripts/advanced_installer/build_installer.ps1 -Sign
 ```
 
-Without `-Sign` the setup file is unsigned and the script prints one warning;
-use that for test builds. With `-Sign` the script checks the signing tools
+Without `-Sign` the setup file is unsigned and the script prints one warning.
+Use that for test builds. With `-Sign` the script checks the signing tools
 and the Azure sign-in before the build, signs the setup file with
 `scripts/nuitka/ArtifactSignTool.ps1`, and stops unless it carries a valid,
-timestamped signature from Plain Text Office LLC. This signs the outer setup
-file only; the executable and the PDF engine module inside are signed by the
-`standalone.ps1 -Sign` build that made the payload. The one-time machine
-setup is in
-`dev-docs/packaging/code_signing/SETUP.md`. Do not
-store certificate passwords or keys in the repository. The script prints the
-installer's Authenticode status last; anything other than `Valid` means the
-installer is not signed and not ready for distribution.
+timestamped signature from Plain Text Office LLC. The viewer and PDF engine
+retain their own signatures after installation.
+
+For the Microsoft Store, build the standalone folder without `-Sign`.
+Verify that the viewer and engine are unsigned before packaging the MSIX.
+Never sign a Store upload or send the GitHub installer to Partner Center.
+
+The one-time machine setup is in
+`dev-docs/packaging/code_signing/SETUP.md`. Keep certificate passwords and
+keys out of the repository. Before publishing, verify the installer has
+status `Valid`, a timestamp and the expected publisher. Stop on failure
+and get fresh approval before signing again.
 
 `build_installer.ps1` contains all installer-specific metadata, executable,
 AIP validation, and build functions. No installer helper scripts are needed.

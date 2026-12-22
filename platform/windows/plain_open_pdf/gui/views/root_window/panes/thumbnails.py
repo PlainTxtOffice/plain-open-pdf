@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Protocol
 
-from PySide6.QtCore import QPoint, QSize
+from PySide6.QtCore import QPoint, QSignalBlocker, QSize
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import QListWidgetItem, QMenu, QMessageBox, QStyle
 
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 
     from PySide6.QtCore import QThreadPool, QTimer
     from PySide6.QtGui import QImage
-    from PySide6.QtWidgets import QListWidget
+    from PySide6.QtWidgets import QListWidget, QSlider
 
     from plain_open_pdf.application.document.session import PdfDocument
     from plain_open_pdf.gui.models.window_state import (
@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 # The cell, pane width, and render resolution are all derived from it so
 # the navigation pane cannot reserve space the thumbnails never use. When
 # the pane is dragged wider, the icon box scales up from this base while
-# keeping its aspect ratio. Cell padding comes from style metrics.
+# keeping its aspect ratio. The slider changes only the space between rows.
 _THUMBNAIL_ICON_SIZE = QSize(140, 180)
 # Render at 2x the icon box so thumbnails stay crisp on HiDPI displays.
 _THUMBNAIL_RENDER_SCALE = 2
@@ -47,6 +47,7 @@ class _ThumbnailNavigationHost(Protocol):
     _generations: RenderGenerations
     _document: PdfDocument
     _thumbnail_list: QListWidget
+    _thumbnail_spacing: QSlider
     _thumbnail_rendered_pages: set[int]
     _thumbnail_pending_pages: set[int]
     _thumbnail_rerender_timer: QTimer
@@ -79,6 +80,8 @@ class _ThumbnailNavigationHost(Protocol):
     ) -> None: ...
 
     def _populate_thumbnails(self) -> None: ...
+
+    def _persist_pane_visibility_settings(self) -> None: ...
 
     def _queue_thumbnail_render(
         self,
@@ -151,6 +154,7 @@ class ThumbnailNavigationMixin:
         menu = QMenu(self._thumbnail_list)
         rotate_action = menu.addAction("Rotate Right")
         delete_action = menu.addAction("Delete Page")
+        delete_action.setEnabled(self._document.state.page_count > 1)
         selected_action = menu.exec(
             self._thumbnail_list.viewport().mapToGlobal(position),
         )
@@ -177,7 +181,8 @@ class ThumbnailNavigationMixin:
         if not self._document.has_document():
             return
 
-        if not 0 <= page_index < self._document.state.page_count:
+        page_count = self._document.state.page_count
+        if page_count <= 1 or not 0 <= page_index < page_count:
             return
 
         confirmation = QMessageBox.question(
@@ -203,7 +208,10 @@ class ThumbnailNavigationMixin:
 
     def _populate_thumbnails(self: _ThumbnailNavigationHost) -> None:
         self._generations.thumbnail = self._next_generation_token()
-        self._thumbnail_list.clear()
+        # Removing the selected row can emit a valid neighboring row.
+        # Rebuilding the list must never navigate the document.
+        with QSignalBlocker(self._thumbnail_list):
+            self._thumbnail_list.clear()
         self._thumbnail_rendered_pages.clear()
         self._thumbnail_pending_pages.clear()
         if not self._document.has_document():
@@ -212,9 +220,7 @@ class ThumbnailNavigationMixin:
         if self._document.source_path is None:
             return
 
-        size_hint = self._thumbnail_list.gridSize()
-        if not size_hint.isValid():
-            size_hint = self._thumbnail_item_size()
+        size_hint = self._thumbnail_item_size()
         for page_index in range(self._document.state.page_count):
             item = QListWidgetItem(
                 QIcon(),
@@ -225,6 +231,21 @@ class ThumbnailNavigationMixin:
 
         self._update_thumbnail_grid_size()
         self._refresh_visible_thumbnails()
+
+    def _trim_tab_thumbnails(self: _ThumbnailNavigationHost) -> None:
+        """Keep only the visible thumbnails and their margin on a hidden tab."""
+        rows = self._visible_thumbnail_range()
+        if rows is None:
+            return
+
+        first, last = rows
+        for row in self._thumbnail_rendered_pages.copy():
+            if first <= row <= last:
+                continue
+            item = self._thumbnail_list.item(row)
+            if item is not None:
+                item.setIcon(QIcon())
+            self._thumbnail_rendered_pages.discard(row)
 
     def _handle_thumbnail_list_scrolled(
         self: _ThumbnailNavigationHost,
@@ -255,14 +276,15 @@ class ThumbnailNavigationMixin:
         if count == 0:
             return None
 
-        viewport = self._thumbnail_list.viewport()
-        probe_x = viewport.width() // 2
-        top_index = self._thumbnail_list.indexAt(QPoint(probe_x, 0))
-        bottom_index = self._thumbnail_list.indexAt(
-            QPoint(probe_x, max(viewport.height() - 1, 0)),
-        )
-        first_row = top_index.row() if top_index.isValid() else 0
-        last_row = bottom_index.row() if bottom_index.isValid() else count - 1
+        # Either viewport edge can fall in a gap where indexAt finds no
+        # item. Use the grid height to avoid loading the whole book.
+        height = self._thumbnail_list.gridSize().height()
+        if height <= 0:
+            return None
+        top = self._thumbnail_list.verticalScrollBar().value()
+        bottom = top + max(self._thumbnail_list.viewport().height() - 1, 0)
+        first_row = top // height
+        last_row = bottom // height
 
         preload_margin = 3
         first_row = max(first_row - preload_margin, 0)
@@ -302,10 +324,10 @@ class ThumbnailNavigationMixin:
         page_index: int,
         image: QImage,
     ) -> None:
-        self._thumbnail_pending_pages.discard(page_index)
         if generation != self._generations.thumbnail:
             return
 
+        self._thumbnail_pending_pages.discard(page_index)
         item = self._thumbnail_list.item(page_index)
         if item is None:
             return
@@ -319,10 +341,10 @@ class ThumbnailNavigationMixin:
         page_index: int,
         _error_message: str,
     ) -> None:
-        self._thumbnail_pending_pages.discard(page_index)
         if generation != self._generations.thumbnail:
             return
 
+        self._thumbnail_pending_pages.discard(page_index)
         item = self._thumbnail_list.item(page_index)
         if item is None:
             return
@@ -366,35 +388,37 @@ class ThumbnailNavigationMixin:
         return QSize(_THUMBNAIL_ICON_SIZE)
 
     def _thumbnail_cell_padding(self: _ThumbnailNavigationHost) -> QSize:
-        """Return style-derived padding reserved around the icon box.
-
-        Follows PDF4QT's approach: focus-frame margins horizontally, plus
-        the style's layout spacing vertically to keep rows separated.
-        """
+        """Reserve focus margins and add the requested space between rows."""
         style = self._thumbnail_list.style()
         focus_margin = style.pixelMetric(
             QStyle.PixelMetric.PM_FocusFrameHMargin,
             None,
             self._thumbnail_list,
         )
-        spacing = max(
-            style.pixelMetric(
-                QStyle.PixelMetric.PM_LayoutVerticalSpacing,
-                None,
-                self._thumbnail_list,
-            ),
-            0,
-        )
         horizontal = 2 * (focus_margin + 1)
-        return QSize(horizontal, horizontal + spacing)
+        return QSize(horizontal, horizontal + self._thumbnail_spacing.value())
+
+    def _change_thumbnail_spacing(self: _ThumbnailNavigationHost) -> None:
+        """Keep the same previews in view as the gap changes."""
+        view = self._thumbnail_list
+        scroll = view.verticalScrollBar()
+        old_height = view.gridSize().height()
+        top = scroll.value()
+        center = view.viewport().height() // 2
+        self._update_thumbnail_grid_size()
+        if view.count():
+            view.doItemsLayout()
+            if old_height > 0 and top > 0:
+                scale = view.gridSize().height() / old_height
+                scroll.setValue(round((top + center) * scale) - center)
+            self._refresh_visible_thumbnails()
+        if not self._thumbnail_spacing.isSliderDown():
+            self._persist_pane_visibility_settings()
 
     def _thumbnail_item_size(self: _ThumbnailNavigationHost) -> QSize:
-        """Reserve stable space before asynchronous thumbnail rendering."""
-        padding = self._thumbnail_cell_padding()
-        return QSize(
-            _THUMBNAIL_ICON_SIZE.width() + padding.width(),
-            _THUMBNAIL_ICON_SIZE.height() + padding.height(),
-        )
+        """Keep the gap outside the thumbnail's hit area and highlight."""
+        margin = self._thumbnail_cell_padding().width()
+        return self._thumbnail_list.iconSize() + QSize(margin, margin)
 
     def _thumbnail_render_max_dimension(self: _ThumbnailNavigationHost) -> int:
         icon_size = self._thumbnail_list.iconSize()
@@ -454,12 +478,18 @@ class ThumbnailNavigationMixin:
         if not icon_changed and grid_size == self._thumbnail_list.gridSize():
             return
 
-        self._thumbnail_list.setIconSize(icon_size)
+        old_width = self._thumbnail_list.gridSize().width()
         self._thumbnail_list.setGridSize(grid_size)
+        if not icon_changed and grid_size.width() == old_width:
+            # Moving the slider only changes the gap between existing items.
+            return
+
+        self._thumbnail_list.setIconSize(icon_size)
+        size_hint = self._thumbnail_item_size()
         for row in range(self._thumbnail_list.count()):
             item = self._thumbnail_list.item(row)
             if item is not None:
-                item.setSizeHint(grid_size)
+                item.setSizeHint(size_hint)
         if icon_changed and self._thumbnail_rendered_pages:
             # Existing icons were rendered for the old size; re-render at
             # the new resolution once resize activity settles.

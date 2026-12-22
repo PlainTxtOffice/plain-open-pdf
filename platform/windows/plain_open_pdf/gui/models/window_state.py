@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 #: How the app is colored; ``system`` follows the Windows app mode.
 Appearance = Literal["system", "light", "dark"]
 APPEARANCES: tuple[Appearance, ...] = get_args(Appearance)
+MAX_THUMBNAIL_SPACING = 48
 
 
 def valid_appearance(value: object) -> Appearance:
@@ -74,6 +75,8 @@ class PaneSettings:
     notes_visible: bool = True
     text_selection_mode: bool = True
     thumbnails_on_left: bool = False
+    #: Missing values use the platform's normal vertical layout spacing.
+    thumbnail_spacing: int | None = None
     #: Whether a password typed for a protected PDF is saved for next time.
     remember_passwords: bool = False
     #: Whether the mouse wheel over the document tabs switches tabs.
@@ -87,16 +90,24 @@ class PaneSettings:
         if not isinstance(raw, dict):
             return settings
 
-        for setting_field in fields(cls):
-            value = raw.get(setting_field.name)
-            if isinstance(value, bool):
-                setattr(settings, setting_field.name, value)
+        for setting in fields(cls):
+            value = raw.get(setting.name)
+            if isinstance(setting.default, bool) and isinstance(value, bool):
+                setattr(settings, setting.name, value)
+        spacing = raw.get("thumbnail_spacing")
+        if (
+            isinstance(spacing, int)
+            and not isinstance(spacing, bool)
+            and 0 <= spacing <= MAX_THUMBNAIL_SPACING
+        ):
+            settings.thumbnail_spacing = spacing
         settings.appearance = valid_appearance(raw.get("appearance"))
         return settings
 
-    def as_dict(self) -> dict[str, bool | str]:
+    def as_dict(self) -> dict[str, bool | int | str]:
         """Return settings as a JSON-serializable mapping."""
         return {
-            setting_field.name: getattr(self, setting_field.name)
-            for setting_field in fields(self)
+            setting.name: value
+            for setting in fields(self)
+            if (value := getattr(self, setting.name)) is not None
         }

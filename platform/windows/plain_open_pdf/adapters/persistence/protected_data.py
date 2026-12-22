@@ -68,7 +68,7 @@ def unprotect_string(value: str) -> str | None:
 
     try:
         protected_bytes = base64.b64decode(value, validate=True)
-    except (ValueError, binascii.Error):
+    except ValueError, binascii.Error:
         return None
 
     secret_bytes = _unprotect_bytes(protected_bytes)

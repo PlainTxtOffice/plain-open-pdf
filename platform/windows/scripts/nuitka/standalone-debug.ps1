@@ -20,3 +20,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 & (Join-Path $PSScriptRoot 'standalone.ps1') @PSBoundParameters -Console
+# A queued build can exit its script without throwing. Preserve its failure code.
+if (-not $?) {
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    exit 1
+}

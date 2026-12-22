@@ -7,19 +7,20 @@ from typing import TYPE_CHECKING, Protocol
 if TYPE_CHECKING:
     from PySide6.QtGui import QAction
     from PySide6.QtWidgets import (
-        QListWidget,
         QSplitter,
         QTextEdit,
-        QTreeWidget,
         QWidget,
+    )
+
+    from plain_open_pdf.gui.views.root_window.panes.bookmark_pane import (
+        BookmarkPane,
     )
 
 
 class _ViewPaneHost(Protocol):
     """Describe the main-window API required to toggle secondary panes."""
 
-    _bookmark_tree: QTreeWidget
-    _thumbnail_list: QListWidget
+    _bookmark_pane: BookmarkPane
     _thumbnail_pane: QWidget
     _page_text: QTextEdit
     _notes_text: QTextEdit
@@ -45,7 +46,7 @@ class ViewPaneMixin:
         *,
         is_visible: bool,
     ) -> None:
-        self._bookmark_tree.setVisible(is_visible)
+        self._bookmark_pane.setVisible(is_visible)
         self._persist_pane_visibility_settings()
 
     def _set_thumbnails_pane_visible(
@@ -86,10 +87,10 @@ class ViewPaneMixin:
         left_widget = (
             self._thumbnail_pane
             if self._thumbnails_on_left
-            else self._bookmark_tree
+            else self._bookmark_pane
         )
         right_widget = (
-            self._bookmark_tree
+            self._bookmark_pane
             if self._thumbnails_on_left
             else self._thumbnail_pane
         )

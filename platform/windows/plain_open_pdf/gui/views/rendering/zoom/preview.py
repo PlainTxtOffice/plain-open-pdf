@@ -50,6 +50,7 @@ class ZoomPreviewGesture:
 
     page_pixmaps: dict[int, QPixmap] = field(default_factory=dict)
     page_sizes: dict[int, tuple[float, float]] = field(default_factory=dict)
+    scroll_step: int = 0
 
 
 class _ZoomPreviewHost(Protocol):
@@ -160,6 +161,7 @@ class ZoomPreviewMixin:
         self._cancel_pending_zoom_scroll_restore()
 
         gesture = self._ensure_zoom_preview_gesture()
+        gesture.scroll_step += 1
         page_anchor, fallback_targets = self._capture_zoom_preview_anchor(
             anchor_position=anchor_position,
             zoom_ratio=updated_zoom / previous_zoom,
@@ -309,13 +311,23 @@ class ZoomPreviewMixin:
         if self._zoom_scroll_layout_ready():
             return
 
-        QTimer.singleShot(
-            0,
-            lambda: self._set_zoom_preview_scroll(
-                horizontal_target=horizontal_target,
-                vertical_target=vertical_target,
-            ),
-        )
+        gesture = self._zoom_preview_gesture
+        if gesture is None:
+            return
+        step = gesture.scroll_step
+
+        def reapply_scroll() -> None:
+            """Only the latest wheel step may correct the scroll position."""
+            if (
+                self._zoom_preview_gesture is gesture
+                and gesture.scroll_step == step
+            ):
+                self._set_zoom_preview_scroll(
+                    horizontal_target=horizontal_target,
+                    vertical_target=vertical_target,
+                )
+
+        QTimer.singleShot(0, reapply_scroll)
 
     def _set_zoom_preview_scroll(
         self: _ZoomPreviewHost,

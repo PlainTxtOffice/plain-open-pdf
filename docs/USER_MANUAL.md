@@ -1,13 +1,12 @@
 ---
-last_updated: 2026-12-19
-version: 6.6.2
+last_updated: 2026-12-22
+version: 7.1.0
 product_versions:
-  windows: "1.4.2"
+  windows: "1.5.0"
   linux: "1.4.1"
   mac_os: "1.4.0"
   ios: "1.0.0"
   android: "1.0.0"
-generated_from: "dev-docs/specs/USER_MANUAL_SPEC.instructions.md"
 ---
 
 # User Manual
@@ -19,15 +18,13 @@ for opening, viewing, searching, editing, printing, and saving PDF
 files, and it also accepts an optional PDF path on launch.
 
 On Windows, install PlainOpenPDF from GitHub or the Microsoft Store.
-PlainOpenPDF for macOS is an app written for the Mac, sold on the
-Mac App Store. It views, searches, recognizes text, edits, saves, and prints
-PDFs as the Windows app does, with Mac menus and windows; [macOS](#macos)
-describes it. Plain Open PDF for Linux (in development) has the same windows,
-menus, and editing features as the Windows app, but no public download yet.
-The menu paths in the rest of this manual are the Windows and Linux ones. Where
-Linux and macOS behave differently from Windows, for example in where they keep
-settings and how they remember passwords, this manual says so. Details for
-Linux can change before it is released.
+The [Linux](#linux-in-development) and [macOS](#macos) versions are in
+development. Neither has a public download yet.
+
+The menu paths in this manual are for Windows and Linux. The macOS section
+describes the Mac menus and windows. The manual also explains differences
+between platforms, such as where each app keeps settings and how it remembers
+passwords. Details for Linux and macOS may change before release.
 <!-- Verified from: README.md; platform/windows/pyproject.toml [project.scripts]; platform/windows/plain_open_pdf/main.py [main]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [MainWindow]; GitHub release v1.0.1 assets; platform/linux/pyproject.toml [project.version]; platform/mac_os/PlainOpenPDF.xcodeproj/project.xcproj [MARKETING_VERSION]; platform/linux/plain_open_pdf/gui/views/menus/; platform/mac_os/PlainOpenPDF/App/Commands.swift; platform/mac_os/README.md -->
 
 ## Installation and Setup
@@ -85,21 +82,17 @@ shortcut stops working, open the app from Start and pin it again.
 
 ### Linux (in development)
 
-The Linux version is in development and has not been released, so there is no
-download or installation step for it yet. It uses the Plain Open PDF engine and
-has the features of Windows version 1.4.0; its source code is on GitHub, and a
-download will follow once it has been built and tested on Ubuntu. Until it is
-released, the Linux notes in this manual describe the app as it is being built.
+The Linux version is in development for Ubuntu 24.04 on x86-64 computers.
+It uses the same PDF engine as the Windows app. There is no Linux installer
+or public download yet.
 <!-- Verified from: README.md; .github-push; platform/linux/README.md; platform/linux/pyproject.toml [project.version, project.dependencies]; platform/linux/tests/test_gui_imports.py [test_app_does_not_import_pymupdf]; platform/mac_os/README.md -->
 
 ### macOS
 
-PlainOpenPDF for macOS is written for the Mac and uses the same PDF and text
-recognition engine as the Windows app. Get it from the
-[Mac App Store](https://apps.apple.com/app/id6844899747), where it is a
-one-time purchase. It needs macOS 27.0 or later on a Mac with Apple silicon;
-older versions have not been tested. Its source can also be built with Xcode;
-see `platform/mac_os/README.md` in the repository.
+PlainOpenPDF for macOS is in development and has no public download yet.
+It uses the same PDF and text recognition engines as the Windows app.
+The development build requires macOS 27.0 or later on a Mac with Apple
+silicon. Older versions have not been tested.
 
 Each PDF opens in its own window. Open one with `File > Open`, from Finder with
 **Open With**, or by dropping it on the Dock icon. After version 1.4.0 you can
@@ -120,7 +113,7 @@ search field.
 
 After version 1.4.0, `PlainOpenPDF > Settings` (`Cmd+,`) holds the Appearance
 choice; see [Settings and Preferences](#settings-and-preferences).
-<!-- Verified from: platform/mac_os/PlainOpenPDF/App/Commands.swift [FileCommands, ViewerCommands, HelpCommands]; platform/mac_os/PlainOpenPDF/Viewer/DocumentWindow.swift [DocumentWindow]; platform/mac_os/PlainOpenPDF/App/FileDrop.swift [singlePDF]; platform/mac_os/PlainOpenPDF/Viewer/SidebarView.swift [SidebarView]; platform/mac_os/PlainOpenPDF/Viewer/DocumentView.swift [ViewerToolbar]; platform/mac_os/PlainOpenPDF.xcodeproj/project.xcproj [MACOSX_DEPLOYMENT_TARGET]; platform/mac_os/Info.plist [CFBundleDocumentTypes] -->
+<!-- Verified from: .github-push; platform/mac_os/README.md; platform/mac_os/PlainOpenPDF/App/Commands.swift [FileCommands, ViewerCommands, HelpCommands]; platform/mac_os/PlainOpenPDF/Viewer/DocumentWindow.swift [DocumentWindow]; platform/mac_os/PlainOpenPDF/App/FileDrop.swift [singlePDF]; platform/mac_os/PlainOpenPDF/Viewer/SidebarView.swift [SidebarView]; platform/mac_os/PlainOpenPDF/Viewer/DocumentView.swift [ViewerToolbar]; platform/mac_os/PlainOpenPDF.xcodeproj/project.xcproj [MACOSX_DEPLOYMENT_TARGET]; platform/mac_os/Info.plist [CFBundleDocumentTypes] -->
 
 To edit on macOS:
 
@@ -146,8 +139,8 @@ To edit on macOS:
 The macOS app differs from the Windows app in these ways:
 
 - It has no `Rename File` command. Rename the file in Finder.
-- A link to another file is not followed. Web and email links open after you
-  agree, and links to places in the same PDF work.
+- The app asks for confirmation when you `Control`-click a web or email link.
+  It blocks links to other files.
 - Closing a window that has unsaved changes offers `Discard Changes` or
   `Cancel`. Cancel and choose `File > Save` to keep them.
 - Pages are moved with `Move Page Up` and `Move Page Down`, not by dragging.
@@ -288,14 +281,15 @@ optional PDF path.
 1. Click a bookmark in the bookmarks pane to jump through the document outline.
    On Windows from version 1.3.1, marks that Microsoft Word leaves in a PDF's
    bookmarks, such as `_GoBack`, are not listed. They stay in the file.
-1. Click internal PDF links in the document view to jump to their destinations.
-1. Click a web or email link to open it in the default browser or email app.
-   On Windows, from version 1.2.0, a link with any other kind of address is
-   not opened, and Plain Open PDF says so.
-1. Click a link that points at another local PDF to open that file in a new tab.
-   On Windows, from version 1.2.0, a link to any other kind of file asks before
-   opening it in the program Windows uses for it. A link to a program, a script,
-   or a file on another computer is never opened.
+1. Click a link within the PDF to jump to its destination. On Windows and
+   Linux, use `Read` mode for this.
+1. Hold `Ctrl` (`Control` on Mac) while clicking a web or email link to open
+   it in your browser or email app. On Mac, confirm when asked. PlainOpenPDF
+   only opens addresses that use `http`, `https` or `mailto`. On Windows and
+   Linux, this works in both `Read` and `Edit PDF`.
+1. On Windows and Linux, hold `Ctrl` while clicking a link to another local
+   PDF to open it in a new tab. PlainOpenPDF asks before opening other
+   supported files in their default apps. On Mac, links to files stay blocked.
 1. Use `View > Single Page View` to show only the current page in the document
    view. While this mode is on and the document view has focus, `Up` and `Down`
    move to the previous or next page.
@@ -306,6 +300,7 @@ entry puts you back where you were. The history is maintained internally, but
 its back and forward actions carry no menu item, tool bar button, or keyboard
 shortcut in this version, so there is currently no way to trigger them from
 the UI.
+<!-- Verified from: platform/windows/plain_open_pdf/gui/views/rendering/page_surface.py [PageSurfaceLabel, PageTextOverlay]; platform/linux/plain_open_pdf/gui/views/rendering/page_surface.py [PageSurfaceLabel, PageTextOverlay]; platform/linux/plain_open_pdf/gui/views/root_window/navigation/page_links.py [_open_page_link_file_target]; platform/mac_os/PlainOpenPDF/Viewer/PageCanvas+Input.swift [mouseDown, mouseUp]; platform/mac_os/PlainOpenPDF/Document/DocumentSession.swift [activate] -->
 <!-- Verified from: platform/windows/plain_open_pdf/gui/views/root_window/window.py [_handle_page_selected]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_go_back_history]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_go_forward_history]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_set_single_page_view_enabled]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [eventFilter]; platform/windows/plain_open_pdf/gui/views/menus/toolbars.py [add_history_actions]; platform/windows/plain_open_pdf/gui/views/menus/view_menu.py [populate_view_menu]; platform/windows/plain_open_pdf/gui/views/root_window/panes/thumbnails.py [_handle_thumbnail_selected]; platform/windows/plain_open_pdf/gui/views/root_window/navigation/page_links.py [_handle_page_link_activated]; platform/windows/plain_open_pdf/application/document/session.py [record_history_position]; platform/windows/plain_open_pdf/domains/document/pages/history.py [ScrollState]; platform/windows/tests/test_reader.py [test_navigation_history_tracks_direct_page_jumps]; platform/windows/tests/test_reader.py [test_history_restores_the_scroll_position_it_recorded]; platform/windows/tests/test_page_history.py [test_go_back_restores_the_position_not_just_the_page]; platform/windows/tests/test_app.py [test_clicking_internal_pdf_link_navigates_to_target_page]; platform/windows/tests/test_app.py [test_clicking_pdf_uri_link_opens_external_browser]; platform/windows/tests/test_app.py [test_clicking_pdf_file_link_opens_target_pdf_in_app]; platform/windows/tests/test_app.py [test_single_page_view_shows_only_current_page]; platform/windows/tests/test_app.py [test_single_page_view_uses_up_down_for_page_steps]; platform/windows/plain_open_pdf/gui/views/root_window/navigation/page_links.py [_open_page_link_uri, _open_other_linked_file, _open_page_link_file_target]; platform/windows/tests/test_app.py [test_clicking_uri_link_that_is_not_web_or_email_is_refused, test_clicking_local_non_pdf_file_link_asks_before_opening, test_clicking_file_link_to_a_program_or_script_is_refused, test_clicking_file_link_to_another_computer_is_refused] -->
 
 ### Layout and Pane Controls
@@ -317,6 +312,25 @@ the UI.
 1. Drag the splitters between panes to resize them.
 1. Pane visibility, mouse mode, and side-pane layout persist between launches.
 <!-- Verified from: platform/windows/plain_open_pdf/gui/views/menus/view_menu.py [add_pane_actions]; platform/windows/plain_open_pdf/gui/views/menus/view_menu.py [add_side_pane_actions]; platform/windows/plain_open_pdf/gui/views/root_window/persistence.py [_restore_pane_visibility_settings]; platform/windows/plain_open_pdf/gui/views/root_window/persistence.py [_persist_pane_visibility_settings]; platform/windows/tests/test_app.py [test_view_menu_toggles_panes]; platform/windows/tests/test_app.py [test_pane_visibility_persists_between_windows]; platform/windows/tests/test_app.py [test_mouse_mode_persists_between_windows]; platform/windows/tests/test_app.py [test_side_pane_layout_persists_between_windows] -->
+
+On Windows from version 1.5.0, an outline marks the thumbnail of the
+page you're reading. It stays visible when you click back in the document.
+Right-click any thumbnail and choose **Delete Page** to remove that page.
+Check the page number in the prompt. Choose **No** to keep your place or
+**Yes** to remove the page, then **File > Save** to save the change.
+**Delete Page** is dimmed when only one page remains.
+<!-- Verified from: platform/windows/plain_open_pdf/gui/views/root_window/panes/thumbnail_list.py [ThumbnailList, _ThumbnailDelegate]; platform/windows/plain_open_pdf/gui/views/root_window/panes/thumbnails.py [_show_thumbnail_context_menu, _delete_thumbnail_page]; platform/windows/tests/test_app.py [test_thumbnail_outline_follows_page_without_focus, test_thumbnail_delete_targets_right_clicked_page, test_thumbnail_menu_disables_delete_for_only_page] -->
+
+On Windows from version 1.5.0, you can also adjust the side panes.
+
+1. At the top of **Bookmarks**, click **Expand All** (+) to show every level
+   or **Collapse All** (−) to show just the top level. Each tab remembers
+   your choice while it stays open. Both buttons are dimmed if there are no
+   nested bookmarks.
+1. Drag **Gap** above the page thumbnails to the right for more space between
+   previews or to the left for less. The previews keep their size. The gap
+   applies to all tabs and stays the same when you reopen the app.
+<!-- Verified from: platform/windows/plain_open_pdf/gui/views/root_window/panes/bookmark_pane.py [BookmarkPane]; platform/windows/plain_open_pdf/gui/views/root_window/navigation/bookmarks.py [_set_bookmarks_expanded, _show_tab_bookmarks]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_build_thumbnail_controls]; platform/windows/plain_open_pdf/gui/views/root_window/panes/thumbnails.py [_change_thumbnail_spacing]; platform/windows/tests/test_app.py [test_bookmark_buttons_use_all_levels_and_preserve_reading_page, test_thumbnail_gap_follows_tabs_and_persists_on_release] -->
 
 ### Help
 
@@ -373,6 +387,14 @@ from the app's menus, so it always matches what the keys do.
    earlier versions the wheel always switched tabs, with or without `Ctrl`.
 <!-- Verified from: platform/windows/tests/test_app.py [test_reopen_after_tab_and_window_close]; platform/windows/tests/test_open_with.py; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_choose_pdf]; platform/windows/plain_open_pdf/gui/views/root_window/tabs/document_tabs.py [_open_path_in_tab]; platform/windows/plain_open_pdf/gui/views/root_window/tabs/document_tabs.py [_close_current_tab]; platform/windows/plain_open_pdf/gui/views/menus/file_menu.py [populate_file_menu]; platform/windows/tests/test_app.py [test_opening_second_document_creates_new_tab_and_preserves_first_state]; platform/windows/tests/test_app.py [test_opening_existing_document_path_reuses_existing_tab]; platform/windows/tests/test_app.py [test_drag_reordering_tabs_preserves_session_state] -->
 
+On Windows from version 1.5.0 and in the Linux development build, closing a
+window asks you about each PDF with unsaved changes. The prompt names the file.
+If two tabs share a filename, the full path appears below the question. Choose
+**Save** or **Discard** for that PDF, or **Cancel** to keep all tabs open. If
+you cancel, files you saved stay saved. Edits you chose to discard remain in
+their tabs until the window closes.
+<!-- Verified from: platform/windows/plain_open_pdf/gui/views/root_window/window.py [_confirm_unsaved_changes, _confirm_close_all_tabs]; platform/windows/plain_open_pdf/gui/views/root_window/tabs/document_tabs.py [_has_duplicate_filename]; platform/windows/tests/test_app.py [test_window_close_names_edited_pdfs]; platform/linux/plain_open_pdf/gui/views/root_window/window.py [_confirm_unsaved_changes, _confirm_close_all_tabs] -->
+
 ### Search and Zoom Controls
 
 1. Press `Ctrl+F` to show the search bar. On Windows, from version 1.4.2,
@@ -383,15 +405,19 @@ from the app's menus, so it always matches what the keys do.
 1. Use `View > Actual Size`, `View > Fit Width`, or the `Fit Page` tool bar
    button to change zoom.
 1. Use `Ctrl` plus the mouse wheel over the document view to zoom around the
-   pointer.
+   pointer. On Windows and Linux, the words you select on a page stay
+   highlighted when you zoom.
+<!-- Verified from: platform/windows/plain_open_pdf/gui/views/rendering/page_surface.py [PageTextOverlay]; platform/linux/plain_open_pdf/gui/views/rendering/page_surface.py [PageTextOverlay]; platform/windows/plain_open_pdf/gui/views/rendering/selection.py [_refresh_zoomed_view]; platform/linux/plain_open_pdf/gui/views/rendering/selection.py [_refresh_zoomed_view]; platform/windows/tests/test_app.py [test_ctrl_wheel_keeps_words_selectable_after_zoom, test_zoom_commands_preserve_selected_words_only_in_this_pdf]; platform/linux/tests/test_app.py [test_ctrl_wheel_keeps_words_selectable_after_zoom, test_zoom_commands_preserve_selected_words_only_in_this_pdf] -->
 <!-- Verified from: platform/windows/plain_open_pdf/gui/views/menus/toolbars.py [add_search_actions]; platform/windows/plain_open_pdf/gui/views/menus/view_menu.py [populate_view_menu]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_focus_search_input]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_hide_search_bar]; platform/windows/plain_open_pdf/gui/views/rendering/zoom/interaction.py [_zoom_to_actual_size]; platform/windows/plain_open_pdf/gui/views/rendering/zoom/interaction.py [_zoom_fit_width]; platform/windows/plain_open_pdf/gui/views/rendering/zoom/interaction.py [_zoom_fit_page]; platform/windows/plain_open_pdf/gui/views/rendering/zoom/interaction.py [_ctrl_wheel_zoom_target]; platform/windows/tests/test_app.py [test_find_action_reveals_search_bar]; platform/windows/tests/test_app.py [test_search_updates_as_user_types]; platform/windows/tests/test_app.py [test_escape_hides_search_bar]; platform/windows/tests/test_app.py [test_hide_search_bar_clears_query_and_matches]; platform/windows/tests/test_app.py [test_ctrl_wheel_zoom_uses_smaller_increment_than_shortcut_zoom] -->
 
 ### Editing Page Content
 
 1. Click `Edit PDF` on the tool bar to switch into `Mode: Edit PDF`. On
    Windows from version 1.3.0, clicking the mode button itself switches
-   between `Mode: Read` and `Mode: Edit PDF`.
+   between `Mode: Read` and `Mode: Edit PDF`. On Windows and Linux, a colored
+   bar above the PDF shows `Edit PDF` while you edit.
 1. Click and drag a rectangle over the page content you want to change.
+   On Windows and Linux, you can start the drag on a link without opening it.
    On Windows from version 1.3.2, the status bar shows an Edit PDF hint for
    as long as the mode is on. After a drag it quotes the text the rectangle
    caught, which is also highlighted on the page, and a menu with `Replace
@@ -404,6 +430,10 @@ from the app's menus, so it always matches what the keys do.
 1. `Replace Text...` needs the selection to land on a single editable text span.
    If the selection covers no editable text, Plain Open PDF reports that no
    editable text was found.
+1. On Windows and Linux, click `Back to Read` in the colored bar to resume
+   reading and selecting text. Switching modes keeps your changes without
+   saving them.
+<!-- Verified from: platform/windows/plain_open_pdf/gui/views/root_window/panes/edit_mode_bar.py [EditModeBar]; platform/linux/plain_open_pdf/gui/views/root_window/panes/edit_mode_bar.py [EditModeBar]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [_update_mouse_mode_indicator]; platform/linux/plain_open_pdf/gui/views/root_window/window.py [_update_mouse_mode_indicator]; platform/windows/tests/test_app.py [test_edit_pdf_action_switches_to_edit_mode, test_edit_pdf_action_redacts_selected_rectangle]; platform/linux/tests/test_app.py [test_edit_pdf_action_switches_to_edit_mode, test_edit_pdf_action_redacts_selected_rectangle]; platform/windows/tests/test_page_surface.py [test_edit_drag_from_link_selects_region]; platform/linux/tests/test_page_surface.py [test_edit_drag_from_link_selects_region] -->
 
 On Windows, from version 1.2.0, `Remove Content` also removes what else says
 what the region held, so that it is not left in the saved file:
@@ -486,11 +516,24 @@ bookmarks and thumbnails panes, because page numbering has shifted.
 1. Use `Mode: Read` to browse the document and select text.
 1. Select text either in the extracted text pane or directly on the page text
    overlay.
+1. Drag in either direction on the page. When PlainOpenPDF recognizes two
+   columns, it reads down the left column, then down the right. Moving through
+   the gap keeps the selection in place until you enter the other column.
+   If you start below both columns and drag up into the left one, the selection
+   includes the right column. Check the highlight before copying or editing
+   text on pages with unusual layouts.
+1. On Windows from version 1.5.0, turn off `View > Single Page View` to select
+   across pages. Drag from the first word to the last, or start at the end and
+   drag up. You can scroll with the wheel while holding the left mouse button.
+   Press `Ctrl+C` or right-click the highlight and choose `Copy` to copy the
+   text in page order. Click a blank area to clear the whole selection. To
+   create a bookmark, replace text, or remove content, select text on one page.
 1. Use the context menu to `Copy`, `Select All`, or `Add Bookmark From
    Selection`.
 1. Right-click an item in the bookmarks pane to `Rename Bookmark` or `Delete
    Bookmark`.
-<!-- Verified from: platform/windows/plain_open_pdf/gui/views/menus/view_menu.py [add_mouse_mode_actions]; platform/windows/plain_open_pdf/gui/views/rendering/selection.py [_show_page_text_context_menu]; platform/windows/plain_open_pdf/gui/views/rendering/selection.py [_show_page_surface_context_menu]; platform/windows/plain_open_pdf/gui/views/root_window/navigation/bookmarks.py [_show_bookmark_context_menu]; platform/windows/plain_open_pdf/gui/views/rendering/page_surface.py [createStandardContextMenu]; platform/windows/tests/test_app.py [test_text_selection_mode_updates_toolbar_indicator_and_page_overlay]; platform/windows/tests/test_app.py [test_page_overlay_context_menu_includes_selection_actions]; platform/windows/tests/test_app.py [test_bookmark_context_menu_can_rename_bookmark]; platform/windows/tests/test_app.py [test_bookmark_context_menu_can_delete_bookmark] -->
+<!-- Verified from: platform/windows/plain_open_pdf/gui/views/rendering/document_selection.py [DocumentSelection]; platform/windows/plain_open_pdf/gui/views/rendering/selection.py [_show_page_surface_context_menu]; platform/windows/plain_open_pdf/gui/views/workflows/text_editing.py [TextEditingMixin] -->
+<!-- Verified from: platform/windows/plain_open_pdf/gui/views/menus/view_menu.py [add_mouse_mode_actions]; platform/windows/plain_open_pdf/gui/views/rendering/selection.py [_show_page_text_context_menu]; platform/windows/plain_open_pdf/gui/views/rendering/selection.py [_show_page_surface_context_menu]; platform/windows/plain_open_pdf/gui/views/root_window/navigation/bookmarks.py [_show_bookmark_context_menu]; platform/windows/plain_open_pdf/gui/views/rendering/page_surface.py [createStandardContextMenu]; platform/windows/tests/test_app.py [test_text_selection_mode_updates_toolbar_indicator_and_page_overlay]; platform/windows/tests/test_app.py [test_page_overlay_context_menu_includes_selection_actions]; platform/windows/tests/test_app.py [test_bookmark_context_menu_can_rename_bookmark]; platform/windows/tests/test_app.py [test_bookmark_context_menu_can_delete_bookmark]; platform/windows/plain_open_pdf/domains/document/pages/text/columns.py [reading_order]; platform/windows/plain_open_pdf/domains/document/pages/text/selection.py [SelectionLayout.drag_index]; platform/windows/tests/test_page_surface.py [test_column_selection_in_both_directions, test_drag_up_from_full_width_text]; platform/linux/plain_open_pdf/domains/document/pages/text/selection.py [SelectionLayout.drag_index]; platform/mac_os/PlainOpenPDF/Document/SelectionLayout.swift [SelectionLayout.focus] -->
 
 ### Document Notes
 
@@ -555,6 +598,7 @@ survives renaming or moving the file. Neither app writes a password file.
 | --- | --- | --- | --- |
 | `bookmarks_visible` | `bool` | `true` | Shows or hides the bookmarks pane on startup. |
 | `thumbnails_visible` | `bool` | `true` | Shows or hides the page thumbnails pane on startup. |
+| `thumbnail_spacing` | `int` | System spacing | On Windows from version 1.5.0, the **Gap** slider sets the space between page thumbnails from 0 to 48 pixels. |
 | `text_visible` | `bool` | `true` | Shows or hides the extracted text pane on startup. |
 | `notes_visible` | `bool` | `true` | Shows or hides the editable document-notes pane on startup. |
 | `text_selection_mode` | `bool` | `true` | Legacy-compatible setting that keeps Read Mode text selection enabled. |
@@ -591,6 +635,7 @@ shortcuts listed after them.
 
 | Shortcut | Action |
 | --- | --- |
+| `Ctrl+C` | Copy the selected text across pages in the Windows document view. |
 | `Ctrl+F` | Show the search bar and focus the `Find` box. |
 | `Ctrl+W` | Close the active document tab. |
 | `Ctrl+,` | Open Settings. Windows from version 1.4.2, and Linux. |
@@ -598,6 +643,7 @@ shortcuts listed after them.
 | `Escape` | Hide the search bar while the `Find` box has focus. |
 | `Up` / `Down` | Step to the previous or next page while `Single Page View` is on and the document view has focus. |
 | `Ctrl` plus mouse wheel | Zoom the document view around the pointer. |
+<!-- Verified from: platform/windows/plain_open_pdf/gui/views/rendering/document_selection.py [DocumentSelection.copy]; platform/windows/plain_open_pdf/gui/views/dialogs/shortcuts_dialog.py [PANE_KEYS] -->
 <!-- Verified from: platform/windows/plain_open_pdf/gui/views/menus/toolbars.py [add_search_actions]; platform/windows/plain_open_pdf/gui/views/menus/file_menu.py [add_file_menu_actions]; platform/windows/plain_open_pdf/gui/views/root_window/window.py [eventFilter]; platform/windows/plain_open_pdf/gui/views/rendering/zoom/interaction.py [_ctrl_wheel_zoom_target] -->
 
 On Windows in version 1.4.1 and earlier, `Ctrl+F` and `Ctrl+W` are the only
@@ -705,7 +751,7 @@ that section lists.
 | Windows asks for a PDF's password every time. | From version 1.2.0, `File > Remember Passwords` is off until you turn it on. | Turn on `File > Remember Passwords`, then open the PDF and enter its password once. |
 | A PDF opens on page one instead of the page you last read. | The file may have moved, or you may be using an earlier version. | On Windows, check for version 1.4.2 or later under `Help > About PlainOpenPDF`. Close the tab on the page you want, then reopen the PDF from the same folder with the same name. |
 | `Ctrl+F` does not show the search bar. | The shortcut failed in older Windows and Linux builds. | On Windows, update to 1.4.2 or later. Press `Ctrl+F` or choose `Edit > Find`. |
-| A link in a PDF does not open. | On Windows, from version 1.2.0, only web and email addresses and other PDFs open directly. A link to a program, a script, or a file on another computer is never opened. | Read the address or path in the message. For another kind of file, answer `Yes` when asked, or open the file yourself if you trust it. |
+| A link in a PDF does not open. | On desktop, a regular click only follows links within the PDF. Windows also blocks links to programs, scripts and files on other network shares. | Hold `Ctrl` (`Control` on Mac) until you release the mouse button. If asked, check the address or file path before you agree. |
 | `Remove Content` warns that something is still in the file. | An image is only partly inside the region and could not be edited, or another page still shows the same image or graphic. | Select all of the image, on every page that shows it, and use `Remove Content` again before saving. |
 | A remembered password stops working. | The stored password entry is invalid or outdated. | Re-enter the password when prompted. The app forgets invalid remembered passwords and stores the new one after a successful open. |
 | Linux or macOS asks for a PDF's password every time. | The desktop keyring (Linux) or Keychain (macOS) is locked, unavailable, or denied access. On macOS, `File > Remember Passwords` is also off until you turn it on. | Unlock the keyring, or allow Keychain access when macOS asks. Without it, enter the password each time; nothing is saved to a file instead. |

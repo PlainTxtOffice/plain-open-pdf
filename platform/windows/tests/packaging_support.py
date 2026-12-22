@@ -42,9 +42,14 @@ if args[:2] == ["-m", "nuitka"]:
         sys.exit(12)
     output = Path(next(a.split("=", 1)[1] for a in args if a.startswith("--output-dir=")))
     filename = next(a.split("=", 1)[1] for a in args if a.startswith("--output-filename="))
-    dist = output / "main.dist"
+    dist = output / (Path(args[-1]).stem + ".dist")
     dist.mkdir(parents=True)
     (dist / filename).write_bytes(b"MZ")
+    for arg in args:
+        if arg.startswith("--include-data-files=") and arg.endswith("=assets/dev-build.txt"):
+            stamp = Path(arg.split("=", 2)[1])
+            (dist / "assets").mkdir()
+            (dist / "assets" / stamp.name).write_bytes(stamp.read_bytes())
     if os.environ.get("TEST_PRIVATE"):
         value = os.environ["USERNAME"]
         (dist / "notes.txt").write_bytes(value.encode("utf-16le"))
@@ -90,6 +95,7 @@ def make_project(tmp_path):
     shutil.copy(PROJECT / "pyproject.toml", project)
     (project / "assets").mkdir()
     shutil.copy(PROJECT / "assets" / "plain_open_pdf.ico", project / "assets")
+    shutil.copy(PROJECT / "assets" / "plain_open_pdf_dev.ico", project / "assets")
     config = project / "plain_open_pdf" / "config"
     config.mkdir(parents=True)
     shutil.copy(PROJECT / "plain_open_pdf" / "config" / "path_handler.py", config)

@@ -7,6 +7,7 @@ import os
 import sys
 
 from pathlib import Path
+from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 _FONT_DIRECTORY = Path(__file__).resolve().parents[1] / "assets" / "fonts"
@@ -24,8 +25,12 @@ from engine_pdfs import (
 
 from PySide6.QtGui import QAction
 from PySide6.QtGui import QCloseEvent
+from PySide6.QtGui import QColor
+from PySide6.QtGui import QContextMenuEvent
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtGui import QMouseEvent
+from PySide6.QtGui import QPalette
+from PySide6.QtGui import QTextDocument
 from PySide6.QtGui import QWheelEvent
 from PySide6.QtCore import QEvent
 from PySide6.QtCore import QPoint
@@ -295,14 +300,14 @@ def test_thumbnail_list_centers_icons_in_single_column() -> None:
     assert thumbnail_list.flow() == QListView.Flow.TopToBottom
     assert thumbnail_list.isWrapping() is False
     assert thumbnail_list.movement() == QListView.Movement.Static
-    assert thumbnail_list.spacing() == 8
+    assert thumbnail_list.verticalScrollMode() == QListView.ScrollMode.ScrollPerPixel
     assert (
         thumbnail_list.gridSize().width()
         >= window._thumbnail_item_size().width()
     )
     assert (
         thumbnail_list.gridSize().height()
-        == window._thumbnail_item_size().height()
+        == window._thumbnail_item_size().height() + window._thumbnail_spacing.value()
     )
 
 
@@ -400,6 +405,160 @@ def test_thumbnail_icons_scale_to_fill_a_wider_pane() -> None:
     assert window._thumbnail_list.gridSize().height() == (
         icon_size.height() + window._thumbnail_cell_padding().height()
     )
+
+
+def test_gap_slider_leaves_space_before_the_scrollbar(tmp_path: Path) -> None:
+    """Keep the handle clear of the scrollbar even at maximum spacing."""
+    app = _app()
+    path = tmp_path / "slider.pdf"
+    _create_three_page_pdf(path)
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window.open_document_in_tab(path)
+    window.resize(1100, 700)
+    window.show()
+    app.processEvents()
+    view = window._thumbnail_list
+    slider = window._thumbnail_spacing
+    slider.setValue(slider.maximum())
+    for extra, minimum_gap in ((0, 12), (134, 24)):
+        _widen_thumbnail_pane(window, extra)
+        app.processEvents()
+        bar_left = view.verticalScrollBar().mapTo(window, QPoint()).x()
+        slider_end = slider.mapTo(window, slider.rect().topRight()).x()
+        assert bar_left - slider_end - 1 >= minimum_gap
+        assert slider.width() >= 2 * slider.minimumSizeHint().width()
+    window.close()
+
+
+def test_thumbnail_outline_follows_page_without_focus(tmp_path: Path) -> None:
+    app = _app()
+    path = tmp_path / "outline.pdf"
+    _create_sample_pdf(path)
+    window = MainWindow()
+    window._thread_pool = _ImmediateThreadPool()
+    window.resize(1000, 800)
+    window.open_document_in_tab(path)
+    window.show()
+    view = window._thumbnail_list
+    accent = QColor("#0080c8")
+    palette = view.palette()
+    palette.setColor(
+        QPalette.ColorGroup.Active, QPalette.ColorRole.Accent, accent,
+    )
+    view.setPalette(palette)
+    window._page_selector.setFocus()
+    for page, gap in [(1, 0), (2, 48)]:
+        window._thumbnail_spacing.setValue(gap)
+        window._page_selector.setValue(page)
+        app.processEvents()
+        assert not view.hasFocus()
+        image = view.viewport().grab().toImage()
+        for row in range(2):
+            assert not view.item(row).icon().isNull()
+            rect = view.visualItemRect(view.item(row)).adjusted(1, 1, -1, -1)
+            for point in (
+                rect.topLeft(), rect.topRight(),
+                rect.bottomLeft(), rect.bottomRight(),
+            ):
+                color = image.pixelColor(point * image.devicePixelRatio())
+                assert (color == accent) == (row == page - 1)
+    window.close()
+
+
+def test_thumbnail_gap_keeps_scroll_position_and_previews(tmp_path: Path) -> None:
+    """Move the slider over a long book without resizing or reloading pages."""
+    app = _app()
+    path = tmp_path / "book.pdf"
+    create_pdf(path, ["page"] * 80)
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    slider = window._thumbnail_spacing
+    assert not slider.isEnabled()
+    window.open_document_in_tab(path)
+    window.show()
+    app.processEvents()
+    view = window._thumbnail_list
+    assert slider.isEnabled()
+    assert slider.accessibleName() == "Thumbnail spacing"
+    assert slider.orientation() == Qt.Orientation.Horizontal
+    assert slider.mapTo(window, QPoint()).y() < view.mapTo(window, QPoint()).y()
+    assert len(window._thumbnail_pending_pages) < 12
+    view.scrollToItem(view.item(50), QListView.ScrollHint.PositionAtCenter)
+    app.processEvents()
+    center = view.viewport().rect().center()
+    size = view.iconSize()
+    hint = view.item(50).sizeHint()
+    generation = window._generations.thumbnail
+    window._thumbnail_rendered_pages.add(50)
+    for key, gap in [(Qt.Key.Key_End, 48), (Qt.Key.Key_Home, 0)]:
+        QTest.keyClick(slider, key)
+        app.processEvents()
+        assert slider.value() == gap
+        assert view.indexAt(center).row() == 50
+        assert view.iconSize() == size
+        assert view.currentRow() == window._document.state.current_page_index == 0
+        assert view.item(50).sizeHint() == hint
+        here = view.visualItemRect(view.item(50))
+        following = view.visualItemRect(view.item(51))
+        assert following.top() - here.bottom() - 1 == gap
+        assert window._generations.thumbnail == generation
+        assert 50 in window._thumbnail_rendered_pages
+        assert not window._thumbnail_rerender_timer.isActive()
+    assert not window._document.is_dirty()
+    window.close()
+
+
+def test_thumbnail_gap_in_a_scrolled_book_keeps_rendering_local(tmp_path: Path) -> None:
+    """A viewport edge between thumbnails must not request the entire book."""
+    app = _app()
+    path = tmp_path / "book.pdf"
+    create_pdf(path, ["sample"] * 100)
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window.show()
+    window.open_document_in_tab(path)
+    window._thumbnail_spacing.setValue(40)
+    app.processEvents()
+    view = window._thumbnail_list
+    view.verticalScrollBar().setValue(60 * view.gridSize().height())
+    app.processEvents()
+    assert not view.indexAt(QPoint(view.viewport().width() // 2, 0)).isValid()
+    first, last = window._visible_thumbnail_range()
+    assert 55 < first <= 60 <= last < 70
+    assert len(window._thumbnail_pending_pages) < 24
+    window.close()
+
+
+def test_thumbnail_gap_follows_tabs_and_persists_on_release(tmp_path: Path) -> None:
+    """A drag changes spacing live and saves it only when released."""
+    app = _app()
+    a, b = tmp_path / "first.pdf", tmp_path / "second.pdf"
+    _create_sample_pdf(a)
+    _create_three_page_pdf(b)
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window.show()
+    window.open_document_in_tab(a)
+    window.open_document_in_tab(b)
+    app.processEvents()
+    slider = window._thumbnail_spacing
+    slider.setValue(11)
+    slider.setSliderDown(True)
+    slider.setSliderPosition(23)
+    assert json.loads(app_module._PANE_SETTINGS_PATH.read_text())["thumbnail_spacing"] == 11
+    view = window._thumbnail_list
+    assert view.gridSize().height() - view.item(0).sizeHint().height() == 23
+    slider.setSliderDown(False)
+    assert json.loads(app_module._PANE_SETTINGS_PATH.read_text())["thumbnail_spacing"] == 23
+    window._document_tabs.setCurrentIndex(0)
+    app.processEvents()
+    view = window._thumbnail_list
+    assert view.gridSize().height() - view.item(0).sizeHint().height() == 23
+    window.close()
+    other = MainWindow()
+    assert other._thumbnail_spacing.value() == 23
+    other.close()
 
 
 def test_growing_thumbnail_icons_queues_a_sharper_rerender(
@@ -534,6 +693,8 @@ def test_flat_bookmarks_do_not_reserve_an_expander_gutter(
     window._open_document(source_path)
 
     assert window._bookmark_tree.rootIsDecorated() is False
+    assert not window._bookmark_pane.expand_button.isEnabled()
+    assert not window._bookmark_pane.collapse_button.isEnabled()
 
 
 def test_nested_bookmarks_retain_an_expander_gutter(tmp_path: Path) -> None:
@@ -550,6 +711,62 @@ def test_nested_bookmarks_retain_an_expander_gutter(tmp_path: Path) -> None:
 
     assert window._bookmark_tree.rootIsDecorated() is True
     assert window._bookmark_tree.topLevelItem(0).childCount() == 1
+
+
+def test_bookmark_buttons_use_all_levels_and_preserve_reading_page(tmp_path: Path) -> None:
+    """Both commands affect every branch and keep each tab's reading position."""
+    app = _app()
+    path = tmp_path / "nested.pdf"
+    create_pdf(path, ["page"] * 6)
+    with edited_pdf(path) as document:
+        document.set_outline([
+            (1, "First", 0), (2, "Topic", 1), (3, "Section", 2), (4, "Detail", 3),
+            (1, "Last", 4), (2, "Summary", 5),
+        ])
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window.show()
+    pane = window._bookmark_pane
+    expand, collapse = pane.expand_button, pane.collapse_button
+    assert not expand.isEnabled() and not collapse.isEnabled()
+    window.open_document_in_tab(path)
+    app.processEvents()
+    for button, title in [(expand, "Expand All"), (collapse, "Collapse All")]:
+        assert button.isEnabled()
+        assert button.toolTip() == button.accessibleName() == title
+        assert not button.icon().isNull()
+    assert expand.icon().pixmap(16, 16).toImage() != collapse.icon().pixmap(16, 16).toImage()
+    first = pane.tree.topLevelItem(0)
+    branches = [first, first.child(0), first.child(0).child(0), pane.tree.topLevelItem(1)]
+    assert not branches[2].isExpanded()
+    QTest.mouseClick(expand, Qt.MouseButton.LeftButton)
+    assert all(branch.isExpanded() for branch in branches)
+    window._page_selector.setValue(4)
+    app.processEvents()
+    before = window._document_scroll_area.verticalScrollBar().value()
+    QTest.mouseClick(collapse, Qt.MouseButton.LeftButton)
+    app.processEvents()
+    assert not any(branch.isExpanded() for branch in branches)
+    assert pane.tree.currentItem() is first
+    assert window._document.state.current_page_index == 3
+    assert window._document_scroll_area.verticalScrollBar().value() == before
+    window._page_selector.setValue(3)
+    app.processEvents()
+    assert not first.isExpanded()
+    other = tmp_path / "plain.pdf"
+    create_pdf(other, ["No outline"])
+    window.open_document_in_tab(other)
+    assert not expand.isEnabled() and not collapse.isEnabled()
+    assert not window._thumbnail_spacing.isEnabled()
+    window._document_tabs.setCurrentIndex(0)
+    app.processEvents()
+    assert not pane.tree.topLevelItem(0).isExpanded()
+    assert window._document.state.current_page_index == 2
+    QTest.keyClick(expand, Qt.Key.Key_Space)
+    assert pane.tree.topLevelItem(0).child(0).child(0).isExpanded()
+    assert pane.tree.currentItem().text(0) == "Section"
+    assert not window._document.is_dirty()
+    window.close()
 
 
 def test_page_text_overlay_uses_word_boxes_for_selection() -> None:
@@ -594,7 +811,8 @@ def test_main_window_places_bookmarks_left_and_thumbnails_right() -> None:
 
     assert isinstance(main_splitter, QSplitter)
     assert main_splitter.count() == 3
-    assert main_splitter.widget(0) is window._bookmark_tree
+    assert main_splitter.widget(0) is window._bookmark_pane
+    assert window._bookmark_pane.tree is window._bookmark_tree
     assert main_splitter.widget(2) is window._thumbnail_pane
 
 
@@ -609,14 +827,14 @@ def test_view_menu_can_swap_side_panes() -> None:
     window._thumbnails_left_side_action.trigger()
 
     assert main_splitter.widget(0) is window._thumbnail_pane
-    assert main_splitter.widget(2) is window._bookmark_tree
+    assert main_splitter.widget(2) is window._bookmark_pane
     assert window._thumbnails_on_left is True
     assert window._thumbnails_left_side_action.isChecked() is True
     assert window._bookmarks_left_side_action.isChecked() is False
 
     window._bookmarks_left_side_action.trigger()
 
-    assert main_splitter.widget(0) is window._bookmark_tree
+    assert main_splitter.widget(0) is window._bookmark_pane
     assert main_splitter.widget(2) is window._thumbnail_pane
     assert window._thumbnails_on_left is False
 
@@ -1297,9 +1515,11 @@ def test_cancelling_password_prompt_closes_new_tab_and_restores_previous_tab(
     assert window._document.state.zoom == 1.5
 
 
+@pytest.mark.parametrize("edit_mode", [False, True])
 def test_clicking_pdf_uri_link_opens_external_browser(
     monkeypatch,
     tmp_path: Path,
+    edit_mode: bool,
 ) -> None:
     _app()
     source_path = tmp_path / "uri-link.pdf"
@@ -1315,16 +1535,25 @@ def test_clicking_pdf_uri_link_opens_external_browser(
     )
 
     window._open_document(source_path)
+    if edit_mode:
+        window._edit_pdf_action.trigger()
     page_label = window._page_labels[0]
 
     assert isinstance(page_label, PageSurfaceLabel)
-
-    inset = PAGE_CONTENT_CHROME / 2
-    page_label.mousePressEvent(
-        _mouse_press_event(x=90 + inset, y=84 + inset),
+    layer = page_label.text_layer()
+    point = QPoint(90, 84)
+    QTest.mouseClick(layer, Qt.MouseButton.LeftButton, pos=point)
+    assert opened_urls == []
+    QTest.mouseClick(
+        layer,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.ControlModifier,
+        point,
     )
 
     assert opened_urls == ["https://example.com/spec"]
+    assert page_label.selected_redaction_rectangles() == []
+    assert window._is_pdf_edit_mode is edit_mode
     assert window._document.state.current_page_index == 0
 
 
@@ -2349,6 +2578,168 @@ def test_ctrl_wheel_zoom_reuses_page_labels_until_the_gesture_settles(
     assert window._zoom_preview_gesture is None
 
 
+@pytest.mark.parametrize("delta", [120, -120])
+def test_late_whole_pages_cannot_move_wheel_preview(
+    tmp_path: Path,
+    delta: int,
+) -> None:
+    """Finish renders above and under the pointer between wheel steps."""
+    app = _app()
+    source = tmp_path / "late-pages.pdf"
+    create_pdf(source, ["page"] * 5, width=400, height=500)
+    window = MainWindow()
+    window._thread_pool = pool = _CollectingThreadPool()
+    window.show()
+    window._open_document(source)
+    app.processEvents()
+    area = window._document_scroll_area
+    viewport = area.viewport()
+    bar = area.verticalScrollBar()
+    first, second = window._page_labels[:2]
+    bar.setValue(second.y() - 40)
+    app.processEvents()
+    anchor = QPointF(viewport.width() / 2, 160)
+    inset = PAGE_CONTENT_CHROME // 2
+    original_y = second.mapFrom(viewport, anchor).y() - inset
+    for _ in range(2):
+        wheel = _ctrl_wheel_event(
+            x=anchor.x(),
+            y=anchor.y(),
+            angle_delta_y=delta,
+        )
+        assert window.eventFilter(viewport, wheel)
+    # Control the settle explicitly, even on slow machines.
+    window._zoom_settle_timer.stop()
+    app.processEvents()
+    sizes = first.size(), second.size()
+    page_top = second.mapTo(viewport, QPoint()).y()
+
+    for task in pool.tasks:
+        if hasattr(task, "_request") and task._request.page_index in (0, 1):
+            task.run()
+    app.processEvents()
+
+    assert (first.size(), second.size()) == sizes
+    assert second.mapTo(viewport, QPoint()).y() == page_top
+    assert not window._rendered_page_indexes.intersection({0, 1})
+    for index, label in enumerate((first, second)):
+        assert index not in window._pending_page_indexes
+        assert not label.pixmap().isNull()
+        preview = window._zoom_preview_gesture.page_pixmaps[index]
+        assert preview.deviceIndependentSize().width() == pytest.approx(
+            label.width() - PAGE_CONTENT_CHROME,
+        )
+
+    # The next step and final repaint should keep the same PDF point.
+    window._apply_zoom_preview(1.5, anchor_position=anchor)
+    preview_y = second.mapFrom(viewport, anchor).y() - inset
+    assert preview_y / 1.5 == pytest.approx(original_y, abs=3)
+    window._thread_pool = _ImmediateThreadPool()
+    window._settle_zoom_preview()
+    app.processEvents()
+    assert 1 in window._rendered_page_indexes
+    assert 1 not in window._region_page_indexes
+    assert second.height() == 750 + PAGE_CONTENT_CHROME
+    assert second.mapFrom(viewport, anchor).y() - inset == preview_y
+    window.close()
+
+
+def test_new_wheel_step_supersedes_queued_scroll(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """A deferred correction must not scroll back to an earlier zoom."""
+    app = _app()
+    source = tmp_path / "wheel-retry.pdf"
+    _create_three_page_pdf(source)
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window.show()
+    window._open_document(source)
+    app.processEvents()
+    area = window._document_scroll_area
+    bar = area.verticalScrollBar()
+    bar.setValue(window._page_labels[1].y())
+    anchor = QPointF(area.viewport().width() / 2, 150)
+
+    monkeypatch.setattr(window, "_zoom_scroll_layout_ready", lambda: False)
+    window._apply_zoom_preview(1.25, anchor_position=anchor)
+    earlier = bar.value()
+    monkeypatch.setattr(window, "_zoom_scroll_layout_ready", lambda: True)
+    window._apply_zoom_preview(1.5, anchor_position=anchor)
+    latest = bar.value()
+    assert latest > earlier
+    window._zoom_settle_timer.stop()
+    app.processEvents()
+    assert bar.value() == latest
+    window.close()
+
+
+def test_ctrl_wheel_keeps_words_selectable_after_zoom(tmp_path: Path) -> None:
+    """The sharp repaint must not leave the first zoom's word boxes behind."""
+    app = _app()
+    source = tmp_path / "zoom-selection.pdf"
+    _create_sample_pdf(source)
+    window = MainWindow()
+    window._thread_pool = _ImmediateThreadPool()
+    window.show()
+    window._open_document(source)
+    window._apply_zoom(0.83)
+    app.processEvents()
+    surface = window._page_labels[0]
+    layer = surface.text_layer()
+    layer.selectAll()
+    assert surface.selected_text() == "first page"
+    rectangles = surface.selected_word_rectangles()
+    viewport = window._document_scroll_area.viewport()
+    for _ in range(8):
+        wheel = _ctrl_wheel_event(x=130, y=100, angle_delta_y=120)
+        assert window.eventFilter(viewport, wheel)
+    window._settle_zoom_preview()
+    app.processEvents()
+    assert window._page_labels[0] is surface
+    assert surface.selected_word_rectangles() == rectangles
+    zoom = window._document.state.zoom
+    assert zoom > 1.7
+    layer.clear_selection()
+    x0, y0, x1, y1 = rectangles[1]
+    point = QPointF((x0 + x1) / 2, (y0 + y1) / 2) * zoom
+    QTest.mouseClick(layer, Qt.MouseButton.LeftButton, pos=point.toPoint())
+    assert surface.selected_text() == "page"
+    window.close()
+
+
+def test_zoom_commands_preserve_selected_words_only_in_this_pdf(
+    tmp_path: Path,
+) -> None:
+    app = _app()
+    source = tmp_path / "zoom-commands.pdf"
+    other = tmp_path / "other.pdf"
+    _create_sample_pdf(source)
+    _create_sample_pdf(other)
+    window = MainWindow()
+    window._thread_pool = _ImmediateThreadPool()
+    window.show()
+    window._open_document(source)
+    app.processEvents()
+    window._page_labels[0].text_layer().select_word_range(1, 1)
+
+    for zoom in (
+        window._zoom_in,
+        window._zoom_out,
+        window._zoom_fit_width,
+        window._zoom_fit_page,
+        window._zoom_to_actual_size,
+    ):
+        zoom()
+        app.processEvents()
+        assert window._page_labels[0].selected_text() == "page"
+    window.open_document_in_tab(other)
+    app.processEvents()
+    assert not window._page_labels[0].selected_text()
+    window.close()
+
+
 def test_ctrl_wheel_zoom_preview_resizes_pages_like_a_rebuild(
     tmp_path: Path,
 ) -> None:
@@ -2409,6 +2800,24 @@ def test_ctrl_wheel_zoom_uses_trackpad_pixel_delta(tmp_path: Path) -> None:
 
     # Half a notch of travel zooms by half a notch, not a whole one.
     assert zoom_before < window._document.state.zoom < zoom_before * 1.1
+
+
+def test_unchanged_zoom_keeps_the_pending_wheel_render(tmp_path: Path) -> None:
+    """Choosing the current zoom must still let the preview sharpen."""
+    app = _app()
+    source = tmp_path / "same-zoom.pdf"
+    _create_sample_pdf(source)
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window._open_document(source)
+    app.processEvents()
+    anchor = QPointF(80, 90)
+    window._apply_zoom_preview(1.25, anchor_position=anchor)
+    window._apply_zoom_preview(1.0, anchor_position=anchor)
+    window._zoom_to_actual_size()
+    assert window._zoom_preview_gesture is not None
+    assert window._zoom_settle_timer.isActive()
+    window.close()
 
 
 def test_toolbar_zoom_cancels_a_pending_wheel_zoom_settle(
@@ -2513,6 +2922,94 @@ def test_thumbnail_context_menu_can_delete_a_page(
     assert window._save_action.isEnabled() is True
 
 
+@pytest.mark.parametrize(
+    "reply", [QMessageBox.StandardButton.No, QMessageBox.StandardButton.Yes],
+)
+def test_thumbnail_delete_targets_right_clicked_page(
+    monkeypatch,
+    tmp_path: Path,
+    reply: QMessageBox.StandardButton,
+) -> None:
+    """Right-click a partly visible page without losing the reading position."""
+    app = _app()
+    path = tmp_path / "right-click.pdf"
+    _create_three_page_pdf(path)
+    original = path.read_bytes()
+    window = MainWindow()
+    window._thread_pool = _ImmediateThreadPool()
+    window.open_document_in_tab(path)
+    window.show()
+    app.processEvents()
+    view = window._thumbnail_list
+    viewport = view.viewport()
+    view.setFixedHeight(view.visualItemRect(view.item(1)).top() + 32)
+    app.processEvents()
+    point = QPoint(viewport.width() // 2, viewport.height() - 12)
+    assert view.itemAt(point) is view.item(1)
+    questions = []
+
+    class DeleteMenu(_FakeContextMenu):
+        def exec(self, *_args):
+            return next(
+                a for a in self.actions()
+                if a.text() == "Delete Page" and a.isEnabled()
+            )
+
+    def confirm(_parent, _title, question, _buttons, default):
+        questions.append((question, default))
+        return reply
+
+    monkeypatch.setattr(thumbnails_module, "QMenu", DeleteMenu)
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(confirm))
+    QTest.mouseClick(viewport, Qt.MouseButton.RightButton, pos=point)
+    event = QContextMenuEvent(
+        QContextMenuEvent.Reason.Mouse, point, viewport.mapToGlobal(point),
+    )
+    app.sendEvent(viewport, event)
+    assert questions == [("Delete page 2?", QMessageBox.StandardButton.No)]
+    assert view.currentRow() == window._document.state.current_page_index == 0
+    assert path.read_bytes() == original
+    if reply == QMessageBox.StandardButton.No:
+        assert not window._document.is_dirty()
+        assert view.count() == 3
+        assert view.verticalScrollBar().value() == 0
+        window.close()
+        return
+
+    assert view.count() == 2
+    assert window._document.is_dirty()
+    window._save()
+    window.close()
+    saved = open_pdf(path)
+    assert saved.page_count == 2
+    assert "page 1" in saved.page_text(0)
+    assert "page 3" in saved.page_text(1)
+
+
+def test_thumbnail_menu_disables_delete_for_only_page(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    app = _app()
+    path = tmp_path / "only-page.pdf"
+    create_pdf(path, ["keep this page"])
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window.open_document_in_tab(path)
+    window.show()
+    app.processEvents()
+    menu = _FakeContextMenu()
+    monkeypatch.setattr(thumbnails_module, "QMenu", lambda _: menu)
+    monkeypatch.setattr(menu, "exec", lambda _: None)
+    view = window._thumbnail_list
+    point = view.visualItemRect(view.item(0)).center()
+    window._show_thumbnail_context_menu(point)
+    actions = {a.text(): a.isEnabled() for a in menu.actions()}
+    assert actions["Rotate Right"]
+    assert not actions["Delete Page"]
+    window.close()
+
+
 def test_thumbnail_context_menu_can_rotate_its_page(
     monkeypatch,
     tmp_path: Path,
@@ -2597,7 +3094,8 @@ def test_view_menu_toggles_panes() -> None:
     window._thumbnails_pane_action.setChecked(False)
     window._text_pane_action.setChecked(False)
 
-    assert window._bookmark_tree.isHidden()
+    assert window._bookmark_pane.isHidden()
+    assert not window._bookmark_tree.isVisibleTo(window)
     assert window._thumbnail_pane.isHidden()
     assert window._page_text.isHidden()
 
@@ -2605,7 +3103,8 @@ def test_view_menu_toggles_panes() -> None:
     window._thumbnails_pane_action.setChecked(True)
     window._text_pane_action.setChecked(True)
 
-    assert not window._bookmark_tree.isHidden()
+    assert not window._bookmark_pane.isHidden()
+    assert window._bookmark_tree.isVisibleTo(window)
     assert not window._thumbnail_pane.isHidden()
     assert not window._page_text.isHidden()
 
@@ -2713,34 +3212,282 @@ def test_toolbar_mouse_mode_indicator_toggles_modes(tmp_path: Path) -> None:
 
     assert window._is_text_selection_mode is True
     assert window._mouse_mode_indicator.text() == "Mode: Read"
-
-
-def test_edit_pdf_action_switches_to_edit_mode(tmp_path: Path) -> None:
-    _app()
-    source_path = tmp_path / "edit-mode.pdf"
-    _create_sample_pdf(source_path)
-
-    window = MainWindow()
-    window._thread_pool = _NoOpThreadPool()
-    window._open_document(source_path)
-
-    window._edit_pdf_action.trigger()
-
-    assert window._is_pdf_edit_mode is True
-    assert window._is_text_selection_mode is False
-    assert window._mouse_mode_indicator.text() == "Mode: Edit PDF"
-
-    window._mouse_mode_indicator.click()
-
-    assert window._is_text_selection_mode is True
-    assert window._mouse_mode_indicator.text() == "Mode: Read"
-    assert window._mouse_mode_indicator.toolTip() == "Switch to Edit PDF mode"
+    assert window._edit_mode_bar.isHidden()
 
     window._mouse_mode_indicator.click()
 
     assert window._is_pdf_edit_mode is True
     assert window._mouse_mode_indicator.text() == "Mode: Edit PDF"
     assert window._mouse_mode_indicator.toolTip() == "Switch to Read mode"
+    assert not window._edit_mode_bar.isHidden()
+
+    window._mouse_mode_indicator.click()
+
+    assert window._is_text_selection_mode is True
+    assert window._mouse_mode_indicator.text() == "Mode: Read"
+    assert window._mouse_mode_indicator.toolTip() == "Switch to Edit PDF mode"
+    assert window._edit_mode_bar.isHidden()
+
+
+def test_edit_pdf_action_switches_to_edit_mode(tmp_path: Path) -> None:
+    """Place the bar above the PDF and give the space back on exit."""
+    app = _app()
+    source_path = tmp_path / "edit-mode.pdf"
+    _create_sample_pdf(source_path)
+
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window._open_document(source_path)
+    window.show()
+    app.processEvents()
+    bar = window._edit_mode_bar
+    stack = window._document_stack
+    read_geometry = stack.geometry()
+    assert bar.isHidden()
+
+    window._edit_pdf_action.trigger()
+    app.processEvents()
+
+    assert window._is_pdf_edit_mode is True
+    assert window._is_text_selection_mode is False
+    assert window._mouse_mode_indicator.text() == "Mode: Edit PDF"
+    assert bar.isVisible()
+    assert bar.title.text() == "Edit PDF"
+    assert bar.read_button.text() == "Back to Read"
+    assert bar.width() == stack.width()
+    assert bar.geometry().bottom() + 1 == stack.y()
+    assert bar.height() + stack.height() == read_geometry.height()
+    assert not bar.title.geometry().intersects(bar.read_button.geometry())
+
+    QTest.keyClick(bar.read_button, Qt.Key.Key_Space)
+    app.processEvents()
+
+    assert bar.isHidden()
+    assert stack.geometry() == read_geometry
+    assert not window._is_pdf_edit_mode
+    assert window._is_text_selection_mode
+    assert window._mouse_mode_indicator.text() == "Mode: Read"
+    window.close()
+
+
+def test_edit_bar_follows_the_document_across_tabs(tmp_path: Path) -> None:
+    """Keep the cue above open PDFs and off the empty home screen."""
+    _app()
+    first = tmp_path / "first.pdf"
+    second = tmp_path / "second.pdf"
+    _create_sample_pdf(first)
+    _create_sample_pdf(second)
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    bar = window._edit_mode_bar
+    assert bar.isHidden()
+
+    window.open_document_in_tab(first)
+    window._edit_pdf_action.trigger()
+    window.open_document_in_tab(second)
+    assert not bar.isHidden()
+    window._activate_document_tab(0)
+    assert not bar.isHidden()
+    window._close_tab_action.trigger()
+    assert not bar.isHidden()
+    window._close_tab_action.trigger()
+    assert bar.isHidden()
+
+    window.open_document_in_tab(first)
+    assert not bar.isHidden()
+    bar.read_button.click()
+    assert bar.isHidden()
+
+
+@pytest.fixture
+def selection_window(tmp_path):
+    """Use real scroll geometry and leave word extraction to the drag."""
+    app = _app()
+    source = tmp_path / "selection.pdf"
+    builder = PdfBuilder()
+    for width, text in [
+        (440, "one two three"),
+        (360, "four five six"),
+        (400, ""),
+        (440, "seven eight nine"),
+    ]:
+        page = builder.new_page(width=width, height=650)
+        if text:
+            builder.insert_text(page, (72, 120), text)
+    builder.save(source)
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window.resize(1280, 900)
+    window.show()
+    window.activateWindow()
+    window._open_document(source)
+    window._apply_zoom(1.25)
+    try:
+        # Qt shows the new labels before the scroll area has its final size.
+        for _ in range(5):
+            app.processEvents()
+            offsets = [label.y() for label in window._page_labels]
+            if offsets == window._page_top_offsets:
+                break
+        assert offsets == window._page_top_offsets
+        assert window._document_scroll_area.verticalScrollBar().maximum() > 0
+        yield window
+    finally:
+        window.close()
+
+
+def _word_position(window, page, word):
+    left, top, right, bottom = window._document.page_words(page)[word][:4]
+    center = QPointF((left + right) / 2, (top + bottom) / 2)
+    return center * window._document.state.zoom
+
+
+def _selection_event(layer, kind, point):
+    """Qt delivers the whole gesture to the widget that got the press."""
+    left = Qt.MouseButton.LeftButton
+    none = Qt.MouseButton.NoButton
+    event = QMouseEvent(
+        kind,
+        point,
+        layer.mapToGlobal(point),
+        none if kind == QEvent.Type.MouseMove else left,
+        none if kind == QEvent.Type.MouseButtonRelease else left,
+        Qt.KeyboardModifier.NoModifier,
+    )
+    QApplication.sendEvent(layer, event)
+
+
+def _drag_to_word(window, origin, page, word, kind=QEvent.Type.MouseMove):
+    target = window._page_labels[page].text_layer()
+    point = target.mapToGlobal(_word_position(window, page, word))
+    _selection_event(origin, kind, origin.mapFromGlobal(point))
+
+
+def _highlights(window):
+    return [label.selected_text() for label in window._page_labels]
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_copy_across_pages_in_reading_order(
+    selection_window, monkeypatch, reverse
+):
+    """Include skipped pages, omit blank sheets and keep both partial ends."""
+    window = selection_window
+    start, stop = (3, 0) if reverse else (0, 3)
+    origin = window._page_labels[start].text_layer()
+    copied = []
+    clipboard = SimpleNamespace(setText=copied.append)
+    monkeypatch.setattr(QApplication, "clipboard", staticmethod(lambda: clipboard))
+    _drag_to_word(window, origin, start, 1, QEvent.Type.MouseButtonPress)
+    _drag_to_word(window, origin, stop, 1, QEvent.Type.MouseButtonRelease)
+    expected = ["two three", "four five six", "", "seven eight"]
+    assert _highlights(window) == expected
+    text = "two three\nfour five six\nseven eight"
+    QTest.keyClick(
+        window._document_scroll_area.viewport(),
+        Qt.Key.Key_C,
+        Qt.KeyboardModifier.ControlModifier,
+    )
+    assert copied == [text]
+
+    window._zoom_in()
+    QApplication.processEvents()
+    assert _highlights(window) == expected
+    middle = window._page_labels[1]
+    monkeypatch.setattr(QMenu, "popup", lambda *_args: None)
+    window._show_page_surface_context_menu(
+        page_index=1, page_label=middle, position=QPoint(10, 10)
+    )
+    menu = window._active_page_surface_context_menu
+    assert [action.text() for action in menu.actions()] == ["Copy", "Select All"]
+    menu.actions()[0].trigger()
+    assert copied == [text, text]
+    errors = []
+    monkeypatch.setattr(window, "_show_error", errors.append)
+    window._remove_selected_text_action.trigger()
+    assert errors and "one page" in errors[0]
+    assert window._document.redaction_count == 0
+    window._replace_selected_text()
+    assert len(errors) == 2 and "one page" in errors[-1]
+    menu.actions()[1].trigger()
+    assert _highlights(window) == ["", "four five six", "", ""]
+
+
+def test_cross_page_drag_reverses_and_new_click_clears(selection_window):
+    """Old ranges cannot reappear when the pointer revisits another page."""
+    window = selection_window
+    origin = window._page_labels[1].text_layer()
+    _drag_to_word(window, origin, 1, 1, QEvent.Type.MouseButtonPress)
+    _drag_to_word(window, origin, 3, 0)
+    assert _highlights(window) == ["", "five six", "", "seven"]
+    _selection_event(origin, QEvent.Type.MouseMove, QPointF(80, -10))
+    assert _highlights(window) == ["", "four five", "", ""]
+    _drag_to_word(window, origin, 0, 2)
+    assert _highlights(window) == ["three", "four five", "", ""]
+    _drag_to_word(window, origin, 1, 2)
+    assert _highlights(window) == ["", "five six", "", ""]
+    _drag_to_word(window, origin, 0, 1, QEvent.Type.MouseButtonRelease)
+    assert _highlights(window) == ["two three", "four five", "", ""]
+
+    last = window._page_labels[3].text_layer()
+    _drag_to_word(window, last, 3, 1, QEvent.Type.MouseButtonPress)
+    assert _highlights(window) == ["", "", "", "eight"]
+    _drag_to_word(window, last, 3, 1, QEvent.Type.MouseButtonRelease)
+    _selection_event(origin, QEvent.Type.MouseButtonPress, QPointF(10, 10))
+    _selection_event(origin, QEvent.Type.MouseButtonRelease, QPointF(10, 10))
+    assert _highlights(window) == ["", "", "", ""]
+
+
+def test_scroll_under_held_pointer_extends_selection(selection_window):
+    """Scrolling alone changes the endpoint only while the mouse is down."""
+    window = selection_window
+    first = window._page_labels[0].text_layer()
+    last = window._page_labels[3].text_layer()
+    bar = window._document_scroll_area.verticalScrollBar()
+    bar.setValue(0)
+    _drag_to_word(window, first, 0, 0, QEvent.Type.MouseButtonPress)
+    distance = last.mapToGlobal(QPoint()).y() - first.mapToGlobal(QPoint()).y()
+    bar.setValue(distance)
+    expected = ["one two three", "four five six", "", "seven"]
+    assert _highlights(window) == expected
+    _drag_to_word(window, first, 3, 0, QEvent.Type.MouseButtonRelease)
+    bar.setValue(0)
+    assert _highlights(window) == expected
+    gap = QPointF(100, window._page_labels[1].y() - 10)
+    _selection_event(window._document_container, QEvent.Type.MouseButtonPress, gap)
+    assert _highlights(window) == ["", "", "", ""]
+
+
+def test_cross_page_drag_from_link_and_tab_change(selection_window, tmp_path):
+    """Link presses wait for a drag. Changing tabs ends the gesture."""
+    window = selection_window
+    start = _word_position(window, 0, 1)
+    page = window._page_labels[0]
+    page.set_page_links([
+        PdfPageLink(
+            bounds=(start.x() - 5, start.y() - 5, start.x() + 5, start.y() + 5),
+            target_page_index=2,
+        ),
+    ])
+    layer = page.text_layer()
+    activated = []
+    page.link_activated.connect(activated.append)
+    _selection_event(layer, QEvent.Type.MouseButtonPress, start)
+    assert not page.selected_text()
+    _drag_to_word(window, layer, 1, 1)
+    assert _highlights(window) == ["two three", "four five", "", ""]
+    _drag_to_word(window, layer, 1, 1, QEvent.Type.MouseButtonRelease)
+    assert not activated
+
+    _selection_event(layer, QEvent.Type.MouseButtonPress, start)
+    _drag_to_word(window, layer, 3, 1)
+    other = tmp_path / "different.pdf"
+    _create_sample_pdf(other)
+    window.open_document_in_tab(other)
+    assert _highlights(window) == ["", ""]
+    window._activate_document_tab(0)
+    window._document_scroll_area.verticalScrollBar().setValue(100)
+    assert _highlights(window) == ["", "", "", ""]
 
 
 def test_page_overlay_selection_can_add_bookmark(
@@ -2843,6 +3590,13 @@ def test_edit_pdf_action_redacts_selected_rectangle(
 
     assert "first" not in updated_text
     assert "page" not in updated_text
+    assert window._document.is_dirty() is True
+    assert window._save_action.isEnabled() is True
+
+    window._edit_mode_bar.read_button.click()
+
+    assert not window._is_pdf_edit_mode
+    assert window._document.page_text(0) == updated_text
     assert window._document.is_dirty() is True
     assert window._save_action.isEnabled() is True
 
@@ -3015,16 +3769,15 @@ def test_remove_content_toolbar_action_keeps_selected_page_active(
     window._remove_selected_text_action.trigger()
 
     assert window._document.state.current_page_index == 1
-    assert window._thumbnail_list.spacing() == 8
     assert window._thumbnail_list.gridSize().width() >= (
         window._thumbnail_item_size().width()
     )
     assert window._thumbnail_list.gridSize().height() == (
-        window._thumbnail_item_size().height()
+        window._thumbnail_item_size().height() + window._thumbnail_spacing.value()
     )
     assert all(
         window._thumbnail_list.item(row).sizeHint()
-        == window._thumbnail_list.gridSize()
+        == window._thumbnail_item_size()
         for row in range(window._thumbnail_list.count())
     )
 
@@ -3280,6 +4033,7 @@ def test_pane_visibility_persists_between_windows() -> None:
         "notes_visible": False,
         "text_selection_mode": True,
         "thumbnails_on_left": False,
+        "thumbnail_spacing": first_window._thumbnail_spacing.value(),
         "remember_passwords": False,
         "switch_tabs_with_wheel": False,
         "appearance": "system",
@@ -3288,7 +4042,8 @@ def test_pane_visibility_persists_between_windows() -> None:
     second_window = MainWindow()
 
     assert second_window._bookmarks_pane_action.isChecked() is False
-    assert second_window._bookmark_tree.isHidden() is True
+    assert second_window._bookmark_pane.isHidden() is True
+    assert not second_window._bookmark_tree.isVisibleTo(second_window)
     assert second_window._thumbnails_pane_action.isChecked() is True
     assert second_window._thumbnail_list.isHidden() is False
     assert second_window._text_pane_action.isChecked() is False
@@ -3350,7 +4105,7 @@ def test_side_pane_layout_persists_between_windows() -> None:
     assert second_window._thumbnails_left_side_action.isChecked() is True
     assert second_window._bookmarks_left_side_action.isChecked() is False
     assert main_splitter.widget(0) is second_window._thumbnail_pane
-    assert main_splitter.widget(2) is second_window._bookmark_tree
+    assert main_splitter.widget(2) is second_window._bookmark_pane
 
 
 def test_continuous_page_copy_opens_in_a_tab_and_keeps_the_original(
@@ -3899,6 +4654,231 @@ def test_opening_second_document_creates_new_tab_and_preserves_first_state(
     assert window._document.state.zoom == 1.5
 
 
+def test_returning_to_a_tab_reuses_pages_and_outline(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """A warm switch should do no PDF layout, outline reads or rendering."""
+    app = _app()
+    window = MainWindow()
+    window._thread_pool = _ImmediateThreadPool()
+    window.show()
+    views = []
+    for title in ("Alpha", "Beta"):
+        path = tmp_path / f"{title}.pdf"
+        _create_three_page_pdf(path)
+        with edited_pdf(path) as document:
+            document.set_outline([(1, title, 0), (2, "Details", 1)])
+        window.open_document_in_tab(path)
+        app.processEvents()
+        views.append((title, window._page_labels[0]))
+
+    reads = []
+    original = app_module.PdfDocument.outline_items
+
+    def read_outline(document):
+        reads.append(document.source_path)
+        return original(document)
+
+    monkeypatch.setattr(app_module.PdfDocument, "outline_items", read_outline)
+    window._thread_pool = pool = _CollectingThreadPool()
+    for index in (0, 1, 0, 1):
+        window._document_tabs.setCurrentIndex(index)
+        app.processEvents()
+        title, page = views[index]
+        assert window._page_labels[0] is page
+        assert not page.pixmap().isNull()
+        assert window._bookmark_tree.topLevelItem(0).text(0) == title
+        assert window._find_bookmark_item_for_page(1).text(0) == "Details"
+    assert not reads
+    assert not pool.tasks
+    window.close()
+
+
+def test_tab_switch_keeps_each_viewport_and_page(tmp_path: Path) -> None:
+    """A thumbnail change in the outgoing tab must not navigate its neighbor."""
+    app = _app()
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window.show()
+    offsets = []
+    pages = [4, 18]
+    for page in pages:
+        path = tmp_path / f"book-{page}.pdf"
+        create_pdf(path, [f"Page {n + 1}" for n in range(24)])
+        window.open_document_in_tab(path)
+        app.processEvents()
+        window._page_selector.setValue(page)
+        bar = window._document_scroll_area.verticalScrollBar()
+        bar.setValue(bar.value() + 57)
+        app.processEvents()
+        offsets.append(bar.value())
+
+    for index in (0, 1, 0, 1):
+        window._document_tabs.setCurrentIndex(index)
+        app.processEvents()
+        page = pages[index]
+        assert window._page_selector.value() == page
+        assert window._thumbnail_list.currentRow() == page - 1
+        assert window._visible_page_index() == page - 1
+        bar = window._document_scroll_area.verticalScrollBar()
+        assert bar.value() == offsets[index]
+        assert window._page_text.toPlainText().strip() == f"Page {page}"
+    window.close()
+
+
+def test_hidden_tab_trims_icons_and_redraws_at_new_display_scale(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """Keep the layout across monitors while replacing low-resolution images."""
+    app = _app()
+    window = MainWindow()
+    window._thread_pool = _ImmediateThreadPool()
+    monkeypatch.setattr(window, "_render_device_pixel_ratio", lambda: 1.0)
+    window.show()
+    book, other = tmp_path / "book.pdf", tmp_path / "other.pdf"
+    create_pdf(book, ["sample"] * 30)
+    _create_sample_pdf(other)
+    window.open_document_in_tab(book)
+    app.processEvents()
+    thumbnails = window._thumbnail_list
+    window._handle_page_selected(30)
+    app.processEvents()
+    assert not thumbnails.item(0).icon().isNull()
+    page = window._page_labels[-1]
+    assert not page.pixmap().isNull()
+    window.open_document_in_tab(other)
+    assert thumbnails.item(0).icon().isNull()
+    assert not thumbnails.item(29).icon().isNull()
+    window._thread_pool = pool = _CollectingThreadPool()
+    monkeypatch.setattr(window, "_render_device_pixel_ratio", lambda: 1.5)
+    window._activate_document_tab(0)
+    app.processEvents()
+    assert window._page_labels[-1] is page
+    # QLabel.pixmap() scales its result to the actual offscreen display.
+    request, = _page_render_requests(pool, page_index=29)
+    assert request.device_pixel_ratio == 1.5
+    window._thread_pool = _ImmediateThreadPool()
+    for task in pool.tasks:
+        task.run()
+    assert 29 in window._rendered_page_indexes
+    window._handle_page_selected(1)
+    assert not thumbnails.item(0).icon().isNull()
+    window.close()
+
+
+def test_switch_while_rendering_resumes_missing_work(tmp_path: Path) -> None:
+    """A late result cannot paint or retire a new tab's pending request."""
+    app = _app()
+    window = MainWindow()
+    window._thread_pool = pool = _CollectingThreadPool()
+    window.show()
+    first, second = tmp_path / "a.pdf", tmp_path / "b.pdf"
+    create_pdf(first, ["First"])
+    create_pdf(second, ["Second"])
+    window.open_document_in_tab(first)
+    app.processEvents()
+    old_tasks = list(pool.tasks)
+    old_generation = window._generations.thumbnail
+    window.open_document_in_tab(second)
+    app.processEvents()
+    pending = window._pending_page_indexes[0]
+    for task in old_tasks:
+        task.run()
+    window._handle_thumbnail_render_failed(old_generation, 0, "old")
+    assert window._pending_page_indexes[0] == pending
+    assert window._thumbnail_pending_pages == {0}
+    assert window._page_labels[0].pixmap().isNull()
+    assert window._thumbnail_list.item(0).icon().isNull()
+
+    window._thread_pool = _ImmediateThreadPool()
+    for index in (0, 1):
+        window._activate_document_tab(index)
+        app.processEvents()
+        assert not window._page_labels[0].pixmap().isNull()
+        assert not window._thumbnail_list.item(0).icon().isNull()
+        assert not window._pending_page_indexes
+        assert not window._thumbnail_pending_pages
+    window.close()
+
+
+def test_switch_during_wheel_zoom_and_pending_find(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """Timers and deferred scroll retries must stay with their own tab."""
+    app = _app()
+    window = MainWindow()
+    window._thread_pool = _ImmediateThreadPool()
+    window.show()
+    for title in ("First", "Second"):
+        path = tmp_path / f"{title}.pdf"
+        _create_three_page_pdf(path)
+        window.open_document_in_tab(path)
+        app.processEvents()
+    window._handle_page_selected(3)
+    window._focus_search_input()
+    window._search_input.setText("page 3")
+    monkeypatch.setattr(window, "_zoom_scroll_layout_ready", lambda: False)
+    window._apply_zoom_preview(1.25, anchor_position=QPointF(90, 80))
+    window._activate_document_tab(0)
+    app.processEvents()
+    assert not window._zoom_settle_timer.isActive()
+    assert not window._search_debounce_timer.isActive()
+    assert window._visible_page_index() == 0
+    assert window._search_input.text() == ""
+    assert window._document.state.zoom == 1.0
+    window._activate_document_tab(1)
+    assert window._search_debounce_timer.isActive()
+    assert window._search_input.text() == "page 3"
+    assert window._document.state.zoom == 1.25
+    assert window._visible_page_index() == 2
+    assert 2 in window._rendered_page_indexes
+    window._search_debounce_timer.stop()
+    window.close()
+
+
+def test_edited_tab_keeps_changes_and_releases_widgets_on_close(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    """Retain edits, drop the transient edit rectangle and free closed views."""
+    app = _app()
+    window = MainWindow()
+    window._thread_pool = _ImmediateThreadPool()
+    window.show()
+    for name in ("one", "two"):
+        path = tmp_path / f"{name}.pdf"
+        _create_sample_pdf(path)
+        window.open_document_in_tab(path)
+        app.processEvents()
+    window._add_bookmark_from_selected_text("New bookmark", page_index=0)
+    window._enter_pdf_edit_mode()
+    page = window._page_labels[0]
+    page.select_region_rectangle((15, 15, 75, 75))
+    removed = []
+    page.destroyed.connect(lambda: removed.append("page"))
+    window._thumbnail_list.destroyed.connect(lambda: removed.append("list"))
+    window._activate_document_tab(0)
+    assert not window._document.is_dirty()
+    assert window._find_bookmark_item_for_page(0) is None
+    window._activate_document_tab(1)
+    assert window._document.is_dirty()
+    assert window._find_bookmark_item_for_page(0).text(0) == "New bookmark"
+    assert not page.selected_redaction_rectangles()
+    monkeypatch.setattr(window, "_confirm_unsaved_changes", lambda: False)
+    window._close_current_tab()
+    assert window._page_labels[0] is page
+    monkeypatch.setattr(window, "_confirm_unsaved_changes", lambda: True)
+    window._close_current_tab()
+    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert sorted(removed) == ["list", "page"]
+    assert window._document_stack.count() == 2  # Home and one PDF.
+    assert window._thumbnail_stack.count() == 1
+    window.close()
+
+
 def test_switching_tabs_restores_each_documents_notes(tmp_path: Path) -> None:
     _app()
     first_path = tmp_path / "first-notes.pdf"
@@ -4018,12 +4998,65 @@ def test_duplicate_filenames_use_full_paths_in_tab_labels(
     assert window._document_tabs.tabText(1) == str(second_path)
 
 
+def test_window_close_names_edited_pdfs(monkeypatch, tmp_path: Path) -> None:
+    """Name each edited file and disambiguate matching names across folders."""
+    _app()
+    plan = tmp_path / "Plan & budget.pdf"
+    clean = tmp_path / "unchanged.pdf"
+    first = tmp_path / "first" / "shared.pdf"
+    second = tmp_path / "second" / "shared.pdf"
+    first.parent.mkdir()
+    second.parent.mkdir()
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    button = QMessageBox.StandardButton
+    monkeypatch.setattr(
+        QMessageBox, "question", staticmethod(lambda *_args: button.Yes),
+    )
+    for path in (plan, clean, first, second):
+        _create_sample_pdf(path)
+        window.open_document_in_tab(path)
+        if path == second:
+            window._notes_text.setPlainText("Notes to keep.")
+        elif path != clean:
+            window._delete_thumbnail_page(0)
+
+    window._activate_document_tab(1)
+    prompts = []
+    answers = iter((button.Save, button.Discard, button.Cancel))
+
+    def ask(_parent, _title, question, _buttons, default):
+        prompts.append((window._document.source_path, question, default))
+        return next(answers)
+
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(ask))
+    try:
+        event = QCloseEvent()
+        window.closeEvent(event)
+        assert prompts == [
+            (plan, f"Save changes to “{plan.name}”?", button.Save),
+            (first, f"Save changes to “shared.pdf”?\n\n{first}", button.Save),
+            (second, f"Save changes to “shared.pdf”?\n\n{second}", button.Save),
+        ]
+        assert not event.isAccepted()
+        assert window._document.source_path == clean
+        assert window._document_tabs.count() == 4
+        assert open_pdf(plan).page_count == 1
+        assert window._tab_sessions[2].document.state.page_count == 1
+        assert open_pdf(first).page_count == 2
+        assert window._tab_sessions[3].document.notes_text() == "Notes to keep."
+        assert all(s.document.is_dirty() for s in window._tab_sessions[2:])
+    finally:
+        for session in window._tab_sessions:
+            session.document.close_document()
+
+
 def test_close_event_cancel_keeps_unsaved_document_open(
     monkeypatch,
     tmp_path: Path,
 ) -> None:
     _app()
-    source_path = tmp_path / "source.pdf"
+    source_path = tmp_path / "Cost &lt; estimate.pdf"
     _create_sample_pdf(source_path)
 
     window = MainWindow()
@@ -4032,17 +5065,19 @@ def test_close_event_cancel_keeps_unsaved_document_open(
         window._open_document(source_path)
         window._document.rotate_clockwise()
 
-        monkeypatch.setattr(
-            QMessageBox,
-            "question",
-            staticmethod(
-                lambda *_args, **_kwargs: QMessageBox.StandardButton.Cancel,
-            ),
-        )
+        rendered = QTextDocument()
+
+        def cancel(_parent, _title, question, _buttons, _default):
+            # Qt can interpret the literal "&lt;" in a filename as markup.
+            rendered.setHtml(question)
+            return QMessageBox.StandardButton.Cancel
+
+        monkeypatch.setattr(QMessageBox, "question", staticmethod(cancel))
 
         event = QCloseEvent()
         window.closeEvent(event)
 
+        assert rendered.toPlainText() == f"Save changes to “{source_path.name}”?"
         assert event.isAccepted() is False
         assert window._document.is_dirty() is True
     finally:

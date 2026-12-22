@@ -5,7 +5,9 @@ from __future__ import annotations
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import QMessageBox
 
-CRASH_DIALOG_TITLE = "PlainOpenPDF"
+from plain_open_pdf.config import edition
+
+CRASH_DIALOG_TITLE = edition.current.name
 
 
 class QtCrashNotifier(QObject):
