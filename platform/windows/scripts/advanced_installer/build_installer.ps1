@@ -9,13 +9,15 @@ param(
     [switch]$Sign
 )
 
-# Use the optional local build queue once, including for direct terminal runs.
-$queueHook = Join-Path $HOME '.agents/pc-hooks/queue-build.ps1'
+# Use the shared agent-workflow queue once, including for direct terminal runs.
+$queueHook = Join-Path $PSScriptRoot '../../../../../../../_tools/agent-workflow/queue/hooks/queue-build.ps1'
 if (Test-Path -LiteralPath $queueHook -PathType Leaf -ErrorAction Stop) {
     $buildRequest = @{ ScriptPath = $PSCommandPath; Parameters = $PSBoundParameters }
     & $queueHook $buildRequest
     if ($buildRequest.ContainsKey('ExitCode')) { exit $buildRequest.ExitCode }
     if (-not $buildRequest['RunHere']) { throw 'Missing PC build reservation.' }
+} elseif (Get-Command agent-workflow -CommandType Application -ErrorAction SilentlyContinue) {
+    throw 'The agent-workflow build queue is missing. Nothing started.'
 }
 
 Set-StrictMode -Version Latest

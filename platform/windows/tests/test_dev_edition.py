@@ -39,7 +39,7 @@ from plain_open_pdf import dev
 from plain_open_pdf.config import path_handler as paths
 
 dev.ASSETS_DIR = Path(os.environ["LOCALAPPDATA"])
-stamp = "123456789a | 2026-12-20 14:00 UTC"
+stamp = "123456789a | 2026-12-20 14:00 UTC | 851"
 (dev.ASSETS_DIR / "dev-build.txt").write_text(stamp + "\n")
 sys.argv = ["plain-open-pdf-dev.exe"]
 
@@ -53,8 +53,8 @@ def check_window():
     assert app.platformName() == "offscreen"
     assert app.applicationName() == about.APP_NAME == "PlainOpenPDF Dev"
     assert app.property("developmentBuild") == stamp
-    assert stamp in about.version_text()
-    assert viewer.windowTitle() == f"PlainOpenPDF Dev [{stamp}]"
+    assert about.version_text().splitlines()[1:] == ["Build 851"]
+    assert viewer.windowTitle() == "PlainOpenPDF Dev [851]"
     assert paths.ROOT_DIR == dev.ASSETS_DIR / "plain-open-pdf-dev"
     for file in (window._PANE_SETTINGS_PATH, window._DOCUMENT_PASSWORDS_PATH,
                  window._OCR_CACHE_DIRECTORY):

@@ -9,11 +9,13 @@ from typing import TYPE_CHECKING
 
 from plain_open_pdf.adapters.persistence.passwords import DocumentPasswordStore
 from plain_open_pdf.adapters.persistence.preferences import UiPreferencesStore
+from plain_open_pdf.domains.document.pages.view_state import MAX_ZOOM, MIN_ZOOM
 
 if TYPE_CHECKING:
     from pathlib import Path
 
 _MAX_INDEX_DIGITS = 10
+_MAX_ZOOM_BYTES = 32
 logger = logging.getLogger(__name__)
 
 
@@ -58,12 +60,34 @@ class DesktopPersistence:
     def save_page_index(self, path: Path, index: int) -> None:
         """Remember the last page without blocking close on a write error."""
         target = self._position_path(path)
+        self._write_position(target, str(index) if index else None)
+
+    def load_zoom(self, path: Path) -> float:
+        """Use actual size for missing or invalid zoom records."""
+        target = self._position_path(path).with_suffix(".zoom")
         try:
-            if index == 0:
+            with target.open("rb") as stream:
+                value = stream.read(_MAX_ZOOM_BYTES + 1)
+            zoom = float(value)
+        except OSError, ValueError:
+            return 1.0
+        if len(value) > _MAX_ZOOM_BYTES or not MIN_ZOOM <= zoom <= MAX_ZOOM:
+            return 1.0
+        return zoom
+
+    def save_zoom(self, path: Path, zoom: float) -> None:
+        """Keep zoom independent of the page record, even on page one."""
+        target = self._position_path(path).with_suffix(".zoom")
+        self._write_position(target, str(zoom) if zoom != 1.0 else None)
+
+    def _write_position(self, target: Path, value: str | None) -> None:
+        """Remove defaults and tolerate an unavailable settings folder."""
+        try:
+            if value is None:
                 target.unlink(missing_ok=True)
                 return
             self._positions.mkdir(parents=True, exist_ok=True)
-            target.write_text(str(index), encoding="utf-8")
+            target.write_text(value, encoding="utf-8")
         except OSError:
             logger.warning("Could not save reading position")
 

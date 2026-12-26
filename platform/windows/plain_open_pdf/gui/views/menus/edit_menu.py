@@ -17,13 +17,9 @@ if TYPE_CHECKING:
 
 def populate_edit_menu(edit_menu: QMenu, window: MenuWindow) -> None:
     """Populate the Edit menu actions."""
-    add_ocr_actions(window)
     add_page_actions(window)
     # A shortcut works only while its action is in a menu or on a widget.
     edit_menu.addAction(window._find_action)
-    edit_menu.addSeparator()
-    edit_menu.addAction(window._run_ocr_page_action)
-    edit_menu.addAction(window._run_ocr_document_action)
     edit_menu.addSeparator()
     edit_menu.addAction(window._insert_page_before_action)
     edit_menu.addAction(window._insert_page_after_action)
@@ -49,25 +45,4 @@ def add_page_actions(window: MenuWindow) -> None:
     )
     window._insert_page_after_action.triggered.connect(
         window._insert_blank_page_after,
-    )
-
-
-def add_ocr_actions(window: MenuWindow) -> None:
-    """Create the OCR actions owned by the Edit menu."""
-    action_parent = cast("QObject", window)
-
-    window._run_ocr_page_action = QAction(
-        "Run OCR on Current Page",
-        action_parent,
-    )
-    window._run_ocr_page_action.triggered.connect(
-        window._run_ocr_for_current_page,
-    )
-
-    window._run_ocr_document_action = QAction(
-        "Run OCR on Document",
-        action_parent,
-    )
-    window._run_ocr_document_action.triggered.connect(
-        window._run_ocr_for_document,
     )

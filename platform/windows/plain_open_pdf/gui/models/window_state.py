@@ -75,6 +75,8 @@ class PaneSettings:
     notes_visible: bool = True
     text_selection_mode: bool = True
     thumbnails_on_left: bool = False
+    #: Window layout saved by Qt. Older versions knew only the side swap.
+    pane_layout: str | None = None
     #: Missing values use the platform's normal vertical layout spacing.
     thumbnail_spacing: int | None = None
     #: Whether a password typed for a protected PDF is saved for next time.
@@ -94,6 +96,9 @@ class PaneSettings:
             value = raw.get(setting.name)
             if isinstance(setting.default, bool) and isinstance(value, bool):
                 setattr(settings, setting.name, value)
+        layout = raw.get("pane_layout")
+        if isinstance(layout, str):
+            settings.pane_layout = layout
         spacing = raw.get("thumbnail_spacing")
         if (
             isinstance(spacing, int)

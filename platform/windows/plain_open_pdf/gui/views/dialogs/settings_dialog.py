@@ -10,11 +10,13 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QCheckBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
     QHBoxLayout,
     QLabel,
+    QMessageBox,
     QPushButton,
     QRadioButton,
     QWidget,
@@ -42,7 +44,7 @@ _SAVE_FAILURE = "Your choice applies now but couldn't be saved: {reason}"
 
 
 class SettingsDialog(QDialog):
-    """Offer Appearance, then Send Feedback and About as the last rows."""
+    """Offer appearance and password settings before feedback and About."""
 
     def __init__(
         self,
@@ -61,6 +63,20 @@ class SettingsDialog(QDialog):
         self.setMinimumWidth(360)
         layout = QFormLayout(self)
         self._add_appearance_row(layout, appearance)
+        self._remember = QCheckBox("Remember Passwords", self)
+        self._remember.setObjectName("settingsRememberPasswords")
+        self._remember.setToolTip(
+            "Save passwords you enter for protected PDFs on this PC.",
+        )
+        layout.addRow("PDF Passwords", self._remember)
+        self._forget = QPushButton("Forget Saved Passwords...", self)
+        self._forget.setObjectName("settingsForgetPasswordsButton")
+        self._forget.setAutoDefault(False)
+        layout.addRow("", _left(self._forget))
+        self._password_status = QLabel(self)
+        self._password_status.setObjectName("settingsPasswordStatus")
+        self._password_status.hide()
+        layout.addRow("", self._password_status)
         send = QPushButton("Send &Feedback...", self)
         send.setObjectName("settingsFeedbackButton")
         send.clicked.connect(
@@ -104,29 +120,70 @@ class SettingsDialog(QDialog):
         self._appearance_group.buttonClicked.connect(self._choose_appearance)
         layout.addRow("Appearance", _left(*choices))
 
+    def bind_password_settings(
+        self,
+        *,
+        remember: bool,
+        choose: Callable[[bool], None],
+        forget: Callable[[], int],
+    ) -> None:
+        """Load the saved choice before connecting user changes."""
+        self._remember.setChecked(remember)
+        self._choose_remember = choose
+        self._forget_all = forget
+        self._remember.toggled.connect(self._choose_passwords)
+        self._forget.clicked.connect(self._confirm_forget_passwords)
+
+    def _choose_passwords(self, checked: bool) -> None:  # noqa: FBT001
+        """Apply the checkbox immediately, as with appearance."""
+        try:
+            self._choose_remember(checked)
+        except OSError as error:
+            self._show_save_failure(error)
+            return
+        self.error_label.hide()
+
+    def _confirm_forget_passwords(self) -> None:
+        """Remove saved passwords only after explicit confirmation."""
+        response = QMessageBox.question(
+            self,
+            "Forget Saved Passwords",
+            "Delete every PDF password saved on this PC?\n\n"
+            "Protected PDFs will ask for their password again.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if response != QMessageBox.StandardButton.Yes:
+            return
+        self._password_status.hide()
+        try:
+            count = self._forget_all()
+        except OSError as error:
+            feedback.show_error_text(
+                self.error_label,
+                f"Couldn't remove saved passwords. {error.strerror or error}",
+            )
+            return
+        self.error_label.hide()
+        word = "password" if count == 1 else "passwords"
+        self._password_status.setText(f"Forgot {count} saved {word}.")
+        self._password_status.show()
+
     def _choose_appearance(self, choice: QRadioButton) -> None:
         """Apply and save the clicked appearance, or say it wasn't saved."""
         try:
             self._choose(valid_appearance(choice.property("appearance")))
         except OSError as error:
-            reason = error.strerror or str(error)
-            feedback.show_error_text(
-                self.error_label,
-                _SAVE_FAILURE.format(reason=reason),
-            )
+            self._show_save_failure(error)
             return
         self.error_label.hide()
 
-
-def show_settings_dialog(
-    parent: QWidget,
-    appearance: Appearance,
-    choose_appearance: Callable[[Appearance], None],
-) -> None:
-    """Show the Settings window modally and release it afterwards."""
-    dialog = SettingsDialog(appearance, choose_appearance, parent)
-    dialog.exec()
-    dialog.deleteLater()
+    def _show_save_failure(self, error: OSError) -> None:
+        """Explain when a choice applies only to this window."""
+        feedback.show_error_text(
+            self.error_label,
+            _SAVE_FAILURE.format(reason=error.strerror or str(error)),
+        )
 
 
 def _left(*widgets: QWidget) -> QWidget:

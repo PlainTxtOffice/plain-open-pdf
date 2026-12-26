@@ -13,9 +13,18 @@ class Edition:
     build: str | None = None
 
     @property
+    def build_number(self) -> str | None:
+        """Show only the numeric part of a Dev stamp, if present."""
+        if not self.build:
+            return None
+        number = self.build.rpartition(" | ")[2]
+        return number if number.isascii() and number.isdecimal() else None
+
+    @property
     def title(self) -> str:
         """Keep the development build visible even with a document open."""
-        return f"{self.name} [{self.build}]" if self.build else self.name
+        number = self.build_number
+        return f"{self.name} [{number}]" if number else self.name
 
 
 # Only the dedicated Dev entry point selects another identity, before startup.

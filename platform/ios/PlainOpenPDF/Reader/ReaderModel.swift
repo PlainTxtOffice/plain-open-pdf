@@ -377,14 +377,14 @@ extension ReaderModel {
     }
 
     /// The name of the text file for the notes of the PDF named `pdf`:
-    /// `Report.pdf` gives `Report notes.txt`.
+    /// `Report.pdf` gives `Report_notes.txt`.
     static func notesFileName(for pdf: String) -> String {
         var base = pdf
         if base.lowercased().hasSuffix(".pdf") {
             base.removeLast(4)
         }
         base = base.trimmingCharacters(in: .whitespaces)
-        return base.isEmpty ? "notes.txt" : "\(base) notes.txt"
+        return base.isEmpty ? "notes.txt" : "\(base)_notes.txt"
     }
 
     /// The user typed in the notes.

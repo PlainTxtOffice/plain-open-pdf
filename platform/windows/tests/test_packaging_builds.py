@@ -2,6 +2,7 @@
 
 import os
 import re
+import subprocess
 import tomllib
 
 import pytest
@@ -15,6 +16,8 @@ from packaging_support import (
     engine_build_interpreter,
     engine_signing_requested,
     make_project,
+    queue_hook,
+    queue_requests,
     run_script,
     user_environment_has,
 )
@@ -51,6 +54,8 @@ def test_build_variant_flags(tmp_path, variant, commercial, sign):
         "--windows-console-mode=" + ("force" if debug else "disable")]
     assert not any("portable.marker=" in a for a in args)
     version = tomllib.loads((project / "pyproject.toml").read_text("utf-8"))["project"]["version"]
+    assert f"--product-version={version}" in args
+    assert f"--file-version={version}" in args  # A source archive has no Git count.
     filename = {
         "standalone": "plain-open-pdf.exe",
         "standalone-debug": "plain-open-pdf-debug.exe",
@@ -89,6 +94,28 @@ def test_build_variant_flags(tmp_path, variant, commercial, sign):
     assert result.stdout.count("Output directory:") == 1
 
 
+def test_standalone_embeds_git_count_only_in_file_version(tmp_path):
+    """Use an isolated history and the simulated compiler for this build."""
+    project, shim = make_project(tmp_path)
+    repository = project.parents[1]
+    git = ["git", "-C", str(repository), "-c", "user.name=Test",
+           "-c", "user.email=test@example.invalid", "-c", "commit.gpgSign=false"]
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env.update(GIT_DIR=str(repository / ".git"), GIT_WORK_TREE=str(repository),
+               GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+    options = dict(check=True, capture_output=True, env=env,
+                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    subprocess.run([*git, "init", "--quiet"], **options)
+    for message in ("first", "second"):
+        subprocess.run([*git, "commit", "--allow-empty", "-m", message], **options)
+    result = run_script(project, shim, "standalone.ps1", "-Compiler", "msvc")
+    assert result.returncode == 0, result.stdout + result.stderr
+    version = tomllib.loads((project / "pyproject.toml").read_text("utf-8"))["project"]["version"]
+    args = arguments(project)
+    assert f"--file-version={version}.2" in args
+    assert f"--product-version={version}" in args
+
+
 def test_plugin_name_must_start_a_line(tmp_path):
     project, shim = make_project(tmp_path)
     result = run_script(project, shim, "standalone.ps1", "-Compiler", "msvc",
@@ -101,7 +128,7 @@ def test_plugin_name_must_start_a_line(tmp_path):
 
 def test_dev_build_has_separate_inputs_and_outputs(tmp_path):
     project, shim = make_project(tmp_path)
-    stamp = "123456789a | 2026-12-20 14:00 UTC"
+    stamp = "123456789a | 2026-12-20 14:00 UTC | 851"
     result = run_script(
         project, shim, "standalone.ps1", "-Compiler", "msvc", "-DevBuild", stamp,
     )
@@ -211,6 +238,31 @@ def test_privacy_scan_encodings_and_chunk_boundary(tmp_path):
     assert "notes.txt" in result.stdout
     assert "settings.json" in result.stdout
     assert "image.png" not in result.stdout
+
+
+def test_build_asks_the_queue_before_it_starts(tmp_path):
+    project, shim = make_project(tmp_path)
+    result = run_script(project, shim, "standalone.ps1", "-Compiler", "msvc")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert queue_requests(project) == ["standalone.ps1"]
+
+
+def test_build_refuses_when_the_queue_is_missing(tmp_path):
+    """A computer set up for the queue never builds outside it."""
+    project, shim = make_project(tmp_path)
+    queue_hook(project).unlink()
+    # The script takes a computer with this command to be set up for the
+    # queue. A stand-in makes the test the same with or without the real one.
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    (tools / "agent-workflow.cmd").write_text(
+        "@exit /b 0\r\n", encoding="ascii", newline="")
+    result = run_script(
+        project, shim, "standalone.ps1", "-Compiler", "msvc",
+        PATH=str(tools) + os.pathsep + os.environ.get("PATH", ""))
+    assert result.returncode != 0
+    assert "build queue is missing" in result.stdout + result.stderr
+    assert not (project / "build-arguments.json").exists()
 
 
 def test_persisted_data_is_preserved_by_default(tmp_path):

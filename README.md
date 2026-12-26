@@ -1,4 +1,4 @@
-<!-- last_updated: 2026-12-22 -->
+<!-- last_updated: 2026-12-26 -->
 <!-- rumdl-disable MD033 MD041 -->
 <p align="center">
   <img src="assets/icons/icon-github-readme.svg" alt="PlainOpenPDF logo: a white printer on a red tile, printing a page with a peeled corner" width="96">
@@ -40,20 +40,28 @@ Both the [PDF engine](platform/windows/plain_open_pdf_engine) and the
 
 ## Features
 
-- Open several PDFs at once in tabs you can drag to reorder; launching again
-  forwards the file to the running window
+### Reading and Navigation
+
+- Open several PDFs in one window and drag their tabs to reorder them
 - Read in continuous scrolling or single-page view, and navigate with page
   jumps, thumbnails, bookmarks, and links inside the PDF
-- On Windows, drop a PDF onto the window and resume on your last page the next
-  time you open it
+- On Windows, drop a PDF onto the window and reopen it at the page and zoom
+  you last used
 - Zoom to actual size, fit width, fit page, or with `Ctrl` + mouse wheel
 - Search the whole document as you type
 - On Windows, select text across pages and copy it in reading order
+- On Windows, arrange Bookmarks, Thumbnails, Extracted Text, and Notes on
+  either side or below the PDF and keep your layout between sessions
 - On Windows, expand or collapse all bookmarks, adjust the spacing between
   thumbnails, and right-click a thumbnail to delete a page
+
+### Editing and Saving
+
 - Redact a page region or replace the text it covers
 - Insert blank pages, reorder, rotate, or delete pages, and edit bookmarks
 - Edit document metadata and keep plain-text notes stored inside the PDF
+- On Windows, export notes to a text file or use the toolbar Save button to
+  save changes in the active PDF
 - Make scanned pages searchable with built-in text recognition (OCR) for
   English
 - Rename PDF files directly in the app

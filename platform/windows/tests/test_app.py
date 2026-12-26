@@ -27,6 +27,7 @@ from PySide6.QtGui import QAction
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtGui import QColor
 from PySide6.QtGui import QContextMenuEvent
+from PySide6.QtGui import QIcon
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtGui import QPalette
@@ -48,7 +49,8 @@ from PySide6.QtWidgets import QApplication
 from PySide6.QtWidgets import QDialog
 from PySide6.QtWidgets import QListView
 from PySide6.QtWidgets import QMenu
-from PySide6.QtWidgets import QSplitter
+from PySide6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QDockWidget
 from PySide6.QtWidgets import QStyle
 from PySide6.QtWidgets import QToolBar
 from PySide6.QtWidgets import QToolButton
@@ -80,6 +82,7 @@ from plain_open_pdf.gui.views.rendering.regions import (
     render_queue as region_queue,
 )
 from plain_open_pdf.gui.views.dialogs.properties_dialog import DocumentPropertiesDialog
+from plain_open_pdf.gui.views.dialogs.settings_dialog import SettingsDialog
 
 
 class _NoOpThreadPool:
@@ -139,6 +142,9 @@ def _isolate_ui_settings(monkeypatch, tmp_path: Path) -> None:
         app_module,
         "_DOCUMENT_PASSWORDS_PATH",
         tmp_path / "document-passwords.json",
+    )
+    monkeypatch.setattr(
+        app_module, "_OCR_CACHE_DIRECTORY", tmp_path / "ocr-cache",
     )
 
 
@@ -371,20 +377,17 @@ def test_thumbnail_pane_width_is_resizable_via_the_splitter() -> None:
     window.show()
     app.processEvents()
 
-    splitter = window._main_splitter
-    sizes = splitter.sizes()
-    target = sizes[2] + 80
-    splitter.setSizes([sizes[0], sizes[1] - 80, target])
+    target = window._thumbnail_pane.width() + 80
+    _widen_thumbnail_pane(window, 80)
     app.processEvents()
 
     assert abs(window._thumbnail_pane.width() - target) <= 1
 
 
 def _widen_thumbnail_pane(window: MainWindow, extra_width: int) -> None:
-    splitter = window._main_splitter
-    sizes = splitter.sizes()
-    splitter.setSizes(
-        [sizes[0], sizes[1] - extra_width, sizes[2] + extra_width],
+    dock = window._panes.thumbnails
+    window.resizeDocks(
+        [dock], [dock.width() + extra_width], Qt.Orientation.Horizontal,
     )
 
 
@@ -800,43 +803,34 @@ def test_window_has_file_and_view_menus() -> None:
 
     menu_titles = [action.text() for action in window.menuBar().actions()]
 
-    assert menu_titles == ["File", "Edit", "View", "Help"]
+    assert menu_titles == ["File", "Edit", "View", "Tools", "Help"]
 
 
-def test_main_window_places_bookmarks_left_and_thumbnails_right() -> None:
+def test_default_pane_positions_and_allowed_edges() -> None:
+    """Start with the familiar sides and offer only the three reading edges."""
     _app()
     window = MainWindow()
-
-    main_splitter = window.centralWidget()
-
-    assert isinstance(main_splitter, QSplitter)
-    assert main_splitter.count() == 3
-    assert main_splitter.widget(0) is window._bookmark_pane
+    area = Qt.DockWidgetArea
+    for name, expected in (
+        ("bookmarks", area.LeftDockWidgetArea),
+        ("thumbnails", area.RightDockWidgetArea),
+        ("notes", area.BottomDockWidgetArea),
+        ("extracted-text", area.BottomDockWidgetArea),
+    ):
+        dock = window.findChild(QDockWidget, f"{name}-dock")
+        assert window.dockWidgetArea(dock) == expected
+        assert dock.allowedAreas() == (
+            area.LeftDockWidgetArea
+            | area.RightDockWidgetArea
+            | area.BottomDockWidgetArea
+        )
+        movable = QDockWidget.DockWidgetFeature.DockWidgetMovable
+        assert dock.features() == movable
+    labels = {action.text() for action in window.findChildren(QAction)}
+    assert "Bookmarks On Left" not in labels
+    assert "Thumbnails On Left" not in labels
     assert window._bookmark_pane.tree is window._bookmark_tree
-    assert main_splitter.widget(2) is window._thumbnail_pane
-
-
-def test_view_menu_can_swap_side_panes() -> None:
-    _app()
-    window = MainWindow()
-
-    main_splitter = window.centralWidget()
-
-    assert isinstance(main_splitter, QSplitter)
-
-    window._thumbnails_left_side_action.trigger()
-
-    assert main_splitter.widget(0) is window._thumbnail_pane
-    assert main_splitter.widget(2) is window._bookmark_pane
-    assert window._thumbnails_on_left is True
-    assert window._thumbnails_left_side_action.isChecked() is True
-    assert window._bookmarks_left_side_action.isChecked() is False
-
-    window._bookmarks_left_side_action.trigger()
-
-    assert main_splitter.widget(0) is window._bookmark_pane
-    assert main_splitter.widget(2) is window._thumbnail_pane
-    assert window._thumbnails_on_left is False
+    window.close()
 
 
 def test_file_menu_has_exit_and_help_menu_has_about(monkeypatch) -> None:
@@ -857,8 +851,8 @@ def test_file_menu_has_exit_and_help_menu_has_about(monkeypatch) -> None:
 
     assert window._properties_action.text() == "Properties"
     assert window._rename_file_action.text() == "Rename File"
-    assert window._run_ocr_page_action.text() == "Run OCR on Current Page"
-    assert window._run_ocr_document_action.text() == "Run OCR on Document"
+    assert window._run_ocr_page_action.text() == "Current Page"
+    assert window._run_ocr_document_action.text() == "Entire Document"
     assert window._print_action.text() == "Print"
     assert window._edit_pdf_action.text() == "Edit PDF"
     assert window._remove_selected_text_action.text() == "Remove Content"
@@ -883,12 +877,11 @@ def test_file_menu_has_exit_and_help_menu_has_about(monkeypatch) -> None:
         "Save",
         "Save As",
         "Save as One Continuous Page...",
+        "Export Notes...",
         "Rename File",
         "Print",
         "Properties",
         "Close Tab",
-        "Remember Passwords",
-        "Forget Saved Passwords...",
         "Settings...",
         "Exit",
     ]
@@ -898,11 +891,15 @@ def test_file_menu_has_exit_and_help_menu_has_about(monkeypatch) -> None:
         if not action.isSeparator()
     ] == [
         "Find",
-        "Run OCR on Current Page",
-        "Run OCR on Document",
         "Insert Blank Page Before",
         "Insert Blank Page After",
         "Remove Content",
+    ]
+    (recognize,) = menus["Tools"].actions()
+    assert recognize.text() == "Recognize Scanned Text"
+    assert recognize.menu().actions() == [
+        window._run_ocr_page_action,
+        window._run_ocr_document_action,
     ]
 
 
@@ -1292,7 +1289,7 @@ def _open_protected_pdf(
     """Return a window that types the password of `source_path` when asked."""
     window = MainWindow()
     window._thread_pool = _NoOpThreadPool()
-    window._remember_passwords_action.setChecked(remember)
+    window._set_remember_passwords(checked=remember)
     monkeypatch.setattr(
         window,
         "_prompt_for_document_password",
@@ -1311,7 +1308,7 @@ def test_password_is_not_saved_unless_remembering_is_turned_on(
     passwords_path = tmp_path / "document-passwords.json"
 
     # Saving passwords is something the user turns on.
-    assert MainWindow()._remember_passwords_action.isChecked() is False
+    assert MainWindow()._remember_passwords is False
     first_window = _open_protected_pdf(
         monkeypatch,
         source_path,
@@ -1331,7 +1328,7 @@ def test_password_is_not_saved_unless_remembering_is_turned_on(
         "_prompt_for_document_password",
         lambda **kwargs: prompts.append(kwargs["invalid_password"]) or None,
     )
-    assert second_window._remember_passwords_action.isChecked() is False
+    assert second_window._remember_passwords is False
     second_window._open_document(source_path)
     assert prompts == [False]
 
@@ -1357,12 +1354,18 @@ def test_forget_saved_passwords_deletes_them_after_confirmation(
         staticmethod(lambda *_args, **_kwargs: next(answers)),
     )
 
-    window._forget_passwords_action.trigger()
+    dialogs = []
+    monkeypatch.setattr(SettingsDialog, "exec", lambda dlg: dialogs.append(dlg))
+    window._settings_action.trigger()
+    dialog = dialogs[0]
+    forget = dialog.findChild(QPushButton, "settingsForgetPasswordsButton")
+    forget.click()
     assert passwords_path.exists()
 
-    window._forget_passwords_action.trigger()
+    forget.click()
     assert not passwords_path.exists()
-    assert "Forgot 1 saved password." in window.statusBar().currentMessage()
+    assert dialog._password_status.text() == "Forgot 1 saved password."
+    assert window._remember_passwords is True
 
 
 def test_reopening_protected_pdf_reuses_remembered_password(
@@ -1375,7 +1378,7 @@ def test_reopening_protected_pdf_reuses_remembered_password(
 
     first_window = MainWindow()
     first_window._thread_pool = _NoOpThreadPool()
-    first_window._remember_passwords_action.setChecked(True)
+    first_window._set_remember_passwords(checked=True)
     prompt_calls: list[bool] = []
     monkeypatch.setattr(
         first_window,
@@ -1392,7 +1395,7 @@ def test_reopening_protected_pdf_reuses_remembered_password(
     # The choice to remember passwords is kept between windows.
     second_window = MainWindow()
     second_window._thread_pool = _NoOpThreadPool()
-    assert second_window._remember_passwords_action.isChecked() is True
+    assert second_window._remember_passwords is True
     monkeypatch.setattr(
         second_window,
         "_prompt_for_document_password",
@@ -1417,7 +1420,7 @@ def test_invalid_remembered_password_is_forgotten_and_replaced(
 
     seed_window = MainWindow()
     seed_window._thread_pool = _NoOpThreadPool()
-    seed_window._remember_passwords_action.setChecked(True)
+    seed_window._set_remember_passwords(checked=True)
     seed_window._remember_document_password(
         path=source_path,
         password="wrong-pass",
@@ -3094,10 +3097,10 @@ def test_view_menu_toggles_panes() -> None:
     window._thumbnails_pane_action.setChecked(False)
     window._text_pane_action.setChecked(False)
 
-    assert window._bookmark_pane.isHidden()
+    assert not window._bookmark_pane.isVisibleTo(window)
     assert not window._bookmark_tree.isVisibleTo(window)
-    assert window._thumbnail_pane.isHidden()
-    assert window._page_text.isHidden()
+    assert not window._thumbnail_pane.isVisibleTo(window)
+    assert not window._page_text.isVisibleTo(window)
 
     window._bookmarks_pane_action.setChecked(True)
     window._thumbnails_pane_action.setChecked(True)
@@ -4026,6 +4029,7 @@ def test_pane_visibility_persists_between_windows() -> None:
         app_module._PANE_SETTINGS_PATH.read_text(encoding="utf-8"),
     )
 
+    assert persisted_settings.pop("pane_layout")
     assert persisted_settings == {
         "bookmarks_visible": False,
         "thumbnails_visible": True,
@@ -4042,14 +4046,84 @@ def test_pane_visibility_persists_between_windows() -> None:
     second_window = MainWindow()
 
     assert second_window._bookmarks_pane_action.isChecked() is False
-    assert second_window._bookmark_pane.isHidden() is True
+    assert not second_window._bookmark_pane.isVisibleTo(second_window)
     assert not second_window._bookmark_tree.isVisibleTo(second_window)
     assert second_window._thumbnails_pane_action.isChecked() is True
     assert second_window._thumbnail_list.isHidden() is False
     assert second_window._text_pane_action.isChecked() is False
-    assert second_window._page_text.isHidden() is True
+    assert not second_window._page_text.isVisibleTo(second_window)
     assert second_window._notes_pane_action.isChecked() is False
-    assert second_window._notes_text.isHidden() is True
+    assert not second_window._notes_text.isVisibleTo(second_window)
+
+
+def test_export_notes_follows_active_tab(monkeypatch, tmp_path: Path) -> None:
+    """Export current text without saving the PDF or clearing pending edits."""
+    _app()
+    first = tmp_path / "first.pdf"
+    other = tmp_path / "other.pdf"
+    target = tmp_path / "copy.txt"
+    _create_sample_pdf(first)
+    _create_sample_pdf(other)
+    original = first.read_bytes()
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    export = window._export_notes_action
+    assert not export.isEnabled()
+    window.open_document_in_tab(first)
+    assert not export.isEnabled()
+    notes = "Café — 記録\n\nKeep the spacing.  \n"
+    window._notes_text.setPlainText(notes)
+    assert export.isEnabled()
+    window.open_document_in_tab(other)
+    assert not export.isEnabled()
+    window._activate_document_tab(0)
+    assert export.isEnabled()
+    suggested = []
+
+    def choose(_parent, _title, default, _filter):
+        suggested.append(Path(default))
+        return str(target), ""
+
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(choose))
+    export.trigger()
+    assert suggested == [tmp_path / "first_notes.txt"]
+    assert target.read_bytes() == notes.encode("utf-8")
+    assert first.read_bytes() == original
+    assert window._document.source_path == first
+    assert window._document.is_dirty()
+    assert window._save_action.isEnabled()
+    assert "Exported notes" in window.statusBar().currentMessage()
+    window._notes_text.clear()
+    assert not export.isEnabled()
+
+
+def test_export_notes_cancel_and_errors(monkeypatch, tmp_path: Path) -> None:
+    """Leave both the original and its unsaved notes alone on failure."""
+    _app()
+    source = tmp_path / "notes.pdf"
+    _create_sample_pdf(source)
+    original = source.read_bytes()
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window.open_document_in_tab(source)
+    window._notes_text.setPlainText("In progress")
+    errors = []
+    monkeypatch.setattr(window, "_show_error", errors.append)
+    choices = iter(["", str(source), str(tmp_path / "missing" / "out.txt")])
+    monkeypatch.setattr(
+        QFileDialog,
+        "getSaveFileName",
+        staticmethod(lambda *_args: (next(choices), "")),
+    )
+    window._export_notes_action.trigger()
+    assert not errors
+    window._export_notes_action.trigger()
+    assert ".txt" in errors[0]
+    window._export_notes_action.trigger()
+    assert len(errors) == 2
+    assert source.read_bytes() == original
+    assert window._document.notes_text() == "In progress"
+    assert window._document.is_dirty()
 
 
 def test_notes_pane_edits_are_saved_inside_pdf(tmp_path: Path) -> None:
@@ -4090,22 +4164,19 @@ def test_mouse_mode_persists_between_windows() -> None:
     assert second_window._mouse_mode_indicator.text() == "Mode: Read"
 
 
-def test_side_pane_layout_persists_between_windows() -> None:
+def test_legacy_pane_layout_retains_the_chosen_sides() -> None:
+    """Migrate the previous thumbnails-on-left option on first open."""
     _app()
-    first_window = MainWindow()
-
-    first_window._thumbnails_left_side_action.trigger()
-    first_window.close()
-
-    second_window = MainWindow()
-    main_splitter = second_window.centralWidget()
-
-    assert isinstance(main_splitter, QSplitter)
-    assert second_window._thumbnails_on_left is True
-    assert second_window._thumbnails_left_side_action.isChecked() is True
-    assert second_window._bookmarks_left_side_action.isChecked() is False
-    assert main_splitter.widget(0) is second_window._thumbnail_pane
-    assert main_splitter.widget(2) is second_window._bookmark_pane
+    app_module._PANE_SETTINGS_PATH.write_text(
+        '{"thumbnails_on_left": true, "pane_layout": "invalid"}',
+        encoding="utf-8",
+    )
+    window = MainWindow()
+    assert window._panes.thumbnails_on_left
+    bookmarks = window.findChild(QDockWidget, "bookmarks-dock")
+    right = Qt.DockWidgetArea.RightDockWidgetArea
+    assert window.dockWidgetArea(bookmarks) == right
+    window.close()
 
 
 def test_continuous_page_copy_opens_in_a_tab_and_keeps_the_original(
@@ -4478,6 +4549,139 @@ def test_rotate_rerenders_dirty_page_without_background_workers(
     assert thumbnail_item.icon().isNull() is False
 
 
+@pytest.mark.parametrize("foreground", ["#181818", "#ffffff"])
+def test_save_disk_has_a_disabled_gray_icon(foreground: str) -> None:
+    """Keep the disk visibly dimmed on both light and dark toolbars."""
+    _app()
+    window = MainWindow()
+    button = window.findChild(QToolButton, "save-button")
+    palette = button.palette()
+    palette.setColor(QPalette.ColorRole.ButtonText, QColor(foreground))
+    button.setPalette(palette)
+    icon = button.icon()
+    assert icon.availableSizes(QIcon.Mode.Disabled)
+    # Sample the middle of the disk's left stroke at its native resolution.
+    size = icon.availableSizes(QIcon.Mode.Normal)[0]
+    normal = icon.pixmap(size, QIcon.Mode.Normal).toImage().pixelColor(8, 36)
+    gray = icon.pixmap(size, QIcon.Mode.Disabled).toImage().pixelColor(8, 36)
+    assert normal == QColor(foreground)
+    assert gray.red() == gray.green() == gray.blue()
+    assert 128 <= gray.lightness() <= 190
+    assert gray.alpha() == 255
+    window.close()
+
+
+def test_save_button_follows_note_undo_and_other_edits(tmp_path: Path) -> None:
+    """An undone note disables Save only if no other edits remain."""
+    app = _app()
+    path = tmp_path / "notes.pdf"
+    _create_sample_pdf(path)
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window.open_document_in_tab(path)
+    window.show()
+    app.processEvents()
+    button = window.findChild(QToolButton, "save-button")
+    assert not button.isEnabled()
+    editor = window._notes_text
+    editor.setPlainText("Saved note")
+    assert button.isEnabled()
+    button.click()
+    assert not button.isEnabled()
+    editor.insertPlainText(" changed")
+    assert button.isEnabled()
+    editor.undo()
+    assert editor.toPlainText() == "Saved note"
+    assert not button.isEnabled()
+    assert not window._save_action.isEnabled()
+    assert not window._document.is_dirty()
+    editor.redo()
+    assert button.isEnabled()
+    editor.undo()
+    window._rotate_current_page()
+    editor.insertPlainText("new draft")
+    editor.undo()
+    assert editor.toPlainText() == "Saved note"
+    assert button.isEnabled()
+    button.click()
+    assert not button.isEnabled()
+    window.close()
+
+
+def test_save_button_stays_enabled_after_write_error(
+    tmp_path: Path, monkeypatch,
+) -> None:
+    """A failed write leaves the note available for another save attempt."""
+    _app()
+    path = tmp_path / "retry.pdf"
+    _create_sample_pdf(path)
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window.open_document_in_tab(path)
+    button = window.findChild(QToolButton, "save-button")
+    window._notes_text.setPlainText("Keep me")
+    errors = []
+
+    def fail():
+        raise OSError("file is busy")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(window, "_show_error", errors.append)
+        patch.setattr(window._document, "save", fail)
+        button.click()
+    assert errors and "file is busy" in errors[0]
+    assert button.isEnabled()
+    assert window._document.notes_text() == "Keep me"
+    button.click()
+    assert not button.isEnabled()
+    window.close()
+
+
+def test_toolbar_saves_only_active_tab(tmp_path: Path) -> None:
+    """Follow the active tab and leave the other tab's edits in memory."""
+    _app()
+    first = tmp_path / "first.pdf"
+    second = tmp_path / "second.pdf"
+    _create_sample_pdf(first)
+    _create_sample_pdf(second)
+    original = first.read_bytes()
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    button = window.findChild(QToolButton, "save-button")
+    assert button is not None
+    assert button.defaultAction() is window._save_action
+    assert not button.icon().isNull()
+    assert not button.isEnabled()
+
+    window.open_document_in_tab(first)
+    assert not button.isEnabled()
+    saves = []
+    button.clicked.connect(lambda: saves.append(True))
+    button.click()
+    assert not saves
+    window._notes_text.setPlainText("Still editing")
+    assert button.isEnabled()
+    window.open_document_in_tab(second)
+    assert not button.isEnabled()
+    window._notes_text.setPlainText("Save this note")
+    button.click()
+    assert not button.isEnabled()
+    assert len(saves) == 1
+    button.click()
+    assert len(saves) == 1
+    assert first.read_bytes() == original
+
+    window._close_current_tab()
+    assert window._document.source_path == first
+    assert window._notes_text.toPlainText() == "Still editing"
+    assert button.isEnabled()
+    button.click()
+    window.open_document_in_tab(second)
+    assert window._notes_text.toPlainText() == "Save this note"
+    assert not button.isEnabled()
+    window.close()
+
+
 def test_save_disables_save_action_after_success(tmp_path: Path) -> None:
     _app()
     source_path = tmp_path / "save.pdf"
@@ -4581,13 +4785,17 @@ def test_reopen_after_tab_and_window_close(tmp_path: Path) -> None:
     window._thread_pool = _NoOpThreadPool()
     window.show()
     window.open_document_in_tab(first)
+    window._apply_zoom(1.5)
     window._handle_page_selected(2)
     window._document_tabs.tabCloseRequested.emit(0)
     window.open_document_in_tab(other)
     assert window._page_selector.value() == 1
+    assert window._document.state.zoom == 1.0
+    window._apply_zoom(1.25)
     window._handle_page_selected(3)
     window.open_document_in_tab(first)
     app.processEvents()
+    assert window._document.state.zoom == 1.5
     assert window._page_selector.value() == 2
     assert window._visible_page_index() == 1
     assert not window._document.can_go_back_history()
@@ -4597,15 +4805,41 @@ def test_reopen_after_tab_and_window_close(tmp_path: Path) -> None:
     reopened = MainWindow(initial_path=other)
     reopened.show()
     app.processEvents()
+    assert reopened._document.state.zoom == 1.25
     assert reopened._page_selector.value() == 3
     assert reopened._visible_page_index() == 2
     reopened.open_document_in_tab(first)
+    assert reopened._document.state.zoom == 1.5
     assert reopened._page_selector.value() == 2
     reopened._handle_page_selected(1)
     assert reopened.close()
     final = MainWindow(initial_path=first)
     assert final._page_selector.value() == 1
+    assert final._document.state.zoom == 1.5
+    final._zoom_to_actual_size()
+    final._close_current_tab()
+    final.open_document_in_tab(first)
+    assert final._document.state.zoom == 1.0
     final.close()
+
+
+def test_invalid_zoom_keeps_saved_page(tmp_path: Path) -> None:
+    """Ignore an invalid zoom without losing the last page."""
+    _app()
+    path = tmp_path / "book.pdf"
+    _create_sample_pdf(path)
+    window = MainWindow()
+    window._thread_pool = _NoOpThreadPool()
+    window.open_document_in_tab(path)
+    window._apply_zoom(1.5)
+    window._handle_page_selected(2)
+    window._close_current_tab()
+    (zoom_path,) = (tmp_path / "reading-positions").glob("*.zoom")
+    zoom_path.write_text("nan", encoding="utf-8")
+    window.open_document_in_tab(path)
+    assert window._document.state.zoom == 1.0
+    assert window._page_selector.value() == 2
+    window.close()
 
 
 def test_saved_page_clamps_to_shorter_pdf(tmp_path: Path) -> None:
@@ -5985,9 +6219,12 @@ def test_region_landing_during_a_zoom_gesture_keeps_its_own_zoom(
     assert window._document.state.zoom == 1.5
     assert page_label._sharp_zoom == 1.0
     assert page_label._page_zoom == 1.5
+    # The window does not know the page image's exact size, so a request
+    # may reach one pixel past the page; the engine cuts it to the page,
+    # which is 1500 x 2500 pixels at the zoom the region was rendered for.
     assert page_label.sharp_region().toRect() == QRect(
         *region_task._request.region,
-    )
+    ).intersected(QRect(0, 0, 1500, 2500))
     assert not window._sharp_regions[0].contains(
         QRect(*region_task._request.region),
     )

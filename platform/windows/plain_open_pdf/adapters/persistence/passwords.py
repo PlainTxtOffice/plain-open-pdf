@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-from contextlib import suppress
 from typing import TYPE_CHECKING
 
 from plain_open_pdf.adapters.persistence.protected_data import (
@@ -55,9 +54,8 @@ class DocumentPasswordStore:
     def forget_all(self) -> int:
         """Remove every remembered password and return how many there were."""
         count = len(self._passwords)
+        self._path.unlink(missing_ok=True)
         self._passwords.clear()
-        with suppress(OSError):
-            self._path.unlink(missing_ok=True)
         return count
 
     def move(self, *, source_path: Path, target_path: Path) -> None:

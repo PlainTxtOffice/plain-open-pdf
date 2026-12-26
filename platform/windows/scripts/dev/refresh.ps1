@@ -2,20 +2,19 @@
 # One local command for the owner's guarded PC. Never build outside the queue.
 [CmdletBinding()]
 param(
-    [string]$AdvisorRoot = (Join-Path $PSScriptRoot '../../../../../../../_tools/agent-workflow/scripts/coordination'),
-    [string]$Queue = (Join-Path $AdvisorRoot '../computer_reservations.py')
+    [string]$AdvisorRoot = (Join-Path $PSScriptRoot '../../../../../../../_tools/agent-workflow/queue'),
+    [string]$Queue = (Join-Path $AdvisorRoot 'scripts/computer_reservations.py')
 )
 
 $ErrorActionPreference = 'Stop'
-$guard = Join-Path (Get-Item -LiteralPath $Queue).DirectoryName 'guard_build.py'
-$advisor = (Resolve-Path -LiteralPath (Join-Path $AdvisorRoot 'advisor/plan_jobs.py')).Path
+$guard = Join-Path (Get-Item -LiteralPath $Queue).Directory.Parent.Parent.FullName 'coding/build_guard/guard_build.py'
 $queueScript = (Resolve-Path -LiteralPath $Queue).Path
 if (Get-Process -Name 'plain-open-pdf-dev' -ErrorAction SilentlyContinue) {
     throw 'Close PlainOpenPDF Dev first. The Store edition can stay open.'
 }
 Push-Location (Join-Path $PSScriptRoot '../..')
 try {
-    $advice = python -I -B $advisor nuitka
+    $advice = python -I -B $queueScript plan nuitka
     if ($LASTEXITCODE -ne 0) { throw 'Could not get scheduling advice for the Dev build.' }
     $request = ($advice | ConvertFrom-Json).requests[0]
     Write-Host "Nuitka scheduling advice: $($request.decision). $($request.detail)"

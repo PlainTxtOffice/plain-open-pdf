@@ -533,6 +533,44 @@ def test_save_writes_changes_back_to_opened_file(tmp_path: Path) -> None:
     assert open_pdf(pdf_path).pages[0].rotation == 90
 
 
+def test_export_saved_notes_without_changing_pdf(tmp_path: Path) -> None:
+    """Export existing notes as UTF-8 without marking the PDF as edited."""
+    source = tmp_path / "saved.pdf"
+    create_sample_pdf(source)
+    reader = PdfDocument()
+    reader.open_document(source)
+    reader.update_notes("First line\nRésumé")
+    reader.save()
+    reader.close_document()
+    original = source.read_bytes()
+    reader.open_document(source)
+    target = reader.export_notes(tmp_path / "summary")
+    assert target == tmp_path / "summary.txt"
+    assert target.read_bytes() == "First line\nRésumé".encode()
+    assert not reader.is_dirty()
+    assert reader.source_path == source
+    assert source.read_bytes() == original
+    reader.close_document()
+
+
+def test_export_notes_respects_chosen_name(tmp_path: Path) -> None:
+    """Only replace a text file explicitly selected in the save dialog."""
+    source = tmp_path / "sample.pdf"
+    create_sample_pdf(source)
+    reader = PdfDocument()
+    reader.open_document(source)
+    reader.update_notes("My changes")
+    target = tmp_path / "summary.txt"
+    target.write_text("Original", encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        reader.export_notes(tmp_path / "summary")
+    assert target.read_text(encoding="utf-8") == "Original"
+    reader.export_notes(target)
+    assert target.read_text(encoding="utf-8") == "My changes"
+    assert reader.is_dirty()
+    reader.close_document()
+
+
 def test_document_notes_are_embedded_and_persist_after_save(
     tmp_path: Path,
 ) -> None:

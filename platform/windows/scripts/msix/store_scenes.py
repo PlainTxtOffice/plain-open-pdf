@@ -1,33 +1,30 @@
-"""Capture PlainOpenPDF's real main window for the Microsoft Store.
+# ruff: noqa: INP001, SLF001 - a standalone script that drives the window
+"""Scenes for PlainOpenPDF's Microsoft Store screenshots.
 
-Run through scripts/msix/make_store_images.ps1, which sets the Qt platform,
-the scale factor and the font resolution. Arguments: output folder, scene
-name or `all`, and theme (`light` or `dark`).
+Run by agent-workflow's `store_capture.py` through
+scripts/msix/make_store_images.ps1. That script sets the Qt platform, scale
+and color scheme, makes the temporary folder, shows the window off screen
+and saves one `<scene>-<theme>.png` per scene. This file supplies what only
+the app knows: its sample PDFs, where its settings go, and each scene.
 
-- Each capture is saved as `<scene>-<theme>.png` and shows the window
-  without its title bar.
-- Uses the `windows` Qt platform with a window that is never put on screen.
-  The offscreen platform has no Windows 11 style and no dark color scheme,
-  and its fonts make Qt write tabs in place of spaces into a PDF's text.
 - The sample PDFs come from the HTML files in `store_samples/`. They and the
-  app's settings are written to a temporary folder.
+  app's settings, remembered passwords, reading positions and OCR cache are
+  written to the temporary folder, never to the owner's data.
+- The window is always 1280x800: `make_window` shows it before it opens the
+  report, so the capture script's `--size` option has no effect here.
 """
-
-# ruff: noqa: INP001, SLF001
 
 from __future__ import annotations
 
-import argparse
 import html
+import json
+import os
 import re
-import sys
-import tempfile
+import shutil
 from pathlib import Path
-from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QMarginsF, QRectF, QSize, QSizeF, Qt, QThreadPool
+from PySide6.QtCore import QMarginsF, QRectF, QSizeF, Qt
 from PySide6.QtGui import (
-    QGuiApplication,
     QImage,
     QPageSize,
     QPainter,
@@ -35,7 +32,7 @@ from PySide6.QtGui import (
     QTextDocument,
 )
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from store_capture import SceneUnavailable, settle, show_offscreen
 
 import plain_open_pdf.gui.views.root_window.window as window_module
 import plain_open_pdf_engine
@@ -43,8 +40,8 @@ from plain_open_pdf.adapters.ocr.engine import create_engine_ocr_backend
 from plain_open_pdf.gui.app import MainWindow
 from plain_open_pdf.gui.views.rendering.page_surface import PageSurfaceLabel
 
-if TYPE_CHECKING:
-    from collections.abc import Callable
+APP_NAME = "PlainOpenPDF"
+WINDOW_SIZE = (1280, 800)
 
 _SAMPLES = Path(__file__).parent / "store_samples"
 _REPORT = "Annual Report 2026.pdf"
@@ -55,7 +52,6 @@ _SCAN = "Scanned Handbook.pdf"
 #: A scan's resolution in dots per inch, and how far its page is turned.
 _SCAN_DPI = 300
 _SCAN_TURN_DEGREES = 0.6
-_WINDOW_SIZE = QSize(1280, 800)
 #: A4 in points. The samples give their lengths in px, so one px is a point.
 _PAGE_SIZE = QSizeF(595, 842)
 _PAGE_MARGIN = 62
@@ -73,11 +69,69 @@ Annual meeting: last Sunday of January, in the garden shed.
 """
 
 
-class _SceneUnavailableError(Exception):
-    """The app could not show what a scene is meant to capture."""
+def prepare(folder: Path) -> None:
+    """Point the app's saved data at `folder` and write the sample PDFs.
+
+    - Reading positions and zoom are kept beside the settings file, so
+      they go to `folder` with it.
+    """
+    window_module._PANE_SETTINGS_PATH = folder / "ui-state.json"
+    window_module._DOCUMENT_PASSWORDS_PATH = folder / "passwords.json"
+    window_module._OCR_CACHE_DIRECTORY = folder / "ocr-cache"
+    _write_documents(folder)
 
 
-def write_documents(folder: Path) -> None:
+def before_scene(folder: Path) -> None:
+    """Give the next window fresh settings in the theme being captured.
+
+    - A window must not restore the panes, the page or the zoom of the
+      scene before it.
+    - The app's own Appearance setting decides its colors. Left at System
+      it would follow this PC's Windows, not the theme asked for.
+    """
+    shutil.rmtree(folder / "reading-positions", ignore_errors=True)
+    settings = {"appearance": os.environ["STORE_CAPTURE_THEME"]}
+    window_module._PANE_SETTINGS_PATH.write_text(
+        json.dumps(settings),
+        encoding="utf-8",
+    )
+
+
+def make_window(folder: Path) -> MainWindow:
+    """Show a new main window with the sample report open.
+
+    - Hides the extracted-text and notes panes, as their View menu
+      entries do, so the pages get the room.
+    """
+    window = MainWindow()
+    show_offscreen(window, WINDOW_SIZE)
+    window._text_pane_action.setChecked(False)
+    window._notes_pane_action.setChecked(False)
+    window._open_path_in_tab(folder / _REPORT)
+    settle(window)
+    return window
+
+
+def idle(window: MainWindow) -> bool:
+    """Return whether pages and thumbnails have finished rendering."""
+    return not (
+        window._pending_page_indexes
+        or window._pending_page_regions
+        or window._pending_base_pages
+        or window._thumbnail_pending_pages
+    )
+
+
+def close(window: MainWindow) -> None:
+    """Close a window and its PDFs without saving their changes."""
+    window._release_background_render_handles()
+    for session in window._tab_sessions:
+        session.document.close_document()
+    window.hide()
+    window.deleteLater()
+
+
+def _write_documents(folder: Path) -> None:
     """Write each HTML sample as an A4 PDF with bookmarks for its headings."""
     style_sheet = (_SAMPLES / "style.css").read_text(encoding="utf-8")
     for source in sorted(_SAMPLES.glob("*.html")):
@@ -118,53 +172,11 @@ def _add_bookmarks(path: Path, markup: str) -> None:
     path.write_bytes(pdf.save())
 
 
-def _settle(window: MainWindow) -> None:
-    """Process events until pages and thumbnails have finished rendering."""
-    for _ in range(100):
-        QTest.qWait(100)
-        QThreadPool.globalInstance().waitForDone()
-        QTest.qWait(100)
-        if not (
-            window._pending_page_indexes
-            or window._pending_page_regions
-            or window._pending_base_pages
-            or window._thumbnail_pending_pages
-        ):
-            break
-    QTest.qWait(400)
-
-
-def _open_report(documents: Path) -> MainWindow:
-    """Show a new main window with the sample report open.
-
-    - Hides the extracted-text and notes panes, as their View menu
-      entries do, so the pages get the room.
-    """
-    window = MainWindow()
-    window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
-    window.resize(_WINDOW_SIZE)
-    window.show()
-    window._text_pane_action.setChecked(False)
-    window._notes_pane_action.setChecked(False)
-    window._open_path_in_tab(documents / _REPORT)
-    _settle(window)
-    return window
-
-
-def _close(window: MainWindow) -> None:
-    """Close a window and its PDFs without saving their changes."""
-    window._release_background_render_handles()
-    for session in window._tab_sessions:
-        session.document.close_document()
-    window.hide()
-    window.deleteLater()
-
-
 def _show_page(window: MainWindow, page_number: int, offset: int = 0) -> None:
     """Fit the pages to the view's width and scroll to the top of one."""
-    _settle(window)  # Pane changes must reach the layout first.
+    settle(window)  # Pane changes must reach the layout first.
     window._fit_width_action.trigger()
-    _settle(window)
+    settle(window)
     _scroll_to_page(window, page_number, offset)
 
 
@@ -182,7 +194,7 @@ def _scroll_to_page(
     margin = window._document_layout.contentsMargins().top()
     top = _page_surface(window, page_number).y() - margin
     window._document_scroll_area.verticalScrollBar().setValue(top + offset)
-    _settle(window)
+    settle(window)
 
 
 def _page_surface(window: MainWindow, page_number: int) -> PageSurfaceLabel:
@@ -213,43 +225,48 @@ def _select_region(
     )
 
 
-def _reading(window: MainWindow) -> None:
+def _report_path(window: MainWindow) -> Path:
+    """Return where the open sample report is; the other samples sit by it."""
+    path = window._document.source_path
+    if path is None:
+        msg = "The report is not open."
+        raise ValueError(msg)
+    return path
+
+
+def reading(window: MainWindow) -> None:
     """Show the report's first page with bookmarks and thumbnails."""
     _show_page(window, 1)
 
 
-def _search(window: MainWindow) -> None:
+def search(window: MainWindow) -> None:
     """Search the report for a word from the page that uses it most.
 
-    Raises _SceneUnavailableError when Find shows no search bar or the
-    search finds nothing.
+    Unavailable when Find shows no search bar or the search finds nothing.
     """
     _show_page(window, 4)
     window._find_action.trigger()
     window._search_input.setText("compost")
     # The search starts once typing has paused.
     QTest.qWait(2 * window._search_debounce_timer.interval())
-    _settle(window)
+    settle(window)
     if window._search_bar.isHidden() or not window._search.matches:
         msg = "the search bar did not appear after Find"
-        raise _SceneUnavailableError(msg)
+        raise SceneUnavailable(msg)
     # Showing the matches redraws the pages from the top of the document.
     _scroll_to_page(window, 4)
 
 
-def _tabs(window: MainWindow) -> None:
+def tabs(window: MainWindow) -> None:
     """Open two more documents in tabs and return to the report."""
-    report_path = window._document.source_path
-    if report_path is None:
-        msg = "The report is not open."
-        raise ValueError(msg)
+    report_path = _report_path(window)
     for name in _OTHER_DOCUMENTS:
         window._open_path_in_tab(report_path.with_name(name))
     window._document_tabs.setCurrentIndex(0)
     _show_page(window, 3)
 
 
-def _redact(window: MainWindow) -> None:
+def redact(window: MainWindow) -> None:
     """Remove one figure in Edit PDF mode and select a row to remove next.
 
     - Scrolls after the removal: it leaves the page selector on another
@@ -261,25 +278,29 @@ def _redact(window: MainWindow) -> None:
     window._edit_pdf_action.trigger()
     _select_region(window, 7, "$1,170", "$1,170")
     window._remove_selected_text_action.trigger()
-    _settle(window)
+    settle(window)
     _scroll_to_page(window, 7)
     window._edit_pdf_action.trigger()
     _select_region(window, 7, "Neighborhood", "$2,500")
 
 
-def _pages(window: MainWindow) -> None:
+def pages(window: MainWindow) -> None:
     """Rotate one page from a wide thumbnails pane and select the one before.
 
+    - Moves the thumbnails pane to the left side, as dragging its header
+      there does, and widens it, as dragging its divider does.
     - Rotates with the handler of the thumbnail menu's Rotate Right entry.
     - Uses Single Page View: in the continuous view a rotated page widens
       the scrolled area, and Fit Width then leaves the other pages off
       center.
     """
     window._bookmarks_pane_action.setChecked(False)
-    window._thumbnails_left_side_action.trigger()
+    pane = window._panes.thumbnails
+    window.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, pane)
     window._single_page_view_action.setChecked(True)
-    window._main_splitter.setSizes([_WIDE_THUMBNAILS, _WINDOW_SIZE.width(), 0])
-    _settle(window)
+    settle(window)
+    window.resizeDocks([pane], [_WIDE_THUMBNAILS], Qt.Orientation.Horizontal)
+    settle(window)
     window._rotate_thumbnail_page(2)
     thumbnails = window._thumbnail_list
     thumbnails.setCurrentRow(1)
@@ -335,18 +356,14 @@ def _write_scan(path: Path) -> None:
     del writer  # Finishes the file before the engine opens it.
 
 
-def _ocr(window: MainWindow) -> None:
+def ocr(window: MainWindow) -> None:
     """Recognize the text of a scanned page and show it in the text pane.
 
     - The scan opens in a second tab with the app's own OCR engine, as
       `Recognize Text on This Page` uses it.
     - Unavailable when the engine returns no text.
     """
-    report_path = window._document.source_path
-    if report_path is None:
-        msg = "The report is not open."
-        raise ValueError(msg)
-    scan_path = report_path.with_name(_SCAN)
+    scan_path = _report_path(window).with_name(_SCAN)
     _write_scan(scan_path)
     window._ocr_backend = create_engine_ocr_backend()
     window._open_path_in_tab(scan_path)
@@ -357,78 +374,26 @@ def _ocr(window: MainWindow) -> None:
         QTest.qWait(100)
         if not window._ocr.active:
             break
-    _settle(window)
+    settle(window)
     if not window._document.ocr_results():
         msg = "text recognition returned no text"
-        raise _SceneUnavailableError(msg)
+        raise SceneUnavailable(msg)
     _show_page(window, 1)
 
 
-def _notes(window: MainWindow) -> None:
+def notes(window: MainWindow) -> None:
     """Type plain-text notes into the notes pane."""
     window._notes_pane_action.setChecked(True)
     _show_page(window, 8)
     window._notes_text.setPlainText(_NOTES)
 
 
-_SCENES: dict[str, Callable[[MainWindow], None]] = {
-    "reading": _reading,
-    "search": _search,
-    "tabs": _tabs,
-    "redact": _redact,
-    "pages": _pages,
-    "notes": _notes,
-    "ocr": _ocr,
+SCENES = {
+    "reading": reading,
+    "search": search,
+    "tabs": tabs,
+    "redact": redact,
+    "pages": pages,
+    "notes": notes,
+    "ocr": ocr,
 }
-
-
-def capture_scenes(output: Path, scenes: list[str], theme: str) -> None:
-    """Save one capture of the main window for each scene.
-
-    - Points the app's settings, remembered passwords and OCR cache at a
-      temporary folder before the first window is made.
-    - Skips a scene the app cannot show, and says so.
-    """
-    app = QApplication([])
-    app.setApplicationName("PlainOpenPDF")
-    QGuiApplication.styleHints().setColorScheme(
-        Qt.ColorScheme.Dark if theme == "dark" else Qt.ColorScheme.Light,
-    )
-    with tempfile.TemporaryDirectory() as temporary_folder:
-        folder = Path(temporary_folder)
-        window_module._PANE_SETTINGS_PATH = folder / "ui-state.json"
-        window_module._DOCUMENT_PASSWORDS_PATH = folder / "passwords.json"
-        window_module._OCR_CACHE_DIRECTORY = folder / "ocr-cache"
-        write_documents(folder)
-        for scene in scenes:
-            # A window must not restore the panes of the scene before it.
-            window_module._PANE_SETTINGS_PATH.unlink(missing_ok=True)
-            window = _open_report(folder)
-            try:
-                _SCENES[scene](window)
-                _settle(window)
-                pixmap = window.grab()
-            except _SceneUnavailableError as error:
-                print(f"skipped {scene}: {error}", file=sys.stderr)  # noqa: T201
-                continue
-            finally:
-                _close(window)
-            path = output / f"{scene}-{theme}.png"
-            pixmap.save(str(path))
-            print(f"saved {path} {pixmap.width()}x{pixmap.height()}")  # noqa: T201
-
-
-def main() -> None:
-    """Capture the scenes named on the command line."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("scene", choices=[*_SCENES, "all"])
-    parser.add_argument("theme", choices=["light", "dark"])
-    arguments = parser.parse_args()
-    arguments.output.mkdir(parents=True, exist_ok=True)
-    scenes = list(_SCENES) if arguments.scene == "all" else [arguments.scene]
-    capture_scenes(arguments.output, scenes, arguments.theme)
-
-
-if __name__ == "__main__":
-    main()

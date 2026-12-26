@@ -27,7 +27,10 @@ function Get-DevRevision {
 }
 
 $revision = Get-DevRevision
-$stamp = "$revision | $([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm')) UTC"
+# Show a short, stable number for this revision. Keep the full stamp for verification.
+$buildNumber = git -C $project rev-list --count $revision
+if ($LASTEXITCODE -ne 0 -or $buildNumber -notmatch '^[1-9][0-9]*$') { throw 'Cannot determine the Dev build number.' }
+$stamp = "$revision | $([DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm')) UTC | $buildNumber"
 & (Join-Path $PSScriptRoot 'standalone.ps1') @PSBoundParameters -DevBuild $stamp
 if ($LASTEXITCODE -ne 0) { throw 'Dev compilation failed.' }
 if ($revision -ne (Get-DevRevision)) { throw 'Source changed during compilation. Rebuild before installing.' }

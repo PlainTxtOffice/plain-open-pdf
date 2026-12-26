@@ -157,26 +157,6 @@ def feedback_mailto(app_name: str, kind: FeedbackKind, summary: str) -> str:
     return f"mailto:{FEEDBACK_ADDRESS}?subject={subject}&body={body}"
 
 
-def app_version(distribution: str) -> str:
-    """Return the installed version of ``distribution``.
-
-    - Fall back to the product version of the packaged executable, which the
-      Nuitka build sets from ``pyproject.toml``, when package metadata is not
-      bundled.
-    - Return ``unknown`` when neither source is available.
-    """
-    try:
-        return metadata.version(distribution)
-    except metadata.PackageNotFoundError:
-        pass
-    if "__compiled__" in globals():
-        for candidate in (sys.argv[0], sys.executable):
-            version = executable_version(Path(candidate))
-            if version:
-                return version
-    return "unknown"
-
-
 class _FixedFileInfo(ctypes.Structure):
     """Mirror the Win32 ``VS_FIXEDFILEINFO`` structure."""
 
@@ -190,13 +170,8 @@ class _FixedFileInfo(ctypes.Structure):
     )
 
 
-def executable_version(path: Path) -> str | None:
-    """Return the product version stored in a Windows executable.
-
-    - Drop a trailing zero fourth part, so ``1.0.0.0`` reads ``1.0.0``.
-    - Return None off Windows, for missing files, and for files without
-      version information.
-    """
+def _file_info(path: Path) -> _FixedFileInfo | None:
+    """Read a copy of the executable's version fields on Windows."""
     if sys.platform != "win32" or not path.is_file():
         return None
     version_dll = ctypes.WinDLL("version")
@@ -212,7 +187,14 @@ def executable_version(path: Path) -> str | None:
         data, "\\", ctypes.byref(pointer), ctypes.byref(length)
     ):
         return None
-    info = ctypes.cast(pointer, ctypes.POINTER(_FixedFileInfo)).contents
+    needed = ctypes.sizeof(_FixedFileInfo)
+    if not pointer.value or length.value < needed:
+        return None
+    return _FixedFileInfo.from_buffer_copy(ctypes.string_at(pointer, needed))
+
+
+def _product_version(info: _FixedFileInfo) -> str:
+    """Omit the trailing zero in a Windows product version like 1.6.0.0."""
     parts = [
         info.product_version_ms >> _WORD_BITS,
         info.product_version_ms & _WORD_MASK,
@@ -222,6 +204,29 @@ def executable_version(path: Path) -> str | None:
     if parts[-1] == 0:
         parts.pop()
     return ".".join(str(part) for part in parts)
+
+
+def version_and_build(distribution: str) -> tuple[str, str | None]:
+    """Read the packaged product version and optional file build number.
+
+    - Prefer the running executable over stale Python package metadata.
+    - Source runs have no executable build number.
+    """
+    if "__compiled__" in globals():
+        for candidate in (sys.executable, sys.argv[0]):
+            info = _file_info(Path(candidate))
+            if info is not None:
+                number = info.file_version_ls & _WORD_MASK
+                return _product_version(info), str(number) if number else None
+    try:
+        return metadata.version(distribution), None
+    except metadata.PackageNotFoundError:
+        return "unknown", None
+
+
+def app_version(distribution: str) -> str:
+    """Return the app version for the feedback draft."""
+    return version_and_build(distribution)[0]
 
 
 def open_feedback_email(

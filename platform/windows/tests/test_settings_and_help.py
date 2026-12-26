@@ -21,10 +21,12 @@ from PySide6.QtGui import (
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QDialogButtonBox,
     QHeaderView,
     QLabel,
     QMenu,
+    QMessageBox,
     QPushButton,
     QRadioButton,
 )
@@ -267,6 +269,53 @@ def test_file_menu_opens_settings(window, monkeypatch):
     assert len(shown) == 1
 
 
+def test_password_setting_follows_saved_choice(
+    window, monkeypatch, settings_path
+):
+    """Show the saved choice and persist changes made in Settings."""
+    dialogs = []
+    monkeypatch.setattr(
+        settings_dialog.SettingsDialog, "exec", lambda dlg: dialogs.append(dlg)
+    )
+    window._settings_action.trigger()
+    choice = dialogs[-1].findChild(QCheckBox, "settingsRememberPasswords")
+    assert not choice.isChecked()
+    choice.click()
+    saved = json.loads(settings_path.read_text(encoding="utf-8"))
+    assert saved["remember_passwords"]
+
+    reopened = MainWindow()
+    reopened._settings_action.trigger()
+    choice = dialogs[-1].findChild(QCheckBox, "settingsRememberPasswords")
+    assert choice.isChecked()
+    choice.click()
+    saved = json.loads(settings_path.read_text(encoding="utf-8"))
+    assert not saved["remember_passwords"]
+    reopened.close()
+
+
+def test_password_removal_failure_shows_no_success(
+    window, monkeypatch, settings_path
+):
+    """Show an error if Windows refuses to delete the saved-password file."""
+    # A directory at the test file path makes unlink fail even as admin.
+    settings_path.with_name("passwords.json").mkdir(parents=True)
+    dialogs = []
+    monkeypatch.setattr(
+        settings_dialog.SettingsDialog, "exec", lambda dlg: dialogs.append(dlg)
+    )
+    monkeypatch.setattr(
+        QMessageBox,
+        "question",
+        staticmethod(lambda *_args: QMessageBox.StandardButton.Yes),
+    )
+    window._settings_action.trigger()
+    dialog = dialogs[0]
+    dialog.findChild(QPushButton, "settingsForgetPasswordsButton").click()
+    assert "Couldn't remove saved passwords." in dialog.error_label.text()
+    assert dialog.findChild(QLabel, "settingsPasswordStatus").isHidden()
+
+
 def test_feedback_is_reached_from_home_settings_and_about(
     window, feedback_parents
 ):
@@ -296,7 +345,11 @@ def test_settings_ends_with_send_feedback_then_about(monkeypatch):
         for button in dialog.findChildren(QPushButton)
         if button.objectName().startswith("settings")
     ]
-    assert rows == ["settingsFeedbackButton", "settingsAboutButton"]
+    assert rows == [
+        "settingsForgetPasswordsButton",
+        "settingsFeedbackButton",
+        "settingsAboutButton",
+    ]
 
     dialog.findChild(QPushButton, "settingsAboutButton").click()
 
@@ -329,6 +382,32 @@ def test_home_screen_button_fits_and_pages_scroll(window, tmp_path, size):
     vertical_bar = window._document_scroll_area.verticalScrollBar()
     assert vertical_bar.maximum() > 0
     assert vertical_bar.value() == 0
+
+
+@pytest.mark.parametrize("number", [0, 867, 65535])
+def test_release_about_uses_file_build_and_product_version(monkeypatch, number):
+    """Keep the Git count in About and the three-part version in feedback."""
+    info = feedback._FixedFileInfo(
+        product_version_ms=(1 << 16) | 6,
+        product_version_ls=2 << 16,
+        file_version_ls=(2 << 16) | number,
+    )
+    monkeypatch.setattr(feedback, "__compiled__", True, raising=False)
+    monkeypatch.setattr(feedback, "_file_info", lambda _path: info)
+    dialog = about.AboutDialog()
+    expected = "Version 1.6.2"
+    if number:
+        expected += f"\nBuild {number}"
+    assert dialog.findChild(QLabel, "aboutVersion").text() == expected
+    assert dialog.windowTitle() == "About PlainOpenPDF"
+    assert feedback.app_version(about.DISTRIBUTION) == "1.6.2"
+
+
+def test_missing_release_metadata_keeps_the_version_fallback(monkeypatch):
+    monkeypatch.setattr(feedback, "__compiled__", True, raising=False)
+    monkeypatch.setattr(feedback, "_file_info", lambda _path: None)
+    assert about.version_text() == f"Version {metadata.version(about.DISTRIBUTION)}"
+    assert feedback.version_and_build("no-such-distribution") == ("unknown", None)
 
 
 def test_about_shows_the_version_and_links_in_order(monkeypatch):

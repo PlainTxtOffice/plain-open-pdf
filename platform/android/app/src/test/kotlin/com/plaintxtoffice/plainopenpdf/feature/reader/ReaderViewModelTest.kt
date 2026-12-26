@@ -516,7 +516,7 @@ class ReaderViewModelTest {
     fun offersTheNotesForExportOnlyWhenThereAreSome() = runTest {
         val viewModel = opened()
         assertTrue(viewModel.state.value.canExportNotes)
-        assertEquals("report notes.txt", viewModel.state.value.notesExportName)
+        assertEquals("report_notes.txt", viewModel.state.value.notesExportName)
 
         // Notes that are only blank space are nothing to export.
         viewModel.editNotes(" \n\t")
@@ -533,9 +533,9 @@ class ReaderViewModelTest {
 
     @Test
     fun namesTheExportedNotesAfterThePdf() {
-        assertEquals("Annual Report notes.txt", notesFileName("Annual Report.pdf"))
-        assertEquals("SCAN notes.txt", notesFileName("SCAN.PDF"))
-        assertEquals("draft.v2 notes.txt", notesFileName("draft.v2"))
+        assertEquals("Annual Report_notes.txt", notesFileName("Annual Report.pdf"))
+        assertEquals("SCAN_notes.txt", notesFileName("SCAN.PDF"))
+        assertEquals("draft.v2_notes.txt", notesFileName("draft.v2"))
         assertEquals("notes.txt", notesFileName(".pdf"))
         assertEquals("notes.txt", notesFileName(""))
     }

@@ -5,8 +5,6 @@ from __future__ import annotations
 from PySide6.QtCore import QEvent, QLineF, QRectF, Qt
 from PySide6.QtGui import QIcon, QPainter, QPalette, QPen, QPixmap
 from PySide6.QtWidgets import (
-    QHBoxLayout,
-    QLabel,
     QToolButton,
     QTreeWidget,
     QVBoxLayout,
@@ -44,26 +42,18 @@ class BookmarkPane(QWidget):
     """Keep the outline and its controls together when moving the pane."""
 
     def __init__(self) -> None:
-        """Build the header above the scrollable tree."""
+        """Build the scrollable tree and its controls for the dock title."""
         super().__init__()
         self.expand_button = _outline_button("Expand All")
         self.collapse_button = _outline_button("Collapse All")
         self._update_icons()
         self.tree = QTreeWidget()
         self.tree.setHeaderHidden(True)
+        self.tree.setIndentation(12)
         self.set_nested(nested=False)
 
-        header = QHBoxLayout()
-        header.setContentsMargins(6, 0, 0, 0)
-        header.setSpacing(4)
-        header.addWidget(QLabel("Bookmarks"))
-        header.addStretch()
-        header.addWidget(self.expand_button)
-        header.addWidget(self.collapse_button)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(4)
-        layout.addLayout(header)
         layout.addWidget(self.tree)
 
     def set_nested(self, *, nested: bool) -> None:

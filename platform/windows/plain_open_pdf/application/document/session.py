@@ -52,6 +52,7 @@ from plain_open_pdf.adapters.document.engine.rendering import (
     render_thumbnail,
 )
 from plain_open_pdf.adapters.document.file_identity import references_same_file
+from plain_open_pdf.adapters.document.notes_export import write_notes_text
 from plain_open_pdf.application.document.notes import DocumentNotes
 from plain_open_pdf.application.document.redaction import redact_rectangles
 from plain_open_pdf.application.document.text.ocr import recognize_page
@@ -172,6 +173,7 @@ class PdfDocument:
         *,
         password: str | None,
         initial_page_index: int = 0,
+        initial_zoom: float = 1.0,
     ) -> None:
         """Open a PDF using an optional password and reset navigation state."""
         self.close_document()
@@ -189,6 +191,7 @@ class PdfDocument:
         self.state.reset(page_count=self._document.page_count)
         if self.state.has_pages():
             self.state.set_page(initial_page_index)
+            self.state.set_zoom(initial_zoom)
             self._push_current_page_history()
 
     def close_document(self) -> None:
@@ -485,23 +488,36 @@ class PdfDocument:
         return self._objects_left_out_by_save
 
     def is_dirty(self) -> bool:
-        """Return whether the document has unsaved edits."""
-        return self._is_dirty
+        """Count note changes separately so undo preserves other PDF edits."""
+        return self._is_dirty or not self._notes.is_saved()
 
     def notes_text(self) -> str:
         """Return the plain-text notes embedded in the active PDF."""
         self._require_document()
         return self._notes.text()
 
+    def export_notes(self, path: Path) -> Path:
+        """Copy the current notes, leaving the PDF and its saved state alone.
+
+        Raises:
+            ValueError: The target is not a text file or is the open PDF.
+
+        """
+        text = self.notes_text()
+        target = path if path.suffix else path.with_suffix(".txt")
+        if target.suffix.casefold() != ".txt" or (
+            self._source_path is not None
+            and references_same_file(target, self._source_path)
+        ):
+            message = "Choose a separate .txt file for the notes."
+            raise ValueError(message)
+        write_notes_text(target, text, replace_existing=target == path)
+        return target
+
     def update_notes(self, text: str) -> bool:
         """Replace the embedded plain-text notes when their text changed."""
         self._require_document()
-        if self.notes_text() == text:
-            return False
-
-        self._notes.update(text)
-        self._is_dirty = True
-        return True
+        return self._notes.update(text)
 
     def has_ocr_backend(self) -> bool:
         """Return whether an OCR backend is configured."""
@@ -574,7 +590,7 @@ class PdfDocument:
         return (
             document is not None
             and self._source_path is not None
-            and self._is_dirty
+            and self.is_dirty()
         )
 
     def save(self) -> None:

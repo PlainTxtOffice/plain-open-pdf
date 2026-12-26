@@ -499,7 +499,7 @@ struct NotesAndSavingTests {
     @Test func offersTheNotesForExportOnlyWhenThereAreSome() async {
         let model = await opened()
         #expect(model.canExportNotes)
-        #expect(model.notesExportName == "report notes.txt")
+        #expect(model.notesExportName == "report_notes.txt")
 
         // Notes that are only blank space are nothing to export.
         model.editNotes(" \n\t")
@@ -517,9 +517,9 @@ struct NotesAndSavingTests {
     }
 
     @Test func namesTheExportedNotesAfterThePDF() {
-        #expect(ReaderModel.notesFileName(for: "Annual Report.pdf") == "Annual Report notes.txt")
-        #expect(ReaderModel.notesFileName(for: "SCAN.PDF") == "SCAN notes.txt")
-        #expect(ReaderModel.notesFileName(for: "draft.v2") == "draft.v2 notes.txt")
+        #expect(ReaderModel.notesFileName(for: "Annual Report.pdf") == "Annual Report_notes.txt")
+        #expect(ReaderModel.notesFileName(for: "SCAN.PDF") == "SCAN_notes.txt")
+        #expect(ReaderModel.notesFileName(for: "draft.v2") == "draft.v2_notes.txt")
         #expect(ReaderModel.notesFileName(for: ".pdf") == "notes.txt")
         #expect(ReaderModel.notesFileName(for: "") == "notes.txt")
     }

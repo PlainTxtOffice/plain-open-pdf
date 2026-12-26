@@ -17,6 +17,17 @@ param(
     [int]$ApiLevel = 29
 )
 
+# Use the shared agent-workflow queue once, including for direct terminal runs.
+$queueHook = Join-Path $PSScriptRoot '../../../../../../_tools/agent-workflow/queue/hooks/queue-build.ps1'
+if (Test-Path -LiteralPath $queueHook -PathType Leaf -ErrorAction Stop) {
+    $buildRequest = @{ ScriptPath = $PSCommandPath; Parameters = $PSBoundParameters }
+    & $queueHook $buildRequest
+    if ($buildRequest.ContainsKey('ExitCode')) { exit $buildRequest.ExitCode }
+    if (-not $buildRequest['RunHere']) { throw 'Missing PC build reservation.' }
+} elseif (Get-Command agent-workflow -CommandType Application -ErrorAction SilentlyContinue) {
+    throw 'The agent-workflow build queue is missing. Nothing started.'
+}
+
 $ErrorActionPreference = 'Stop'
 $core = Split-Path -Parent $PSScriptRoot
 $androidRoot = Join-Path (Split-Path -Parent $core) 'android'

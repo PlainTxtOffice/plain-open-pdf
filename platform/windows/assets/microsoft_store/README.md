@@ -18,8 +18,9 @@ frame) under a headline, on the icon's red gradient.
 
 ## How They Are Made
 
-1. `scripts/msix/make_store_images.ps1` runs `store_screenshot.py`, which
-   opens the real main window with sample PDFs built from
+1. `scripts/msix/make_store_images.ps1` runs agent-workflow's shared
+   `store_capture.py` with this app's scenes in `scripts/msix/store_scenes.py`.
+   It opens the real main window with sample PDFs built from
    `scripts/msix/store_samples/` and saves one 3072x1920 capture per scene to
    `captures/`. The captures are not committed; the script remakes them in
    about a minute.
@@ -39,6 +40,6 @@ frame) under a headline, on the icon's red gradient.
 - Sample documents are fictional and contain no personal information.
 - A headline must describe what its capture shows and match the Store
   listing's feature list in `dev-docs/store_listings/microsoft_store.csv`.
-- The search scene is written but skipped: the search bar does not appear in
-  a shown window (see the note in `store_screenshot.py`). Add its frame, parked
-  in the Figma file as `pending-search-light`, once the app is fixed.
+- The search scene was skipped until 2026-12-25 because the search bar did
+  not appear in a shown window; it now captures. Its frame is still parked in
+  the Figma file as `pending-search-light` and is not in the listing.

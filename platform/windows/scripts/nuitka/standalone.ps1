@@ -21,13 +21,15 @@ param(
     [switch]$ShowBackendCommands
 )
 
-# Use the optional local build queue once, including for direct terminal runs.
-$queueHook = Join-Path $HOME '.agents/pc-hooks/queue-build.ps1'
+# Use the shared agent-workflow queue once, including for direct terminal runs.
+$queueHook = Join-Path $PSScriptRoot '../../../../../../../_tools/agent-workflow/queue/hooks/queue-build.ps1'
 if (Test-Path -LiteralPath $queueHook -PathType Leaf -ErrorAction Stop) {
     $buildRequest = @{ ScriptPath = $PSCommandPath; Parameters = $PSBoundParameters }
     & $queueHook $buildRequest
     if ($buildRequest.ContainsKey('ExitCode')) { exit $buildRequest.ExitCode }
     if (-not $buildRequest['RunHere']) { throw 'Missing PC build reservation.' }
+} elseif (Get-Command agent-workflow -CommandType Application -ErrorAction SilentlyContinue) {
+    throw 'The agent-workflow build queue is missing. Nothing started.'
 }
 
 function Resolve-ProjectPath {
@@ -89,14 +91,25 @@ function Get-BuildConfiguration {
     # A test build's report never replaces a distribution build's: without
     # -Sign the report is named -test, with -Sign it carries the version.
     $reportTag = if ($Sign) { $version } else { 'test' }
+    $repository = [IO.Path]::GetFullPath((Join-Path $ProjectRoot '../..'))
+    $fileVersion = $version
+    # Use the same revision count as Dev. A source archive has no Git history.
+    # The product version stays X.Y.Z.0 for the MSIX and installer.
+    if ($Variant -eq 'standalone' -and (Test-Path -LiteralPath (Join-Path $repository '.git'))) {
+        $number = git -C $repository rev-list --count HEAD
+        if ($LASTEXITCODE -ne 0 -or $number -notmatch '^[1-9][0-9]*$' -or [long]$number -gt 65535) {
+            throw 'Cannot determine a valid Windows file build number.'
+        }
+        $fileVersion = "$version.$number"
+    }
     [PSCustomObject]@{
         Python = $pythonPath; Output = Resolve-ProjectPath $ProjectRoot $OutputDirectory
         Filename = $OutputFilename; Variant = $Variant
         Report = Join-Path $ProjectRoot "build/nuitka-$Variant-report-$reportTag.xml"
-        Title = $product.title; Version = $version
+        Title = $product.title; Version = $version; FileVersion = $fileVersion
         Company = $product.'company-name'; Copyright = $product.copyright
         AppDataName = $metadata.tool.'plain-open-pdf'.'app-data-dir'; Icon = $icon; Fonts = $fonts
-        RepositoryRoot = [IO.Path]::GetFullPath((Join-Path $ProjectRoot '../..'))
+        RepositoryRoot = $repository
     }
 }
 
@@ -140,7 +153,7 @@ function Get-NuitkaArguments {
         "--output-filename=$($Configuration.Filename)", "--output-dir=$($Configuration.Output)",
         "--report=$($Configuration.Report)",
         "--windows-icon-from-ico=$($Configuration.Icon)",
-        "--product-name=$($Configuration.Title)", "--file-version=$($Configuration.Version)",
+        "--product-name=$($Configuration.Title)", "--file-version=$($Configuration.FileVersion)",
         # Windows names the app by its file description in Open With and
         # Task Manager, so it carries the title, not the long description.
         "--product-version=$($Configuration.Version)", "--file-description=$($Configuration.Title)",

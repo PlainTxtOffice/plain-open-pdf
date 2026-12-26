@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from plain_open_pdf.gui.views.menus.save_button import SaveButton
+
 if TYPE_CHECKING:
     from PySide6.QtCore import QObject
     from PySide6.QtWidgets import QLineEdit, QSpinBox
@@ -108,6 +110,7 @@ class _ToolbarWindow(Protocol):
 def build_toolbar(window: _ToolbarWindow) -> None:
     """Build the main toolbar and its action groups."""
     toolbar = QToolBar("Main")
+    toolbar.setObjectName("main-toolbar")
     toolbar.setMovable(False)
     window.addToolBar(toolbar)
 
@@ -123,11 +126,13 @@ def build_toolbar(window: _ToolbarWindow) -> None:
     add_zoom_actions(window)
     add_search_actions(window, toolbar)
     add_mouse_mode_indicator(window, toolbar)
+    toolbar.addSeparator()
+    toolbar.addWidget(SaveButton(window._save_action))
     add_rotation_actions(window)
 
 
 def add_file_actions(window: _ToolbarWindow) -> None:
-    """Create the file actions shared by the menu bar."""
+    """Create the file actions shared by the menu and toolbar."""
     action_parent = cast("QObject", window)
 
     window._open_action = QAction("Open", action_parent)

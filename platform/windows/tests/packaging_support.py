@@ -70,6 +70,14 @@ Set-Content -LiteralPath $env:TEST_ENGINE_BUILD -Value $PythonExecutable -Encodi
 Set-Content -LiteralPath $env:TEST_ENGINE_SIGN -Value ([string][bool]$Sign) -Encoding utf8
 '''
 
+# Stands in for agent-workflow's queue/hooks/queue-build.ps1, which a build
+# script asks before it starts: it records which script asked and answers
+# "build here", as the real one does once a build has its turn.
+QUEUE_HOOK = '''param([hashtable]$Request)
+Add-Content -LiteralPath $env:TEST_QUEUE_REQUESTS -Value $Request.ScriptPath -Encoding utf8
+$Request.RunHere = $true
+'''
+
 
 def fake_signing_setup(root, signed_in=True):
     """Stand-ins for the Artifact Signing settings, library and Azure tool."""
@@ -86,9 +94,17 @@ def fake_signing_setup(root, signed_in=True):
 
 def make_project(tmp_path):
     """Copy maintained scripts and minimal real app inputs into a fixture."""
-    project = tmp_path / "repo" / "platform" / "windows"
+    # A build script finds the queue seven folders above itself, so the
+    # fixture is as deep as the real folders: work, plaintxtoffice and
+    # applications above the repository, under short names that keep
+    # Windows paths short. Without the stand-in queue, a computer that has
+    # agent-workflow installed refuses to build from the fixture.
+    project = tmp_path / "w" / "p" / "a" / "repo" / "platform" / "windows"
     scripts = project / "scripts" / "nuitka"
     shutil.copytree(PROJECT / "scripts" / "nuitka", scripts)
+    hook = queue_hook(project)
+    hook.parent.mkdir(parents=True)
+    hook.write_text(QUEUE_HOOK, encoding="utf-8")
     engine = project / "scripts" / "engine"
     engine.mkdir()
     (engine / "build.ps1").write_text(ENGINE_BUILD, encoding="utf-8")
@@ -108,6 +124,20 @@ def make_project(tmp_path):
     return project, shim
 
 
+def queue_hook(project):
+    """Return where the fixture's build scripts look for the queue."""
+    work = project.parents[4]
+    return work / "_tools" / "agent-workflow" / "queue" / "hooks" / "queue-build.ps1"
+
+
+def queue_requests(project):
+    """Return the names of the scripts that asked the stand-in queue."""
+    path = project / "queue-requests.txt"
+    if not path.exists():
+        return []
+    return [Path(line).name for line in path.read_text("utf-8-sig").splitlines()]
+
+
 def run_script(project, shim, name, *args, signed_in=True, **environment):
     """Exercise PowerShell without compiling, signing, or touching user data."""
     env = dict(os.environ)
@@ -118,6 +148,7 @@ def run_script(project, shim, name, *args, signed_in=True, **environment):
         TEST_BUILD_ARGS=str(project / "build-arguments.json"),
         TEST_ENGINE_BUILD=str(project / "engine-build.txt"),
         TEST_ENGINE_SIGN=str(project / "engine-sign.txt"),
+        TEST_QUEUE_REQUESTS=str(project / "queue-requests.txt"),
         # The old SSL.com thumbprint variable must change nothing.
         WINDOWS_CERTIFICATE_SHA1="A" * 40,
         NUITKA_DATA_HIDING_SALT=SALT,

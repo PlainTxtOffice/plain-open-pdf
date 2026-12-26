@@ -5,9 +5,15 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Protocol
 
-from PySide6.QtCore import QPoint, QSignalBlocker, QSize
+from PySide6.QtCore import QPoint, QRect, QSignalBlocker, QSize, Qt, QTimer
 from PySide6.QtGui import QIcon, QPixmap
-from PySide6.QtWidgets import QListWidgetItem, QMenu, QMessageBox, QStyle
+from PySide6.QtWidgets import (
+    QListView,
+    QListWidgetItem,
+    QMenu,
+    QMessageBox,
+    QStyle,
+)
 
 from plain_open_pdf.adapters.document.engine.qt import pixmap_from_render
 from plain_open_pdf.adapters.document.errors import PDF_IO_ERRORS
@@ -18,9 +24,9 @@ from plain_open_pdf.gui.views.rendering.thumbnail_rendering import (
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from PySide6.QtCore import QThreadPool, QTimer
+    from PySide6.QtCore import QThreadPool
     from PySide6.QtGui import QImage
-    from PySide6.QtWidgets import QListWidget, QSlider
+    from PySide6.QtWidgets import QListWidget, QScrollBar, QSlider
 
     from plain_open_pdf.application.document.session import PdfDocument
     from plain_open_pdf.gui.models.window_state import (
@@ -32,12 +38,33 @@ logger = logging.getLogger(__name__)
 
 # Single source of truth for thumbnail sizing: the base on-screen icon box.
 # The cell, pane width, and render resolution are all derived from it so
-# the navigation pane cannot reserve space the thumbnails never use. When
-# the pane is dragged wider, the icon box scales up from this base while
-# keeping its aspect ratio. The slider changes only the space between rows.
+# the navigation pane cannot reserve space the thumbnails never use.
+# Side previews fit the width and bottom previews fit the height. The
+# slider changes only the distance between successive previews.
 _THUMBNAIL_ICON_SIZE = QSize(140, 180)
 # Render at 2x the icon box so thumbnails stay crisp on HiDPI displays.
 _THUMBNAIL_RENDER_SCALE = 2
+
+
+def _along_strip(view: QListView, size: QSize) -> int:
+    """Measure a cell or viewport along the scrolling direction."""
+    if view.flow() == QListView.Flow.LeftToRight:
+        return size.width()
+    return size.height()
+
+
+def _strip_scrollbar(view: QListView) -> QScrollBar:
+    """Track scrolling along the active strip axis."""
+    if view.flow() == QListView.Flow.LeftToRight:
+        return view.horizontalScrollBar()
+    return view.verticalScrollBar()
+
+
+def _show_current_preview(view: QListWidget) -> None:
+    """Wait for the final dock geometry before scrolling to the selection."""
+    current = view.currentItem()
+    if view.isVisible() and current is not None:
+        view.scrollToItem(current)
 
 
 class _ThumbnailNavigationHost(Protocol):
@@ -113,7 +140,10 @@ class _ThumbnailNavigationHost(Protocol):
 
     def _thumbnail_render_max_dimension(self) -> int: ...
 
-    def _update_thumbnail_grid_size(self) -> None: ...
+    def _update_thumbnail_grid_size(
+        self,
+        previous_size: QSize | None = None,
+    ) -> None: ...
 
     def _visible_thumbnail_range(
         self,
@@ -277,14 +307,15 @@ class ThumbnailNavigationMixin:
             return None
 
         # Either viewport edge can fall in a gap where indexAt finds no
-        # item. Use the grid height to avoid loading the whole book.
-        height = self._thumbnail_list.gridSize().height()
-        if height <= 0:
+        # item. Use the cell stride to avoid loading the whole book.
+        view = self._thumbnail_list
+        stride = _along_strip(view, view.gridSize())
+        if stride <= 0:
             return None
-        top = self._thumbnail_list.verticalScrollBar().value()
-        bottom = top + max(self._thumbnail_list.viewport().height() - 1, 0)
-        first_row = top // height
-        last_row = bottom // height
+        start = _strip_scrollbar(view).value()
+        end = start + max(_along_strip(view, view.viewport().size()) - 1, 0)
+        first_row = start // stride
+        last_row = end // stride
 
         preload_margin = 3
         first_row = max(first_row - preload_margin, 0)
@@ -387,37 +418,60 @@ class ThumbnailNavigationMixin:
     def _thumbnail_icon_size() -> QSize:
         return QSize(_THUMBNAIL_ICON_SIZE)
 
+    def _orient_thumbnails(
+        self: _ThumbnailNavigationHost,
+        area: Qt.DockWidgetArea,
+    ) -> None:
+        """Scroll across the bottom or down either side of the document."""
+        view = self._thumbnail_list
+        horizontal = area == Qt.DockWidgetArea.BottomDockWidgetArea
+        if horizontal == (view.flow() == QListView.Flow.LeftToRight):
+            return
+        on = Qt.ScrollBarPolicy.ScrollBarAlwaysOn
+        off = Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        flow = QListView.Flow
+        view.setFlow(flow.LeftToRight if horizontal else flow.TopToBottom)
+        view.setHorizontalScrollBarPolicy(on if horizontal else off)
+        view.setVerticalScrollBarPolicy(off if horizontal else on)
+        self._update_thumbnail_grid_size()
+        QTimer.singleShot(0, view, lambda: _show_current_preview(view))
+        self._refresh_visible_thumbnails()
+
     def _thumbnail_cell_padding(self: _ThumbnailNavigationHost) -> QSize:
-        """Reserve focus margins and add the requested space between rows."""
+        """Keep focus margins on both axes and add spacing along the strip."""
         style = self._thumbnail_list.style()
         focus_margin = style.pixelMetric(
             QStyle.PixelMetric.PM_FocusFrameHMargin,
             None,
             self._thumbnail_list,
         )
-        horizontal = 2 * (focus_margin + 1)
-        return QSize(horizontal, horizontal + self._thumbnail_spacing.value())
+        margin = 2 * (focus_margin + 1)
+        spacing = margin + self._thumbnail_spacing.value()
+        if self._thumbnail_list.flow() == QListView.Flow.LeftToRight:
+            return QSize(spacing, margin)
+        return QSize(margin, spacing)
 
     def _change_thumbnail_spacing(self: _ThumbnailNavigationHost) -> None:
         """Keep the same previews in view as the gap changes."""
         view = self._thumbnail_list
-        scroll = view.verticalScrollBar()
-        old_height = view.gridSize().height()
-        top = scroll.value()
-        center = view.viewport().height() // 2
+        scroll = _strip_scrollbar(view)
+        old_stride = _along_strip(view, view.gridSize())
+        start = scroll.value()
+        center = _along_strip(view, view.viewport().size()) // 2
         self._update_thumbnail_grid_size()
         if view.count():
             view.doItemsLayout()
-            if old_height > 0 and top > 0:
-                scale = view.gridSize().height() / old_height
-                scroll.setValue(round((top + center) * scale) - center)
+            if old_stride > 0 and start > 0:
+                scale = _along_strip(view, view.gridSize()) / old_stride
+                scroll.setValue(round((start + center) * scale) - center)
             self._refresh_visible_thumbnails()
         if not self._thumbnail_spacing.isSliderDown():
             self._persist_pane_visibility_settings()
 
     def _thumbnail_item_size(self: _ThumbnailNavigationHost) -> QSize:
         """Keep the gap outside the thumbnail's hit area and highlight."""
-        margin = self._thumbnail_cell_padding().width()
+        padding = self._thumbnail_cell_padding()
+        margin = min(padding.width(), padding.height())
         return self._thumbnail_list.iconSize() + QSize(margin, margin)
 
     def _thumbnail_render_max_dimension(self: _ThumbnailNavigationHost) -> int:
@@ -452,16 +506,34 @@ class ThumbnailNavigationMixin:
             return base_aspect
         return min(max(height / width, 0.5), 2.5)
 
-    def _update_thumbnail_grid_size(self: _ThumbnailNavigationHost) -> None:
-        """Scale the icon box and grid to fill the current pane width."""
+    def _update_thumbnail_grid_size(
+        self: _ThumbnailNavigationHost,
+        previous_size: QSize | None = None,
+    ) -> None:
+        """Fit previews to the width of a side or height of a bottom pane."""
+        view = self._thumbnail_list
+        # A resize can clip the selected preview before the new cells exist.
+        # Do not pull readers back if they were browsing a different page.
+        current = view.currentItem()
+        if (
+            previous_size is not None
+            and current is not None
+            and QRect(QPoint(), previous_size).intersects(
+                view.visualItemRect(current),
+            )
+        ):
+            QTimer.singleShot(0, view, lambda: _show_current_preview(view))
         padding = self._thumbnail_cell_padding()
-        if not self._thumbnail_list.isVisible():
+        if not view.isVisible():
             # Pre-layout geometry is meaningless; keep the base cell size
             # until the pane is shown and reports its real width.
             icon_size = QSize(_THUMBNAIL_ICON_SIZE)
-            viewport_width = 0
+        elif view.flow() == QListView.Flow.LeftToRight:
+            height = max(1, view.viewport().height() - padding.height())
+            width = round(height / self._thumbnail_page_aspect())
+            icon_size = QSize(max(1, width), height)
         else:
-            viewport_width = self._thumbnail_list.viewport().width()
+            viewport_width = view.viewport().width()
             icon_width = max(
                 viewport_width - padding.width(),
                 _THUMBNAIL_ICON_SIZE.width(),
@@ -470,27 +542,23 @@ class ThumbnailNavigationMixin:
                 icon_width,
                 round(icon_width * self._thumbnail_page_aspect()),
             )
-        grid_size = QSize(
-            max(viewport_width, icon_size.width() + padding.width()),
-            icon_size.height() + padding.height(),
-        )
-        icon_changed = icon_size != self._thumbnail_list.iconSize()
-        if not icon_changed and grid_size == self._thumbnail_list.gridSize():
+        grid_size = icon_size + padding
+        icon_changed = icon_size != view.iconSize()
+        if not icon_changed and grid_size == view.gridSize():
             return
 
-        old_width = self._thumbnail_list.gridSize().width()
-        self._thumbnail_list.setGridSize(grid_size)
-        if not icon_changed and grid_size.width() == old_width:
+        view.setGridSize(grid_size)
+        if not icon_changed:
             # Moving the slider only changes the gap between existing items.
             return
 
-        self._thumbnail_list.setIconSize(icon_size)
+        view.setIconSize(icon_size)
         size_hint = self._thumbnail_item_size()
-        for row in range(self._thumbnail_list.count()):
-            item = self._thumbnail_list.item(row)
+        for row in range(view.count()):
+            item = view.item(row)
             if item is not None:
                 item.setSizeHint(size_hint)
-        if icon_changed and self._thumbnail_rendered_pages:
+        if self._thumbnail_rendered_pages:
             # Existing icons were rendered for the old size; re-render at
             # the new resolution once resize activity settles.
             self._thumbnail_rerender_timer.start()

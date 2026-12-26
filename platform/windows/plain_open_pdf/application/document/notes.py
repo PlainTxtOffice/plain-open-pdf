@@ -36,6 +36,10 @@ class DocumentNotes:
         """Update notes and report whether they changed."""
         return self._state.update(text)
 
+    def is_saved(self) -> bool:
+        """Return whether the notes match the last successful save."""
+        return self._state.is_saved()
+
     def mark_saved(self) -> None:
         """Record the current text as saved after a successful PDF write."""
         self._state.mark_saved()
@@ -54,21 +58,21 @@ class DocumentNotes:
         )
         self._state.load(text)
 
+    def _matches_attachment(self, document: EngineDocument) -> bool:
+        """Check for an undone draft left behind by a copy or failed save."""
+        if text_attachment_exists(document, name=LEGACY_NOTES_ATTACHMENT_NAME):
+            return False
+        if not self.text():
+            return not text_attachment_exists(
+                document,
+                name=NOTES_ATTACHMENT_NAME,
+            )
+        stored = read_text_attachment(document, name=NOTES_ATTACHMENT_NAME)
+        return stored == self.text()
+
     def flush(self, document: EngineDocument) -> None:
         """Apply pending note text to the in-memory PDF before saving."""
-        has_current_attachment = text_attachment_exists(
-            document,
-            name=NOTES_ATTACHMENT_NAME,
-        )
-        has_legacy_attachment = text_attachment_exists(
-            document,
-            name=LEGACY_NOTES_ATTACHMENT_NAME,
-        )
-        attachment_state_is_current = (
-            bool(self._state.text()) == has_current_attachment
-            and not has_legacy_attachment
-        )
-        if self._state.is_saved() and attachment_state_is_current:
+        if self.is_saved() and self._matches_attachment(document):
             return
 
         write_text_attachment(

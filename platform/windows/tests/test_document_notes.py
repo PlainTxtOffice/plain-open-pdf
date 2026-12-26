@@ -82,6 +82,22 @@ def test_flush_skips_write_when_unchanged_and_current() -> None:
     document.close()
 
 
+def test_undo_after_flush_restores_original_attachment() -> None:
+    """A draft flushed for a copy must stay undone on the next PDF save."""
+    document = PdfBuilder().document
+    document.native.add_attachment(NOTES_ATTACHMENT_NAME, b"original")
+    notes = DocumentNotes()
+    notes.load(document)
+    notes.update("draft")
+    notes.flush(document)
+    assert not notes.is_saved()
+    notes.update("original")
+    assert notes.is_saved()
+    notes.flush(document)
+    assert document.native.attachment_data(NOTES_ATTACHMENT_NAME) == b"original"
+    document.close()
+
+
 def test_mark_saved_prevents_redundant_rewrite_on_next_flush(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

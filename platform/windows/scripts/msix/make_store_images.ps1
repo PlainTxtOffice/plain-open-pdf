@@ -3,30 +3,37 @@
 Makes the raw window captures for the Microsoft Store listing.
 
 .DESCRIPTION
-Runs store_screenshot.py for every scene in the light theme and for the
-reading scene in the dark theme. Each capture is the real main window with
-sample PDFs, 3072x1920 pixels (a 1280x800 window at 2.4x), saved as
+Runs agent-workflow's store_capture.py with this app's scenes in
+store_scenes.py: every scene in the light theme and the reading scene in the
+dark theme. Each capture is the real main window with sample PDFs, 3072x1920
+pixels (a 1280x800 window at 2.4x), saved as
 assets/microsoft_store/captures/<scene>-<theme>.png.
 
-The window is never put on screen, so the captures do not depend on the
-display's size. Scaling by the display is turned off and the font resolution
-is fixed, so they do not depend on its scale setting either. Run from
-anywhere; needs the project's .venv with the PDF engine built.
+store_capture.py never puts the window on screen, turns scaling by the
+display off and fixes the font resolution, so the captures depend on neither
+the display's size nor its scale setting. Run from anywhere; needs the
+project's .venv with the PDF engine built, and agent-workflow in its usual
+place beside the plaintxtoffice folder.
+
+.PARAMETER Out
+Folder for the captures. Default: assets/microsoft_store/captures, where a
+run replaces the captures of the run before.
 #>
+param([string] $Out)
 $ErrorActionPreference = 'Stop'
 $windowsRoot = Resolve-Path (Join-Path $PSScriptRoot '..\..')
-$out = Join-Path $windowsRoot 'assets\microsoft_store\captures'
+$out = $Out  # PowerShell reads $out and $Out as one variable; this names it.
+if (-not $out) { $out = Join-Path $windowsRoot 'assets\microsoft_store\captures' }
 $python = Join-Path $windowsRoot '.venv\Scripts\python.exe'
-$script = Join-Path $PSScriptRoot 'store_screenshot.py'
+$scenes = Join-Path $PSScriptRoot 'store_scenes.py'
+$capture = Join-Path $PSScriptRoot `
+    '../../../../../../../_tools/agent-workflow/publishing/stores/microsoft_store/release/scripts/store_capture.py'
+if (-not (Test-Path -LiteralPath $capture -PathType Leaf)) {
+    throw "store_capture.py is missing at $capture. Nothing was captured."
+}
 
-$env:PYTHONPATH = $windowsRoot
-$env:QT_QPA_PLATFORM = 'windows'
-$env:QT_ENABLE_HIGHDPI_SCALING = '0'
-$env:QT_SCALE_FACTOR = '2.4'
-$env:QT_FONT_DPI = '96'
-
-& $python $script $out all light
-if ($LASTEXITCODE -ne 0) { throw 'store_screenshot.py failed for the light theme.' }
-& $python $script $out reading dark
-if ($LASTEXITCODE -ne 0) { throw 'store_screenshot.py failed for the dark theme.' }
+& $python $capture --scenes $scenes --out $out --theme light
+if ($LASTEXITCODE -ne 0) { throw 'store_capture.py failed for the light theme.' }
+& $python $capture --scenes $scenes --out $out --theme dark --scene reading
+if ($LASTEXITCODE -ne 0) { throw 'store_capture.py failed for the dark theme.' }
 Get-ChildItem $out

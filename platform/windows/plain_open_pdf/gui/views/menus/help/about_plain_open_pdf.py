@@ -42,14 +42,11 @@ _OPEN_FAILURE = "The page couldn't be opened. Visit {url} in your browser."
 
 
 def version_text() -> str:
-    """Return the version line, such as ``Version 1.4.1``.
-
-    - The Windows build number is the version itself, so one line shows both.
-    """
-    version = f"Version {feedback.app_version(DISTRIBUTION)}"
-    if edition.current.build:
-        return f"{version}\n{edition.current.build}"
-    return version
+    """Show the product version and the build number when available."""
+    version, number = feedback.version_and_build(DISTRIBUTION)
+    number = edition.current.build_number or number
+    label = f"Version {version}"
+    return f"{label}\nBuild {number}" if number else label
 
 
 class AboutDialog(QDialog):
@@ -76,6 +73,7 @@ class AboutDialog(QDialog):
         layout.addWidget(name, 0, Qt.AlignmentFlag.AlignHCenter)
         version = QLabel(version_text(), self)
         version.setObjectName("aboutVersion")
+        version.setAlignment(Qt.AlignmentFlag.AlignCenter)
         version.setTextInteractionFlags(
             Qt.TextInteractionFlag.TextSelectableByMouse,
         )

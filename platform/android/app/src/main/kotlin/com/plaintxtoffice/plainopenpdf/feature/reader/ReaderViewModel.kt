@@ -205,10 +205,10 @@ data class ReaderUiState(
     val notesExportName: String get() = notesFileName(name)
 }
 
-/** The name of the text file for the notes of the PDF named [pdf]: `Report.pdf` gives `Report notes.txt`. */
+/** The name of the text file for the notes of the PDF named [pdf]: `Report.pdf` gives `Report_notes.txt`. */
 fun notesFileName(pdf: String): String {
     val base = (if (pdf.endsWith(".pdf", ignoreCase = true)) pdf.dropLast(4) else pdf).trim()
-    return if (base.isEmpty()) "notes.txt" else "$base notes.txt"
+    return if (base.isEmpty()) "notes.txt" else "${base}_notes.txt"
 }
 
 /**

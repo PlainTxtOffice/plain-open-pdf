@@ -39,7 +39,6 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QSlider,
     QSpinBox,
-    QSplitter,
     QStackedWidget,
     QStatusBar,
     QStyle,
@@ -120,7 +119,7 @@ from plain_open_pdf.gui.views.root_window.navigation.bookmarks import (
     BookmarkNavigationMixin,
 )
 from plain_open_pdf.gui.views.root_window.navigation.view_panes import (
-    ViewPaneMixin,
+    PaneLayout,
 )
 from plain_open_pdf.gui.views.root_window.panes.bookmark_pane import (
     BookmarkPane,
@@ -165,7 +164,7 @@ _RENDER_HANDLE_RELEASE_TIMEOUT_MS = 5000
 
 
 class _PreferredWidthPane(QWidget):
-    """Side pane that starts at a preferred width but resizes via splitter."""
+    """Use the preview width as the initial size of the thumbnail dock."""
 
     def __init__(self, preferred_width: int) -> None:
         super().__init__()
@@ -192,7 +191,6 @@ class MainWindow(
     SearchHighlightMixin,
     SearchNavigationMixin,
     ThumbnailNavigationMixin,
-    ViewPaneMixin,
     ZoomInteractionMixin,
     ZoomPreviewMixin,
     QMainWindow,
@@ -204,14 +202,13 @@ class MainWindow(
         _save_action: QAction
         _save_as_action: QAction
         _save_continuous_page_action: QAction
+        _export_notes_action: QAction
         _run_ocr_page_action: QAction
         _run_ocr_document_action: QAction
         _rename_file_action: QAction
         _print_action: QAction
         _properties_action: QAction
         _close_tab_action: QAction
-        _remember_passwords_action: QAction
-        _forget_passwords_action: QAction
         _settings_action: QAction
         _exit_action: QAction
         _history_back_shortcut_action: QAction
@@ -237,8 +234,6 @@ class MainWindow(
         _text_pane_action: QAction
         _notes_pane_action: QAction
         _switch_tabs_with_wheel_action: QAction
-        _bookmarks_left_side_action: QAction
-        _thumbnails_left_side_action: QAction
         _browse_mouse_mode_action: QAction
         _text_selection_mouse_mode_action: QAction
         _keyboard_shortcuts_action: QAction
@@ -279,10 +274,7 @@ class MainWindow(
         self._configure_window_shell()
         self._build_document_view()
         self._build_side_panes()
-        content_splitter = self._build_content_splitter()
-        self._build_central_splitter(
-            content_splitter=content_splitter,
-        )
+        self._build_reading_panes()
         self._build_page_controls()
         self._build_toolbar()
         self._build_document_tabs()
@@ -344,14 +336,13 @@ class MainWindow(
         self._is_pdf_edit_mode = False
         self._edit_selection_summary = ""
         self._single_page_view_enabled = False
-        self._thumbnails_on_left = False
         self._mouse_mode_indicator = QToolButton()
         self._persistence = DesktopPersistence(
             preferences_path=_PANE_SETTINGS_PATH,
             passwords_path=_DOCUMENT_PASSWORDS_PATH,
         )
         self._file_renamer = DocumentFileRenamer()
-        self._is_restoring_pane_visibility = False
+        self._is_restoring_pane_visibility = True
         self._thread_pool = QThreadPool.globalInstance()
 
     def _initialize_region_state(self) -> None:
@@ -448,6 +439,9 @@ class MainWindow(
             view.thumbnails.verticalScrollBar().valueChanged.connect(
                 self._handle_thumbnail_list_scrolled,
             ),
+            view.thumbnails.horizontalScrollBar().valueChanged.connect(
+                self._handle_thumbnail_list_scrolled,
+            ),
         )
 
     def _unbind_tab_view(self) -> None:
@@ -474,6 +468,7 @@ class MainWindow(
     def _show_tab_view(self) -> None:
         """Resume the tab at its own scroll position, including page offsets."""
         self._show_tab_bookmarks()
+        self._orient_thumbnails(self.dockWidgetArea(self._panes.thumbnails))
         self._thumbnail_stack.setCurrentWidget(self._thumbnail_list)
         if not self._document.has_document():
             self._refresh_document_view(scroll_to_page=True)
@@ -555,6 +550,7 @@ class MainWindow(
             self._move_current_page_down,
         )
         self._thumbnail_spacing = QSlider(Qt.Orientation.Horizontal)
+        self._thumbnail_spacing.setMaximumWidth(180)
         self._thumbnail_spacing.setRange(0, MAX_THUMBNAIL_SPACING)
         self._thumbnail_spacing.setValue(
             self._thumbnail_list.style().pixelMetric(
@@ -673,6 +669,7 @@ class MainWindow(
         thumbnails.setMovement(QListView.Movement.Static)
         thumbnails.setResizeMode(QListView.ResizeMode.Adjust)
         thumbnails.setVerticalScrollMode(QListView.ScrollMode.ScrollPerPixel)
+        thumbnails.setHorizontalScrollMode(QListView.ScrollMode.ScrollPerPixel)
         thumbnails.setIconSize(self._thumbnail_icon_size())
         thumbnails.setContextMenuPolicy(
             Qt.ContextMenuPolicy.CustomContextMenu,
@@ -683,13 +680,8 @@ class MainWindow(
         thumbnails.viewport().installEventFilter(self)
         return thumbnails
 
-    def _build_content_splitter(self) -> QSplitter:
-        """Build the document view and extracted-text content pane.
-
-        Returns:
-            The splitter that contains the document view and text panel.
-
-        """
+    def _build_reading_panes(self) -> None:
+        """Keep the document at the center and dock the four reading panes."""
         self._page_text = QTextEdit()
         self._page_text.setReadOnly(True)
         self._page_text.setContextMenuPolicy(
@@ -721,31 +713,40 @@ class MainWindow(
         layout.addWidget(self._edit_mode_bar)
         layout.addWidget(self._document_stack, 1)
 
-        content_splitter = QSplitter(Qt.Orientation.Vertical)
-        content_splitter.addWidget(document_pane)
-        content_splitter.addWidget(self._page_text)
-        content_splitter.addWidget(self._notes_text)
-        content_splitter.setStretchFactor(0, 4)
-        content_splitter.setStretchFactor(1, 1)
-        content_splitter.setStretchFactor(2, 1)
+        self.setCentralWidget(document_pane)
+        self._panes = PaneLayout(self, self._persist_pane_visibility_settings)
+        area = Qt.DockWidgetArea
+        self._bookmarks_pane_action = self._panes.add(
+            "Bookmarks",
+            self._bookmark_pane,
+            area.LeftDockWidgetArea,
+            self._bookmark_pane.expand_button,
+            self._bookmark_pane.collapse_button,
+        )
+        self._thumbnails_pane_action = self._panes.add(
+            "Thumbnails",
+            self._thumbnail_pane,
+            area.RightDockWidgetArea,
+        )
+        self._text_pane_action = self._panes.add(
+            "Extracted Text",
+            self._page_text,
+            area.BottomDockWidgetArea,
+        )
+        self._notes_pane_action = self._panes.add(
+            "Notes",
+            self._notes_text,
+            area.BottomDockWidgetArea,
+        )
+        self._panes.thumbnails.dockLocationChanged.connect(self._move_strip)
 
-        return content_splitter
-
-    def _build_central_splitter(
-        self,
-        *,
-        content_splitter: QSplitter,
-    ) -> None:
-        """Attach the side panes and document view to the window."""
-        main_splitter = QSplitter(Qt.Orientation.Horizontal)
-        main_splitter.addWidget(self._bookmark_pane)
-        main_splitter.addWidget(content_splitter)
-        main_splitter.addWidget(self._thumbnail_pane)
-        main_splitter.setStretchFactor(0, 0)
-        main_splitter.setStretchFactor(1, 1)
-        main_splitter.setStretchFactor(2, 0)
-        self._main_splitter = main_splitter
-        self.setCentralWidget(main_splitter)
+    def _move_strip(self, area: Qt.DockWidgetArea) -> None:
+        """Reserve enough height to read the previews at the bottom."""
+        if area == Qt.DockWidgetArea.NoDockWidgetArea:
+            return
+        bottom = area == Qt.DockWidgetArea.BottomDockWidgetArea
+        self._thumbnail_stack.setMinimumHeight(110 if bottom else 0)
+        self._orient_thumbnails(area)
 
     def _build_page_move_button(
         self,
@@ -852,6 +853,7 @@ class MainWindow(
                         initial_page_index=self._persistence.load_page_index(
                             path,
                         ),
+                        initial_zoom=self._persistence.load_zoom(path),
                     )
                     break
                 except IncorrectPasswordError:
@@ -1106,6 +1108,30 @@ class MainWindow(
             message += f"; left out {result.blank_left_out} blank {page_word}"
         self.statusBar().showMessage(message, 8000)
 
+    def _export_notes(self) -> None:
+        """Export the active tab's notes without saving or switching PDFs."""
+        document = self._document
+        source = document.source_path
+        if source is None or not document.notes_text():
+            return
+
+        suggested = source.with_name(f"{source.stem}_notes.txt")
+        chosen_path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Export Notes",
+            str(suggested),
+            "Text Files (*.txt)",
+        )
+        if not chosen_path:
+            return
+
+        try:
+            target = document.export_notes(Path(chosen_path))
+        except PDF_IO_ERRORS as error:
+            self._show_error(f"Failed to export notes:\n{error}")
+            return
+        self.statusBar().showMessage(f"Exported notes to {target}", 5000)
+
     def _save_as(self) -> None:
         if not self._document.has_document():
             return
@@ -1306,6 +1332,9 @@ class MainWindow(
         self._save_action.setEnabled(self._document.can_save())
         self._save_as_action.setEnabled(has_document)
         self._save_continuous_page_action.setEnabled(has_document)
+        self._export_notes_action.setEnabled(
+            has_document and bool(self._document.notes_text()),
+        )
         self._run_ocr_page_action.setEnabled(ocr_enabled)
         self._run_ocr_document_action.setEnabled(ocr_enabled)
         self._rename_file_action.setEnabled(has_document)
@@ -1375,11 +1404,15 @@ class MainWindow(
         show_about_plain_open_pdf_dialog(self)
 
     def _close_reader(self, document: PdfDocument) -> None:
-        """Save each tab's page only after the user has accepted closing."""
+        """Save the page and zoom only after the user accepts closing."""
         if document.source_path is not None and document.state.has_pages():
             self._persistence.save_page_index(
                 document.source_path,
                 document.state.current_page_index,
+            )
+            self._persistence.save_zoom(
+                document.source_path,
+                document.state.zoom,
             )
         document.close_document()
 
@@ -1389,6 +1422,11 @@ class MainWindow(
             event.ignore()
             return
 
+        # A splitter resize alone does not emit a dock location change.
+        try:
+            self._persist_pane_visibility_settings()
+        except OSError:
+            logger.warning("Could not save the pane layout.")
         self._retire_async_generations()
         for session in self._tab_sessions:
             self._close_reader(session.document)
@@ -1437,6 +1475,25 @@ class MainWindow(
             return
 
         self._refresh_visible_pages()
+
+    def _refresh_thumbnail_viewport(
+        self,
+        watched: QObject,
+        event: QEvent,
+    ) -> None:
+        """Refresh previews exposed by showing or resizing the pane."""
+        thumbnails = getattr(self, "_thumbnail_list", None)
+        if (
+            thumbnails is None
+            or watched is not thumbnails.viewport()
+            or event.type() not in {QEvent.Type.Resize, QEvent.Type.Show}
+        ):
+            return
+        previous = None
+        if isinstance(event, QtGui.QResizeEvent):
+            previous = event.oldSize()
+        self._update_thumbnail_grid_size(previous)
+        self._refresh_visible_thumbnails()
 
     def eventFilter(  # noqa: N802
         self,
@@ -1511,16 +1568,5 @@ class MainWindow(
                 return True
 
         self._refresh_pages_for_resized_viewport(watched, event)
-
-        thumbnail_list = getattr(self, "_thumbnail_list", None)
-        if (
-            thumbnail_list is not None
-            and watched is thumbnail_list.viewport()
-            and event.type() in {QEvent.Type.Resize, QEvent.Type.Show}
-        ):
-            self._update_thumbnail_grid_size()
-            # Newly exposed rows (pane shown, splitter/window resized, or
-            # side-pane swapped) have no scroll signal; render them now.
-            self._refresh_visible_thumbnails()
-
+        self._refresh_thumbnail_viewport(watched, event)
         return super().eventFilter(watched, event)
