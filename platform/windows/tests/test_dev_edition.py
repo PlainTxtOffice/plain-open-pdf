@@ -72,7 +72,9 @@ raise SystemExit(dev.run())
         env=dict(os.environ, QT_QPA_PLATFORM="offscreen", LOGNAME=str(uuid4()),
                  LOCALAPPDATA=str(tmp_path)),
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        capture_output=True, text=True, timeout=30,
+        # A cold import of Qt from a shared drive can take over 30 seconds.
+        # This probe checks the Dev identity and data paths, not launch speed.
+        capture_output=True, text=True, timeout=90,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert (tmp_path / "plain-open-pdf-dev/logs/PlainOpenPDF_Dev.log").is_file()

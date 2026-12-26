@@ -6210,6 +6210,10 @@ def test_region_landing_during_a_zoom_gesture_keeps_its_own_zoom(
     assert region_task._request.region[1] >= 64
 
     window._apply_zoom_preview(1.5, anchor_position=QPointF(10.0, 10.0))
+    # Keep the gesture active even when the old render takes longer than
+    # the settle interval. There may be no region at the new zoom yet.
+    window._zoom_settle_timer.stop()
+    previous_coverage = window._sharp_regions.get(0)
     region_task.run()
     app.processEvents()
 
@@ -6225,7 +6229,10 @@ def test_region_landing_during_a_zoom_gesture_keeps_its_own_zoom(
     assert page_label.sharp_region().toRect() == QRect(
         *region_task._request.region,
     ).intersected(QRect(0, 0, 1500, 2500))
-    assert not window._sharp_regions[0].contains(
+    assert window._zoom_preview_gesture is not None
+    coverage = window._sharp_regions.get(0)
+    assert coverage == previous_coverage
+    assert coverage is None or not coverage.contains(
         QRect(*region_task._request.region),
     )
 
